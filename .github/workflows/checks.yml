@@ -1,5 +1,6 @@
 # The checks CONTRIBUTING.md names. They use no secrets and may only read, so a pull request from a fork gets the same ones.
 # The parts run side by side, each with only the apps it needs, and a part does nothing when none of its files (`of`) changed.
+# The rules of main and production name every part: a new or renamed one goes there too.
 name: Checks
 
 on:
@@ -26,24 +27,16 @@ jobs:
           - name: Tests 1
             of: &code . :(exclude,glob)*.md :(exclude)docs :(exclude)LICENSE :(exclude)NOTICE :(exclude).github/ISSUE_TEMPLATE
             install: &all web desktop agents/flue agents/phone
-            run: bun test --parallel=4 --shard=1/4 tests
+            run: bun test --parallel=4 --shard=1/2 tests
           - name: Tests 2
             of: *code
             install: *all
-            run: bun test --parallel=4 --shard=2/4 tests
-          - name: Tests 3
-            of: *code
-            install: *all
-            run: bun test --parallel=4 --shard=3/4 tests
-          - name: Tests 4
-            of: *code
-            install: *all
-            run: bun test --parallel=4 --shard=4/4 tests
+            run: bun test --parallel=4 --shard=2/2 tests
           # The pass `next build` makes, which the web build below leaves out.
           - name: Web types
             of: apps/web
             install: web
-            run: cd apps/web && bunx next typegen && { bunx tsc --noEmit & fast=$!; bunx tsc6 --noEmit --incremental false; wait $fast; }
+            run: cd apps/web && bunx next typegen && bunx tsc6 --noEmit --incremental false
           - name: Web lint
             of: apps/web
             install: web
@@ -60,18 +53,14 @@ jobs:
             of: apps/web apps/mobile
             install: mobile
             run: cd apps/mobile && bun run lint
-          - name: Mac app
-            of: apps/web apps/desktop
-            install: web desktop
-            run: cd apps/desktop && bunx tsc --noEmit && bun run build
+          - name: Mac app and website
+            of: apps/web apps/desktop apps/www
+            install: web desktop www web/micro-apps/gateway
+            run: for app in web desktop web/micro-apps/gateway; do (cd "apps/$app" && bunx tsc --noEmit); done; (cd apps/desktop && bun run build); cd apps/www && bun run check && bun run build
           - name: Agents
             of: apps/agents
             install: agents/flue agents/phone
             run: for app in flue phone; do (cd "apps/agents/$app" && bunx tsc --noEmit && bun run lint && bun run build); done
-          - name: Website and gateway
-            of: apps/www apps/web/micro-apps/gateway
-            install: www web/micro-apps/gateway
-            run: (cd apps/www && bun run check && bun run build); cd apps/web/micro-apps/gateway && bunx tsc --noEmit
     name: ${{ matrix.name }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -142,19 +131,3 @@ jobs:
       - *bun
       - *install
       - *check
-
-  # The one name the branches' rules ask for.
-  checks:
-    if: always()
-    needs: [part, mac-changed, mac]
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    env:
-      PARTS: ${{ needs.part.result }}
-      LOOKED: ${{ needs.mac-changed.result }}
-      MAC: ${{ needs.mac.result }}
-    steps:
-      - run: |
-          echo "Parts: $PARTS. Looked for changes in the Mac app: $LOOKED. Mac: $MAC."
-          for r in "$LOOKED" "$MAC"; do [ "$r" = success ] || [ "$r" = skipped ]; done
-          [ "$PARTS" = success ]
