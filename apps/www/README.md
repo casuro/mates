@@ -22,7 +22,8 @@ bun run build     # writes the site to dist/
 bun run preview   # shows dist/ at http://127.0.0.1:4600
 ```
 
-Any host for static files can serve `dist/`.
+Any host for static files can serve `dist/`. getmates.co is on Cloudflare; after a
+build, `bunx wrangler deploy` puts `dist/` there (`wrangler.jsonc`).
 
 `package.json` holds `@astrojs/language-server` at 2.16.6: installed beside
 `sharp`, 2.17.5 fails to start, and with it `bun run check`.
