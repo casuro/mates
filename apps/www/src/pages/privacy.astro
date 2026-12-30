@@ -1,0 +1,88 @@
+---
+import Legal from "../layouts/Legal.astro";
+import { GITHUB } from "../links";
+---
+<Legal title="Privacy" description="What Mates keeps, where it is kept and who else sees it." path="/privacy" updated="December 30, 2026">
+  <p>Mates is made by Casuro ("we"). This page says what happens to your information when you use the Mates app for Mac and iPhone, Mates Cloud at app.getmates.co, and this website.</p>
+
+  <h2>It depends on where you run Mates</h2>
+  <ul>
+    <li><b>On your Mac, without an account.</b> Chats, notes and files are kept in a folder on your Mac. We do not receive them.</li>
+    <li><b>On your own server.</b> They are kept on that server. Whoever runs it decides what happens to them, and we have no access.</li>
+    <li><b>In Mates Cloud.</b> We keep them for you, as described below.</li>
+  </ul>
+  <p>If you use the Mac app with Mates Cloud, the two share what they need to show the same mates in both places.</p>
+
+  <h2>AI companies</h2>
+  <p>To do its work, a mate sends your messages, the files you attach and what it reads for you to the company that makes the AI model it runs on. That includes web pages it opens and information from the accounts you connect.</p>
+  <ul>
+    <li>On your Mac, this goes through your own Claude or ChatGPT plan, under your agreement with Anthropic or OpenAI.</li>
+    <li>In Mates Cloud, it goes to the maker of the model you pick, such as Anthropic, OpenAI or Google, directly or through OpenRouter.</li>
+    <li>On your own server, it goes to the companies whose keys were set there.</li>
+  </ul>
+
+  <h2>What the Mac app does</h2>
+  <ul>
+    <li>Website logins you save for your mates are encrypted with a key in your Mac's Keychain.</li>
+    <li>Wingmate listens when you open it, and sees your screen to work on it. Your speech is turned into words on your Mac. Those words, and pictures or text from your screen, go to the AI it runs on.</li>
+    <li>The app checks our download server for new versions, and fetches speech models from Hugging Face. Like any download, this shows them your IP address.</li>
+  </ul>
+
+  <h2>What Mates Cloud keeps</h2>
+  <ul>
+    <li><b>Your account:</b> name, email address, picture, team and settings. We may ask for a mobile number, to check that a sign-up is real.</li>
+    <li><b>Your work:</b> chats, notes, files, routines, board cards and apps, and what is on the cloud computer a mate works on, such as websites it is signed in to.</li>
+    <li><b>Connected accounts:</b> the keys that let a mate use the services you connect. They are stored encrypted.</li>
+    <li><b>Calls:</b> when you talk to a mate, your voice goes to OpenAI or another voice service, which turns it into words and speaks for the mate. For calls to and from a mate's phone number we keep the numbers, the time and the written words. We do not keep the sound.</li>
+    <li><b>Payments:</b> Stripe takes your payment. We see your plan and invoices, never your full card number.</li>
+    <li><b>Use of the app:</b> pages opened, buttons pressed, the device and browser, and the IP address. PostHog measures this for us and links it to your name and email address. It also records how pages are used, with all text and typing hidden before it leaves your browser.</li>
+  </ul>
+
+  <h2>What we use it for</h2>
+  <p>To run Mates, keep it secure, stop abuse, bill you, answer you, write to you about Mates, and make it better. We do not sell your information or use it for advertising.</p>
+
+  <h2>Who helps us run Mates Cloud</h2>
+  <p>These companies handle information for us, each for its own part:</p>
+  <ul>
+    <li><b>Hosting and storage:</b> Amazon Web Services, Convex, Railway and Cloudflare</li>
+    <li><b>Signing in:</b> Clerk</li>
+    <li><b>Mates' computers and web search:</b> E2B and TinyFish</li>
+    <li><b>AI and voice:</b> OpenRouter, OpenAI and the makers of the models you pick</li>
+    <li><b>Phone calls and texts:</b> Telnyx, Plivo and LiveKit</li>
+    <li><b>Apps you publish:</b> Fly.io, Tigris and Neon</li>
+    <li><b>Payments:</b> Stripe</li>
+    <li><b>Email, feedback and notifications:</b> Resend, Loops, UserJot, Expo and Apple</li>
+    <li><b>Measuring use:</b> PostHog</li>
+  </ul>
+  <p>Many of them are in the United States, so your information may be handled there. We may also share information when the law requires it, to protect people or our rights, or if Casuro is sold or merged.</p>
+
+  <h2>People you work with</h2>
+  <p>People in your team can see what is shared with the team. When a mate sends an email, joins a Slack channel or publishes an app for you, the people there see it. Other services you connect have their own privacy rules.</p>
+
+  <h2 id="google">Google accounts</h2>
+  <p>If you connect Gmail or Google Calendar in Plugins, a mate can search and read your email, make drafts and labels, read your calendars, and create or change events. It cannot send or delete email through this connection. A mate that you sign in to Gmail in its own browser can do what you can do there.</p>
+  <p>We use what comes from Google only for what you ask your mates to do. It goes to the AI company your mate runs on, only as needed for that. We do not sell it, use it for advertising, or use it to train general AI models. You can disconnect at any time in Plugins, which deletes the keys, or at <a href="https://myaccount.google.com/permissions">myaccount.google.com/permissions</a>.</p>
+  <p>Mates' use and transfer to any other app of information received from Google APIs will adhere to the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including the Limited Use requirements.</p>
+
+  <h2>How long we keep it</h2>
+  <p>We keep what is in Mates Cloud while you have an account. You can delete your account in the iPhone app, or by writing to us. We keep billing records for as long as the law asks. Some chats and cloud computers are not removed at the same moment as the account. Write to us, and we will delete those too.</p>
+  <p>What is on your Mac or your own server stays until you delete it there.</p>
+
+  <h2>Your choices</h2>
+  <p>You can ask us for a copy of your information, or ask us to correct it, delete it or stop using it. Depending on where you live, the law may give you more rights, including to complain to your data protection authority. Write to <a href="mailto:support@casuro.ai">support@casuro.ai</a>.</p>
+
+  <h2>Security</h2>
+  <p>Information is encrypted on its way to us, and keys and logins are stored encrypted. No system is perfectly secure. You can read how Mates works in <a href={GITHUB}>its code</a>.</p>
+
+  <h2>Children</h2>
+  <p>Mates is for work, and not for anyone under 18.</p>
+
+  <h2>This website</h2>
+  <p>getmates.co sets no cookies and has no tracking. Cloudflare serves it, and sees the IP address of each visitor to do so.</p>
+
+  <h2>Changes</h2>
+  <p>When this page changes, so does the date at the top. If a change is important, we tell people with an account before it applies.</p>
+
+  <h2>Contact</h2>
+  <p>Casuro, 3403 W 227th Pl, Torrance, California 90505, United States<br /><a href="mailto:support@casuro.ai">support@casuro.ai</a></p>
+</Legal>

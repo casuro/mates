@@ -3,9 +3,10 @@ import "@fontsource-variable/funnel-sans/wght.css";
 import "../styles/page.css";
 import font from "@fontsource-variable/funnel-sans/files/funnel-sans-latin-wght-normal.woff2?url";
 import Buttons from "../components/Buttons.astro";
-import Arrow from "../components/Arrow.astro";
+import Foot from "../components/Foot.astro";
 import Paint from "../components/Paint.astro";
-import { APP, DOWNLOAD, GITHUB, IPHONE, PRIVACY, TERMS } from "../links";
+import Top from "../components/Top.astro";
+import { GITHUB, IPHONE } from "../links";
 
 const title = "Mates: AI teammates for small teams";
 const description = "Give a mate a job in a chat. It does the work, and asks before it sends. For Mac, the browser and iPhone.";
@@ -69,13 +70,7 @@ const FAQ = [
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
-    <header>
-      <div class="col">
-        <a class="name" href="/"><img src="/icon.png" alt="" width="28" height="28" />Mates</a>
-        <nav class="links"><a href="#features">Features</a><a href="#get">Download</a><a href={GITHUB}>GitHub</a></nav>
-        <nav class="acts"><a class="in" href={APP}>Sign in</a><a class="small" href={DOWNLOAD}><Arrow size={15} />Download</a></nav>
-      </div>
-    </header>
+    <Top />
 
     <main>
       <section class="hero col">
@@ -184,12 +179,7 @@ const FAQ = [
       </section>
     </main>
 
-    <footer>
-      <div class="col">
-        <a class="name" href="/"><img src="/icon.png" alt="" width="22" height="22" />Mates</a>
-        <div><a href={GITHUB}>GitHub</a><a href={PRIVACY}>Privacy</a><a href={TERMS}>Terms</a><span>Made by Casuro</span></div>
-      </div>
-    </footer>
+    <Foot />
 
     <script>
       const calm = matchMedia("(prefers-reduced-motion: reduce)");
