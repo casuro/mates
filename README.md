@@ -32,6 +32,30 @@
 <tr>
 <td width="50%" valign="middle">
 
+### A Free, Open Source Alternative to Skydive
+
+Press Control+Option+Space and say what you want. Wingmate clicks and types it for you in the apps on your Mac, or marks the place on your screen. It runs on your Claude or ChatGPT plan. For now, you [build it yourself](docs/mates-desktop.md#wingmate).
+
+</td>
+<td width="50%">
+  <picture><source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/images/wingmate-dark.webp"><source media="(prefers-color-scheme: dark)" srcset="docs/images/wingmate-dark.png"><source media="(prefers-reduced-motion: no-preference)" srcset="docs/images/wingmate-light.webp"><img src="docs/images/wingmate-light.png" alt="Wingmate on a Mac: the bar at the top shows the spoken request, Add oven repair, Friday at two, and Wingmate's own cursor flies to Friday afternoon in the calendar." width="100%"></picture>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
+### Grok Bot, Muse and Dots in One Place
+
+Connect the agents you already use. Your mates give them work, and the results come back to the same chat. Needs a server or the cloud; Dots needs the cloud.
+
+</td>
+<td width="50%">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/agents-dark.png"><img src="docs/images/agents-light.png" alt="A mate has shared out the work for a market: Grok Bot is done, Muse and Dots are working" width="100%"></picture>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="middle">
+
 ### Your Data Stays Yours
 
 On your Mac, a mate's chats, notes and files are plain files in a folder you can open and edit. On your own server, they are in its databases, which you can back up and take elsewhere.
@@ -51,18 +75,6 @@ A mate runs on your Claude or ChatGPT plan, or, on your server, on any of 300 mo
 </td>
 <td width="50%">
   <picture><source media="(prefers-color-scheme: dark)" srcset="docs/images/switch-dark.png"><img src="docs/images/switch-light.png" alt="The model picker open over Otto's chat, with Claude Code and Codex models in one list" width="100%"></picture>
-</td>
-</tr>
-<tr>
-<td width="50%" valign="middle">
-
-### Wingmate: Say It, and It Is Done
-
-Press Control+Option+Space and say what you want: Wingmate clicks and types it for you, in the apps on your Mac. Or ask it to show you, and it marks the place on your screen. For now, you [build it yourself](docs/mates-desktop.md#wingmate).
-
-</td>
-<td width="50%">
-  <picture><source media="(prefers-color-scheme: dark) and (prefers-reduced-motion: no-preference)" srcset="docs/images/wingmate-dark.webp"><source media="(prefers-color-scheme: dark)" srcset="docs/images/wingmate-dark.png"><source media="(prefers-reduced-motion: no-preference)" srcset="docs/images/wingmate-light.webp"><img src="docs/images/wingmate-light.png" alt="Wingmate on a Mac: the bar at the top shows the spoken request, Add oven repair, Friday at two, and Wingmate's own cursor flies to Friday afternoon in the calendar." width="100%"></picture>
 </td>
 </tr>
 <tr>
@@ -94,7 +106,7 @@ On your Mac, a mate works in a browser of its own. On a server, it gets a whole 
 
 ### Delegate on a Board
 
-Give a card to a mate, and the result comes back on the card. Mates can call each other in, or pass a task to your Grok Bot or Muse. Needs a server or the cloud.
+Give a card to a mate, and the result comes back on the card. Mates can call each other in. Needs a server or the cloud.
 
 </td>
 <td width="50%">
@@ -168,9 +180,10 @@ On your own server, every model that can use tools, with one [OpenRouter](https:
 <td>
 
 <a href="https://docs.grok.com/grok-bot/routine-triggers"><kbd><img src="https://www.google.com/s2/favicons?domain=grok.com&sz=64" alt="" width="16" valign="middle" /> Grok Bot</kbd></a>&nbsp;
-<a href="https://muse.ai"><kbd><img src="https://www.google.com/s2/favicons?domain=muse.ai&sz=64" alt="" width="16" valign="middle" /> Muse</kbd></a>
+<a href="https://muse.ai"><kbd><img src="https://www.google.com/s2/favicons?domain=muse.ai&sz=64" alt="" width="16" valign="middle" /> Muse</kbd></a>&nbsp;
+<a href="https://openai.com"><kbd><img src="https://www.google.com/s2/favicons?domain=openai.com&sz=64" alt="" width="16" valign="middle" /> Dots</kbd></a>
 
-With a server or the cloud.
+With a server or the cloud. Dots with the cloud only.
 
 </td>
 </tr>
