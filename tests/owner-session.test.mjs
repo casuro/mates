@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, expect, setSystemTime, spyOn, test } from "bun:test";
-import { spawnSync } from "node:child_process";
+import { spawn } from "node:child_process";
 import { pbkdf2Sync, randomBytes } from "node:crypto";
 import * as ownerSession from "../apps/web/convex/ownerSession.ts";
 import { TOKEN_AUDIENCE, TOKEN_ISSUER, owner } from "../apps/web/convex/lib/ownerToken.ts";
@@ -21,8 +21,11 @@ const hashed = (password) => {
 };
 const NAMES = ["SERVER_PASSWORD_HASH", "SERVER_TOKEN_KEY", "FLUE_AGENT_SECRET", "OWNER_NAME", "OWNER_EMAIL", "NEXT_PUBLIC_BASE_APP_URL"];
 
-let saved, world, publicKey;
+let saved, world, publicKey, fewer;
 beforeEach(async () => {
+  // Nor does looking at the password of nobody take the rounds it takes on a server, but where they are counted.
+  const { deriveBits } = crypto.subtle;
+  fewer = spyOn(crypto.subtle, "deriveBits").mockImplementation((how, ...rest) => deriveBits.call(crypto.subtle, { ...how, iterations: Math.min(how.iterations, 1000) }, ...rest));
   saved = NAMES.map((name) => process.env[name]);
   const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
   publicKey = pair.publicKey;
@@ -39,6 +42,7 @@ beforeEach(async () => {
   world = backend();
 });
 afterEach(() => {
+  fewer.mockRestore();
   setSystemTime();
   NAMES.forEach((name, i) => { if (saved[i] === undefined) delete process.env[name]; else process.env[name] = saved[i]; });
 });
@@ -58,6 +62,7 @@ test("the password opens a session, of which only a hash is stored", async () =>
 });
 
 test("the password alone opens nothing, and who is not here takes as long to refuse", async () => {
+  fewer.mockRestore();
   process.env.SERVER_PASSWORD_HASH = `pbkdf2-sha256:600000:00ff:${pbkdf2Sync("the right password", Buffer.from("00ff", "hex"), 600_000, 32, "sha256").toString("hex")}`;
   const work = spyOn(crypto.subtle, "deriveBits");
   try {
@@ -194,11 +199,17 @@ test("without a password anywhere nobody gets in", async () => {
   expect(world.tables.users ?? []).toEqual([]);
 });
 
-test("the setup step wants the email that goes with SERVER_PASSWORD, and says so before it does anything", () => {
-  const setup = (more) => spawnSync("node", [new URL("../apps/web/scripts/self-host-setup.mjs", import.meta.url).pathname], { encoding: "utf8", env: { PATH: process.env.PATH, ...more } });
-  const without = setup({ SERVER_PASSWORD: "the right password" });
+test("the setup step wants the email that goes with SERVER_PASSWORD, and says so before it does anything", async () => {
+  const setup = async (more) => {
+    const child = spawn("node", [new URL("../apps/web/scripts/self-host-setup.mjs", import.meta.url).pathname], { env: { PATH: process.env.PATH, ...more }, stdio: ["ignore", "ignore", "pipe"] });
+    let stderr = "";
+    child.stderr.setEncoding("utf8").on("data", (text) => { stderr += text; });
+    return { status: await new Promise((done) => child.on("close", done)), stderr };
+  };
+  const PASSWORD = { SERVER_PASSWORD: "the right password" };
+  const [without, wrong, ...others] = await Promise.all([PASSWORD, { ...PASSWORD, OWNER_EMAIL: "noor" }, { ...PASSWORD, OWNER_EMAIL: "noor@example.com" }, {}].map(setup));
   expect([without.status, without.stderr]).toEqual([1, expect.stringContaining("OWNER_EMAIL is not set. SERVER_PASSWORD needs it")]);
-  expect(setup({ SERVER_PASSWORD: "the right password", OWNER_EMAIL: "noor" }).stderr).toContain("OWNER_EMAIL is not an email address");
+  expect(wrong.stderr).toContain("OWNER_EMAIL is not an email address");
   // With both, or neither, it goes on to what else is missing.
-  for (const more of [{ SERVER_PASSWORD: "the right password", OWNER_EMAIL: "noor@example.com" }, {}]) expect(setup(more).stderr).toContain("CONVEX_SELF_HOSTED_URL is not set");
+  for (const other of others) expect(other.stderr).toContain("CONVEX_SELF_HOSTED_URL is not set");
 });

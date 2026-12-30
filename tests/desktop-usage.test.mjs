@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -74,9 +74,10 @@ test("a reading that fails or takes too long keeps the old numbers and says so",
 });
 
 test("turns that end together are one reading", async () => {
-  const it = make({ soon: 30 });
+  const it = make({ soon: 10 });
   for (let i = 0; i < 5; i++) it.usage.spent("claude");
-  await new Promise((r) => setTimeout(r, 60));
+  await until(() => it.asked.length && !it.running);
+  await new Promise((r) => setTimeout(r, 15));
   expect(it.asked).toEqual(["claude"]);
 });
 
@@ -167,7 +168,7 @@ test("late twice is an error, and the numbers there were stay beside a later one
   await it.usage.refresh();
   it.answers.grok = "hangs";
   expect((await it.usage.refresh())[0]).toMatchObject({ windows: [{ label: "Monthly", used: 4 }], error: "No answer." });
-  await new Promise((r) => setTimeout(r, 60));
+  await new Promise((r) => setTimeout(r, 30));
   expect(it.asked).toHaveLength(4);
 });
 
@@ -177,25 +178,31 @@ test("signed out while it waits to be asked again, Grok is not", async () => {
   await it.usage.refresh();
   it.status = { ...it.status, grok: { ok: false, setup: "signIn" } };
   it.usage.signedIn();
-  await new Promise((r) => setTimeout(r, 60));
+  await new Promise((r) => setTimeout(r, 40));
   expect(it.asked).toEqual(["grok"]);
 });
 
 describe("xAI's own program", () => {
-  let root;
+  let root, all;
+  // One file for every folder: a Mac looks a new program over before it runs it for the first time.
+  beforeAll(() => {
+    all = fs.mkdtempSync(path.join(os.tmpdir(), "mates-grok-"));
+    fs.writeFileSync(path.join(all, "agent-host"), `#!/bin/sh\necho "$(basename "$0") $* $XAI_API_KEY" >> "$HOME/calls"\nif [ "$1" = --help ]; then cat "$HOME/help"; else cat "$HOME/answer"; cat "$HOME/err" >&2; exit "$(cat "$HOME/code")"; fi\n`, { mode: 0o755 });
+  });
+  afterAll(() => fs.rmSync(all, { recursive: true, force: true }));
   beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-grok-")); });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
   const HELP = "Usage: grok [OPTIONS]\n\nCommands:\n  login  Sign in\n  usage  Show usage\n";
   /** In a process of its own, on a stand-in: a test must never start the real one, which has the person's account. */
-  async function grok(call, { answer = "", err = "", code = 0, help = HELP, signedIn = true, here = true, then = "" } = {}) {
-    const real = path.join(root, "agent-host"), bin = path.join(root, "grok");
-    const say = (name, text) => { fs.writeFileSync(path.join(root, name), text); return `cat '${path.join(root, name)}'`; };
-    fs.writeFileSync(real, `#!/bin/sh\necho "$(basename "$0") $* $XAI_API_KEY" >> '${path.join(root, "calls")}'\nif [ "$1" = --help ]; then ${say("help", help)}; else ${say("answer", answer)}; ${say("err", err)} >&2; exit ${code}; fi\n`, { mode: 0o755 });
+  async function grok(call, { answer = "", err = "", code = 0, help = HELP, signedIn = true, here = true, then = "", at = root } = {}) {
+    const real = path.join(at, "agent-host"), bin = path.join(at, "grok");
+    for (const [name, text] of Object.entries({ answer, err, code, help })) fs.writeFileSync(path.join(at, name), String(text));
+    if (!fs.existsSync(real)) fs.linkSync(path.join(all, "agent-host"), real);
     if (!fs.existsSync(bin)) fs.symlinkSync(real, bin);
-    if (signedIn) fs.writeFileSync(path.join(root, "auth.json"), "not to be read");
+    if (signedIn) fs.writeFileSync(path.join(at, "auth.json"), "not to be read");
     const dir = path.resolve(import.meta.dir, "../apps/desktop/electron/agents");
     const p = Bun.spawn([process.execPath, "-e", `require(${JSON.stringify(path.join(dir, "find.cjs"))}).find = async (_n, o) => (${here} ? (o?.link ? ${JSON.stringify(bin)} : ${JSON.stringify(real)}) : null);
-      const grok = require(${JSON.stringify(path.join(dir, "grok.cjs"))}); grok.${call}()${then}.then((r) => console.log(JSON.stringify(r)), (e) => console.log(JSON.stringify({ error: e.message, setup: e.setup })));`], { env: { ...process.env, HOME: root, GROK_HOME: root, XAI_API_KEY: "sample" }, stdout: "pipe", stderr: "inherit" });
+      const grok = require(${JSON.stringify(path.join(dir, "grok.cjs"))}); grok.${call}()${then}.then((r) => console.log(JSON.stringify(r)), (e) => console.log(JSON.stringify({ error: e.message, setup: e.setup })));`], { env: { ...process.env, HOME: at, GROK_HOME: at, XAI_API_KEY: "sample" }, stdout: "pipe", stderr: "inherit" });
     return JSON.parse(await new Response(p.stdout).text());
   }
   const calls = () => fs.readFileSync(path.join(root, "calls"), "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
@@ -213,11 +220,16 @@ describe("xAI's own program", () => {
     expect(await grok("limits", { answer: '{"status":"ok","period":"monthly","usedPercent":0}' })).toEqual({ windows: [{ label: "Monthly", used: 0 }] });
   });
   test("what is missing is named, and nothing is made up", async () => {
-    expect((await grok("limits", { here: false })).setup).toBe("install");
-    expect((await grok("limits", { code: 1, err: "Run 'grok login' to authenticate." })).setup).toBe("signIn");
-    expect((await grok("limits", { answer: '{"status":"modelEndpoint"}' })).setup).toBe("signIn");
-    expect((await grok("limits", { code: 2, err: "error: unexpected argument '--json' found" })).setup).toBe("update");
-    for (const answer of ["", "{", '{"status":"ok"}', '{"status":"ok","usedPercent":5,"partialFailure":"stale"}']) expect(await grok("limits", { answer })).toEqual({ error: "Grok did not answer. Try again in a minute." });
+    // Each with a folder of its own, so that they can go at once.
+    const [gone, signedOut, elsewhere, old, ...nothing] = await Promise.all([
+      { here: false }, { code: 1, err: "Run 'grok login' to authenticate." }, { answer: '{"status":"modelEndpoint"}' }, { code: 2, err: "error: unexpected argument '--json' found" },
+      ...["", "{", '{"status":"ok"}', '{"status":"ok","usedPercent":5,"partialFailure":"stale"}'].map((answer) => ({ answer })),
+    ].map((o) => grok("limits", { ...o, at: fs.mkdtempSync(path.join(root, "one-")) })));
+    expect(gone.setup).toBe("install");
+    expect(signedOut.setup).toBe("signIn");
+    expect(elsewhere.setup).toBe("signIn");
+    expect(old.setup).toBe("update");
+    for (const none of nothing) expect(none).toEqual({ error: "Grok did not answer. Try again in a minute." });
   });
   test("its help is asked for once, and again when the program is another file", async () => {
     const newer = `require("node:fs").utimesSync(${JSON.stringify(path.join(root, "agent-host"))}, 1, 1)`;

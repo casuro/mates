@@ -1,6 +1,6 @@
 // A live call with a mate in the Mac app (apps/desktop/src/call/call.ts). How a call goes is the web app's and has its own tests
 // (voice-call.test.mjs); these are for what the Mac gives it: a mate on the real engine of this Mac, and the way through the person's Casuro sign-in.
-import { afterEach, expect, setDefaultTimeout, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, setDefaultTimeout, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -14,9 +14,13 @@ import { appOnCall, mateOnCall } from "../apps/desktop/src/call/who.ts";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
 
 setDefaultTimeout(30_000);
-const settle = (ms = 5) => new Promise((r) => setTimeout(r, ms));
+beforeEach(() => { jest.useFakeTimers(); });
+/** Lets the clock run a step at a time, and what each step began come to rest. */
+async function settle(ms = 5) { for (let left = ms; left > 0; left -= 10) { jest.advanceTimersByTime(Math.min(left, 10)); await new Promise((r) => setImmediate(r)); } }
+/** The same, for as long as it takes. */
+async function comes(check, what = "it") { for (let t = 0; t < 25_000; t += 10) { if (check()) return; await settle(10); } throw new Error(`waited too long for ${what}`); }
 const ends = [];
-afterEach(async () => { for (const f of ends.splice(0).reverse()) await f(); });
+afterEach(async () => { try { for (const f of ends.splice(0).reverse()) await f(); } finally { jest.useRealTimers(); } });
 
 /** A mate on this Mac, and a call with it whose far end is the test. */
 async function onMac({ before, start = true } = {}) {
@@ -43,7 +47,7 @@ async function talk(c, who, start) {
   let at = 0;
   c.ask = async (words) => { at += 9000; c.fire({ type: "session.input_transcript.delta", delta: words, start_ms: at, end_ms: at + 100 }); c.fire({ type: "session.delegation.created", delegation: { id: `d${at}` } }); await settle(500); };
   c.said = () => c.out.filter((e) => e.type === "session.commentary.append").map((e) => e.content);
-  c.hears = (words) => until(() => c.said().includes(words), 6000);
+  c.hears = (words) => comes(() => c.said().includes(words), words);
   await settle();
   if (start) c.fire({ type: "session.started" });
   return c;
@@ -124,7 +128,7 @@ test("work from before the call is known to the voice, and a failure is told as 
   expect(c.offer.opening).toContain("The person: early");
   expect(c.offer.opening).toContain("working on something they asked for before the call");
   await c.runs[0].end({ error: "The plan is used up." });
-  await until(() => /^Something went wrong with the work: .*used up/.test(c.said()[0]), 6000);
+  await comes(() => /^Something went wrong with the work: .*used up/.test(c.said()[0]));
 });
 
 test("asked to stop, the mate stops; a message that does not go is said", async () => {
@@ -212,6 +216,7 @@ test("a call with an app that is removed ends, and nothing more is followed", as
 
 const OFFER = { sdp: "offer", voice: "marin", instructions: "Be brief.", opening: "Greet them." };
 test("a call opens through the person's Mates sign-in, with the mate it has there or with none, and fails in words for them", async () => {
+  jest.useRealTimers();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mates-call-")), s = standIn();
   const cloud = createCloud({ dir, secrets: { encrypt: (t) => t, decrypt: (t) => t }, server: SERVER, clients: s.clients, fetch: s.fetch, settle: 10, openLink: (url) => s.opened.push(url) });
   ends.push(async () => { await cloud.close(); fs.rmSync(dir, { recursive: true, force: true }); });
@@ -234,6 +239,7 @@ test("a call opens through the person's Mates sign-in, with the mate it has ther
 });
 
 test("a server with no key for calls says so before one is tried, and a key given to it later is known at once", async () => {
+  jest.useRealTimers();
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mates-call-")), s = standIn(), why = "Voice calls need an OpenAI key on your server.";
   s.db["mates/index:callsOff"] = why;
   const cloud = createCloud({ dir, secrets: { encrypt: (t) => t, decrypt: (t) => t }, server: SERVER, clients: s.clients, fetch: s.fetch, settle: 10, openLink: (url) => s.opened.push(url) });

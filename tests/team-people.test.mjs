@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import * as ownerSession from "../apps/web/convex/ownerSession.ts";
 import { hashPassword } from "../apps/web/convex/lib/ownerPassword.ts";
 import { resetAdmin } from "../apps/web/convex/ownerHome.ts";
@@ -17,8 +17,14 @@ const NAMES = ["SERVER_PASSWORD_HASH", "SERVER_TOKEN_KEY", "FLUE_AGENT_SECRET", 
 const secret = "server-secret";
 const NORA = "nora's own password";
 const PRIYA = "priya's own password";
-let saved, world, realFetch, realError;
+let saved, world, realFetch, realError, derive;
 beforeEach(async () => {
+  // One round in place of the app's 600,000, which owner-session.test.mjs holds it to.
+  const real = crypto.subtle.deriveBits.bind(crypto.subtle);
+  derive = spyOn(crypto.subtle, "deriveBits").mockImplementation((how, key, bits) => {
+    if (how.iterations !== 600_000) throw new Error(`hashed with ${how.iterations} rounds`);
+    return real({ ...how, iterations: 1 }, key, bits);
+  });
   saved = NAMES.map((name) => process.env[name]);
   realFetch = globalThis.fetch;
   realError = console.error;
@@ -30,6 +36,7 @@ beforeEach(async () => {
   await makeFirstAdmin(world.execution(), { id: "owner", firstName: "Nora", lastName: "Lind", email: "nora@acme.com" }, await hashPassword(NORA));
 });
 afterEach(() => {
+  derive.mockRestore();
   globalThis.fetch = realFetch;
   console.error = realError;
   NAMES.forEach((name, i) => { if (saved[i] === undefined) delete process.env[name]; else process.env[name] = saved[i]; });

@@ -11,7 +11,7 @@ export const rules = real;
 export const SERVER = { id: "cloud", appUrl: "https://app.test", convexUrl: "https://convex.test", clerkKey: `pk_test_${Buffer.from("clerk.test$").toString("base64")}` };
 const jwt = (say, forMs) => `h.${Buffer.from(JSON.stringify({ say, exp: Math.floor((Date.now() + forMs) / 1000) })).toString("base64url")}.s`;
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
-export const until = async (check, what = "it") => { for (const end = Date.now() + 25_000; Date.now() < end;) { const v = await check(); if (v) return v; await new Promise((r) => setTimeout(r, 5)); } throw new Error(`waited too long for ${what}`); };
+export const until = async (check, what = "it") => { for (const end = Date.now() + 25_000; Date.now() < end;) { const v = await check(); if (v) return v; await new Promise((r) => setTimeout(r, 1)); } throw new Error(`waited too long for ${what}`); };
 
 export function standIn() {
   const s = { asked: [], opened: [], alive: true, down: false, person: { id: "user_1", first_name: "Ada", last_name: "Lee", image_url: "https://img.test/a.png", primary_email_address_id: "e1", email_addresses: [{ id: "e1", email_address: "ada@example.com" }] } };

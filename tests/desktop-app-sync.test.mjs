@@ -1,30 +1,32 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterAll, expect, setDefaultTimeout, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
+import { able, gitKit } from "./desktop-app-tools.cjs";
 
 // Work on an app never gets lost between a Mac and Casuro. Real git and real bundles; the server is a stand-in with localWork.ts's rules.
 
 const require = createRequire(import.meta.url), electron = path.resolve(import.meta.dir, "../apps/desktop/electron/local-apps");
 const { createSync } = require(path.join(electron, "sync.cjs")), { createGit } = require(path.join(electron, "git.cjs"));
-const TOOLS = "/Library/Developer/CommandLineTools/usr", here = fs.existsSync(`${TOOLS}/bin/git`) && fs.existsSync("/usr/bin/sandbox-exec");
-const it = test.skipIf(!here);
-const git = createGit({ kit: { paths: () => ({ git: `${TOOLS}/bin/git`, gitCore: `${TOOLS}/libexec/git-core` }) } });
+const it = test.concurrent.skipIf(!able); // each has a server and Macs of its own
+const git = createGit({ kit: gitKit });
 const ADA = { server: "casuro", person: "ada" }, BEN = { server: "casuro", person: "ben" };
 const no = (code, text = code) => Object.assign(new Error(text), { code });
 const gate = () => { let open; const shut = new Promise((r) => { open = r; }); return { shut, open }; };
 
-let root;
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-sync-")); });
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+setDefaultTimeout(40_000);
+const roots = [];
+afterAll(() => { for (const root of roots) fs.rmSync(root, { recursive: true, force: true }); });
 
 /** Casuro, as far as an app's saved history goes. */
 function casuro() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-sync-"));
+  roots.push(root);
   const s = { apps: new Map(), made: 0, saves: 0, last: 0, check: () => null, after: async () => {} };
   const kept = (n) => path.join(root, `kept-${n}.bundle`);
   s.of = (device, me = { online: true, by: ADA, admin: true }) => ({
-    me,
+    me, root,
     ready: () => Boolean(me.online && me.by), who: () => me.by && { org: "org", admin: me.admin, by: me.by },
     async create({ clientId, name }) {
       if (!me.online) throw no("offline");
@@ -64,7 +66,7 @@ function casuro() {
 
 /** A Mac: its folders, its sync and what its builder makes of a conflict. */
 function mac(server, name) {
-  const dir = path.join(root, name), m = { dir, checks: [], solved: [], gone: [], ready: [], server };
+  const dir = path.join(server.root, name), m = { dir, checks: [], solved: [], gone: [], ready: [], server };
   const folder = (id) => path.join(dir, "apps", id, "code");
   m.at = folder;
   m.projects = {

@@ -239,6 +239,7 @@ test("Stop takes back a message that has not left", async () => {
 });
 
 test("an open job: at work when last seen, or a message without an answer, while it is out of reach, also after a restart", async () => {
+  cloud = make({ lostAfter: 50 });
   await signIn(); await cloud.chat("m1");
   expect(cloud.open("m1")).toBeNull();
   await cloud.send("m1", "one");
@@ -247,7 +248,7 @@ test("an open job: at work when last seen, or a message without an answer, while
   s.reach(false);
   await until(() => cloud.state().link === "offline", "the lost line");
   expect([cloud.open("m1"), cloud.open("m2")]).toEqual(["job", null]);
-  await dies();
+  await dies({ lostAfter: 50, tokenAgain: 10 });
   await until(() => cloud.state().link === "offline");
   expect(cloud.open("m1")).toBe("job");
   s.reach(true); await until(() => cloud.state().link === "ready");
@@ -288,6 +289,7 @@ test("words said here go up in batches, once, and those of other Macs come down 
 });
 
 test("copying rejects when the line is lost under it, and a server without the table is known by its list", async () => {
+  cloud = make({ lostAfter: 50 });
   await signIn();
   expect(cloud.keepsMac("m1")).toBe(false);
   s.keepsMac(); await until(() => cloud.keepsMac("m1"));

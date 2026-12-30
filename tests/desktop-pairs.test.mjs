@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, setSystemTime, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -10,6 +10,33 @@ import { createBackends } from "../apps/desktop/electron/backends.cjs";
 import { createCloud } from "../apps/desktop/electron/cloud/index.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
 
+/**
+ * Short waits, the app's and those here, in their order but without the waiting: each comes due as soon as nothing else is left to do.
+ * A wait of over a second is a real one: no test here is meant to reach its end.
+ */
+const real = { setTimeout, clearTimeout }, due = [];
+let at = 0, turns = 0;
+class Wait { unref() { return this; } ref() { return this; } }
+function next() {
+  if (--turns) return void setImmediate(next); // what is under way goes on first
+  const w = due.reduce((a, b) => (b.at < a.at ? b : a), due[0]);
+  if (!w) return;
+  due.splice(due.indexOf(w), 1); at = w.at;
+  go();
+  w.run();
+}
+const go = () => { turns = 5; setImmediate(next); };
+beforeAll(() => {
+  globalThis.setTimeout = (run, ms = 0, ...args) => {
+    if (ms > 1000) return real.setTimeout(run, ms, ...args);
+    const w = Object.assign(new Wait(), { at: at + Math.max(1, ms), run: () => run(...args) });
+    due.push(w);
+    if (!turns) go();
+    return w;
+  };
+  globalThis.clearTimeout = (w) => { if (!(w instanceof Wait)) real.clearTimeout(w); else if (due.includes(w)) due.splice(due.indexOf(w), 1); };
+});
+afterAll(() => Object.assign(globalThis, real));
 const settle = (ms = 15) => new Promise((r) => setTimeout(r, ms));
 const MODES = ["ask", "edits", "auto", "full"];
 const MAC = { agents: true, models: false, browser: true, computer: false, phone: false, notes: true, files: true, writeRoutines: true, clearChat: true, known: true, approvals: MODES };
@@ -569,7 +596,7 @@ test("one of the cloud put on this Mac only stays here, also signed out", async 
 });
 
 test("set to dynamic by hand it gets its Mates side, and saving dynamic again gives an old mate none", async () => {
-  const id = await h.create(wanted({ host: "mac" })); await settle(3); const old = born(); // the list goes by when each was made
+  const id = await h.create(wanted({ host: "mac" })); const then = Date.now(); await until(() => Date.now() > then); const old = born(); // the list goes by when each was made
   await h.update(old, { host: "dynamic", name: "Old" }); await h.update(id, { host: "dynamic" }); await look();
   expect(list()).toEqual([[id, "mac", "dynamic", both], [old, "mac", "dynamic", ["mac"]]]);
   await h.update(old, { host: "mac" }); expect(of(old).host).toBe("mac"); await h.update(old, { host: "dynamic" }); await look();
@@ -742,6 +769,7 @@ async function realCloud() {
   });
   const ready = () => until(() => cloud.state().link === "ready" && cloud.state().models.length);
   await engine.close(); cloud = make(); start(); cloud.start();
+  clock -= 60_000; // what is said here first is older than what the server then says by the real clock
   const done = cloud.signIn();
   await until(() => s.opened.length); cloud.openUrl(s.back()); await done; await ready();
   s.make = make;

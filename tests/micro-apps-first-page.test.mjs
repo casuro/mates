@@ -76,7 +76,7 @@ describe("the host's side of the watch", () => {
     return box;
   };
   const until = async (what) => {
-    for (let i = 0; i < 600 && !what(); i++) await new Promise((r) => setTimeout(r, 10));
+    for (let i = 0; i < 3_000 && !what(); i++) await new Promise((r) => setTimeout(r, 2));
     expect(what()).toBeTruthy();
   };
 
@@ -97,8 +97,8 @@ describe("the host's side of the watch", () => {
       const first = sandbox("one");
       const second = sandbox("two");
       let live = first;
-      watchFirstPage("session", () => live);
-      watchFirstPage("session", () => live);
+      watchFirstPage("session", () => live, 10);
+      watchFirstPage("session", () => live, 10);
       await until(() => first.say);
       first.say("first-page no\nfirst-page yes\n");
       await until(() => told.length === 2);

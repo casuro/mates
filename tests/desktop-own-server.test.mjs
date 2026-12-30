@@ -276,7 +276,7 @@ test("a sign-in that is given up, or begun anew, leaves everything as it was", a
 
 test("another person on the same server sees nothing of the one before", async () => {
   cards = answers(BROWSER);
-  const c = make({ server: SERVER });
+  const c = make({ server: SERVER, saveAfter: 10 });
   c.start();
   const as = async (person) => { const { done } = await inBrowser(() => c.useServer("mates.own.test")); await letIn(person); await done; };
   await as("vera");
