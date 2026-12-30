@@ -1,0 +1,12 @@
+{
+  // getmates.co, on Cloudflare: the files of dist/ and nothing else. Put your own domain here for a site of your own.
+  "name": "mates-www",
+  "compatibility_date": "2026-04-15",
+  "workers_dev": false,
+  "preview_urls": false,
+  "assets": { "directory": "./dist" },
+  "routes": [
+    { "pattern": "getmates.co", "custom_domain": true },
+    { "pattern": "www.getmates.co", "custom_domain": true }
+  ]
+}
