@@ -25,7 +25,7 @@ jobs:
             run: bun test tests/cited-docs.test.mjs tests/self-host-docs.test.mjs
           - name: Tests 1
             of: &code . :(exclude,glob)*.md :(exclude)docs :(exclude)LICENSE :(exclude)NOTICE :(exclude).github/ISSUE_TEMPLATE
-            install: &all web desktop agents/flue agents/flue/template-app agents/phone web/micro-apps/gateway mobile
+            install: &all web desktop agents/flue agents/phone
             run: bun test --parallel=4 --shard=1/4 tests
           - name: Tests 2
             of: *code
@@ -43,7 +43,7 @@ jobs:
           - name: Web types
             of: apps/web
             install: web
-            run: cd apps/web && bunx tsc --noEmit && bunx next typegen && bunx tsc6 --noEmit --incremental false
+            run: cd apps/web && bunx next typegen && { bunx tsc --noEmit & fast=$!; bunx tsc6 --noEmit --incremental false; wait $fast; }
           - name: Web lint
             of: apps/web
             install: web
