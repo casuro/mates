@@ -35,7 +35,7 @@ const FAR = 20, FORGET = 10 * 60_000; // pages read back at most, and how long t
  *   on         { items(changed, all | null), state(), ended({ outcome, text }), read(), taken() }; `all` when something shown is gone, `read` each time it was read,
  *              `taken` when the server has a message, before it leaves the outbox
  */
-function createConversation({ client, rules, who = "mate", joins = false, shape = {}, doing = rules.mateLiveStatus, showWork = () => false, jobs, blocked, saved = {}, box: kept, beforeSend = async () => {}, leaves = () => null, on, now = Date.now, settle = SETTLE, resend = RESEND }) {
+function createConversation({ client, rules, who = "mate", joins = false, shape = {}, doing = rules.mateLiveStatus, showWork = () => false, jobs, blocked, saved = {}, box: kept, beforeSend = async () => {}, leaves = () => null, on, now = Date.now, settle = SETTLE, resend = RESEND, drawEvery = DRAW }) {
   let shown = new Map((saved.items || []).map((i) => [i.id, i]));
   let live = null, off = null, drawTimer = null, againTimer = null, closed = false, held = false, drawn = false;
   let older = { window: undefined, messages: [], next: undefined }, reading = null;
@@ -81,7 +81,7 @@ function createConversation({ client, rules, who = "mate", joins = false, shape 
   function start() {
     if (live || closed || held) return;
     live = client.observe({ live: "long-poll", limit: PAGE });
-    off = live.subscribe(() => { drawTimer ??= setTimeout(read, drawn ? DRAW : 0); });
+    off = live.subscribe(() => { drawTimer ??= setTimeout(read, drawn ? drawEvery : 0); });
     pump();
   }
   /** Asks again from the start: after the connection was lost, or for a conversation that did not exist yet. */

@@ -12,6 +12,10 @@ const nextConfig: NextConfig = {
   // `next dev` would write an AGENTS.md here; the repository has its own.
   agentRules: false,
   experimental: { agentUpgrade: false },
+  // The checks on GitHub set this for their build: another of their jobs
+  // checks the types at the same time (`next typegen && tsc6 --noEmit`, the
+  // pass `next build` makes). Every other build checks them itself.
+  typescript: { ignoreBuildErrors: process.env.TYPES_CHECKED_APART === "1" },
   // Turbopack is now default in Next.js 16
   turbopack: {
     root: __dirname,

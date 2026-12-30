@@ -76,6 +76,8 @@ export const TIMES = {
   /** How long a caller's words may trail the signal that they need the mate. */
   wordsLate: 2_000,
   wordsSettle: 350,
+  /** How often it is looked whether those words are in. */
+  wordsCheck: 50,
   /** How long the session gets to say its final seconds after the hang-up. */
   closing: 10_000,
   reattach: 500,
@@ -538,7 +540,7 @@ export class LiveCall {
     const fresh = () => this.said.filter((line) => line.who === "caller" && !line.sealed && hasWords(line.text));
     const began = Date.now();
     while (Date.now() - began < this.times.wordsLate && !(fresh().length && Date.now() - Math.max(...fresh().map((line) => line.at)) > this.times.wordsSettle)) {
-      await new Promise((resolve) => setTimeout(resolve, 50));
+      await new Promise((resolve) => setTimeout(resolve, this.times.wordsCheck));
     }
     return fresh();
   }

@@ -1,4 +1,6 @@
 # The checks CONTRIBUTING.md names. They use no secrets and may only read, so a pull request from a fork gets the same ones.
+# The parts run side by side, each with only the apps it needs, and a part does nothing when none of its files (`of`) changed.
+# The rules of main and production name every part: a new or renamed one goes there too.
 name: Checks
 
 on:
@@ -14,32 +16,118 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    # The Mac app's tests are run on a Mac.
-    runs-on: macos-15
-    timeout-minutes: 45
+  part:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Documents
+            of: .
+            run: bun test tests/cited-docs.test.mjs tests/self-host-docs.test.mjs
+          - name: Tests 1
+            of: &code . :(exclude,glob)*.md :(exclude)docs :(exclude)LICENSE :(exclude)NOTICE :(exclude).github/ISSUE_TEMPLATE
+            install: &all web desktop agents/flue agents/phone
+            run: bun test --parallel=4 --shard=1/2 tests
+          - name: Tests 2
+            of: *code
+            install: *all
+            run: bun test --parallel=4 --shard=2/2 tests
+          # The pass `next build` makes, which the web build below leaves out.
+          - name: Web types
+            of: apps/web
+            install: web
+            run: cd apps/web && bunx next typegen && bunx tsc6 --noEmit --incremental false
+          - name: Web lint
+            of: apps/web
+            install: web
+            run: cd apps/web && bun run lint --concurrency 4
+          - name: Web build
+            of: apps/web
+            install: web
+            run: cd apps/web && TYPES_CHECKED_APART=1 bun run build
+          - name: iPhone types
+            of: apps/web apps/mobile
+            install: web mobile
+            run: cd apps/mobile && bunx tsc --noEmit
+          - name: iPhone lint
+            of: apps/web apps/mobile
+            install: mobile
+            run: cd apps/mobile && bun run lint
+          - name: Mac app and website
+            of: apps/web apps/desktop apps/www
+            install: web desktop www web/micro-apps/gateway
+            run: for app in web desktop web/micro-apps/gateway; do (cd "apps/$app" && bunx tsc --noEmit); done; (cd apps/desktop && bun run build); cd apps/www && bun run check && bun run build
+          - name: Agents
+            of: apps/agents
+            install: agents/flue agents/phone
+            run: for app in flue phone; do (cd "apps/agents/$app" && bunx tsc --noEmit && bun run lint && bun run build); done
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      OF: ${{ matrix.of }}
+      INSTALL: ${{ matrix.install }}
+      RUN: ${{ matrix.run }}
+      NEXT_PUBLIC_CONVEX_URL: http://127.0.0.1:3210
     steps:
-      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+      - &checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
-      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+      # Without an answer the part runs.
+      - &look
+        id: look
+        shell: bash
+        env:
+          BEFORE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          set -f
+          if git fetch -q --depth=1 origin "$BEFORE" && git diff --quiet "$BEFORE" HEAD -- $OF .github/workflows/checks.yml; then echo "Nothing of this part changed."; else echo go=yes >> "$GITHUB_OUTPUT"; fi
+      - &node
+        if: steps.look.outputs.go || github.job == 'mac'
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
         with:
           node-version: 24
           package-manager-cache: false
-      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+      - &bun
+        if: steps.look.outputs.go || github.job == 'mac'
+        uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
         with:
           bun-version: 1.5.0
-      - name: Install
-        run: for app in apps/web apps/desktop apps/agents/flue apps/agents/flue/template-app apps/agents/phone apps/web/micro-apps/gateway apps/mobile apps/www; do (cd "$app" && bun install --frozen-lockfile); done
-      - name: Tests
-        run: bun test --parallel=3 tests
-      - name: Types
-        run: |
-          for app in apps/web apps/desktop apps/agents/flue apps/agents/phone apps/web/micro-apps/gateway apps/mobile; do (cd "$app" && bunx tsc --noEmit); done
-          cd apps/www && bun run check
-      - name: Lint
-        run: for app in apps/web apps/agents/flue apps/agents/phone apps/mobile; do (cd "$app" && bun run lint); done
-      - name: Build
-        env:
-          NEXT_PUBLIC_CONVEX_URL: http://127.0.0.1:3210
-        run: for app in apps/agents/flue apps/agents/phone apps/desktop apps/web apps/www; do (cd "$app" && bun run build); done
+      - &install
+        if: steps.look.outputs.go || github.job == 'mac'
+        name: Install
+        run: printf '%s\n' $INSTALL | xargs -P 8 -I {} bun install --cwd apps/{} --frozen-lockfile
+      - &check
+        if: steps.look.outputs.go || github.job == 'mac'
+        name: Check
+        run: bash -e -c "$RUN"
+
+  # A free Mac can take minutes to come, so one is only asked for when the Mac app changed: after the merge, and before it goes into production.
+  mac-changed:
+    if: github.event_name == 'push' || github.base_ref == 'production'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      go: ${{ steps.look.outputs.go }}
+    env:
+      OF: apps/desktop tests/desktop-*
+    steps:
+      - *checkout
+      - *look
+
+  mac:
+    name: Mac app, on a Mac
+    needs: mac-changed
+    if: needs.mac-changed.outputs.go
+    runs-on: macos-15
+    timeout-minutes: 20
+    env:
+      INSTALL: web desktop agents/flue
+      RUN: bun test --parallel=3 tests/desktop-
+    steps:
+      - *checkout
+      - *node
+      - *bun
+      - *install
+      - *check

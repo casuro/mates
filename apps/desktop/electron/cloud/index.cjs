@@ -68,7 +68,7 @@ const FAR = "There is no connection to Mates Cloud. Try again once it is back.";
 const NOT_MADE = "The mate could not be made. Try again.";
 const notHere = (what) => { throw new Error(`${what} on Mates Cloud.`); };
 
-function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => {}, log, on = {}, locale, server = keptServer(path.join(dir, "server.json")) ?? serverFor(), clients, fetch = globalThis.fetch, now = Date.now, settle, Socket, pace, copyAfter = COPY, beforeSend, mac, avatars, deviceName = () => os.hostname().replace(/\.local$/, ""), resend }) {
+function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => {}, log, on = {}, locale, server = keptServer(path.join(dir, "server.json")) ?? serverFor(), clients, fetch = globalThis.fetch, now = Date.now, settle, Socket, pace, copyAfter = COPY, beforeSend, mac, avatars, deviceName = () => os.hostname().replace(/\.local$/, ""), resend, lostAfter = LOST, tokenAgain = 1000, saveAfter = 1000, drawEvery }) {
   const api = () => rules().anyApi;
   const rules = () => (clients ??= require("./clients.cjs")); // made by `bun run build`; read when first needed
   const newSession = (opened) => (server.own ? createPasswordSession : createSession)({ server, file: path.join(dir, "session"), secrets, openLink, log, fetch, now, pace, opened, on: { changed: sessionChanged } });
@@ -112,7 +112,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
       fs.renameSync(`${file(name)}.tmp`, file(name));
     } catch (e) { console.error(`[mates] what the cloud said could not be kept: ${e.message}`); }
   }
-  function save() { saveTimer ??= setTimeout(saveNow, 1000); saveTimer.unref?.(); }
+  function save() { saveTimer ??= setTimeout(saveNow, saveAfter); saveTimer.unref?.(); }
   function saveNow() {
     clearTimeout(saveTimer);
     saveTimer = null;
@@ -241,7 +241,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
 
   /** Never null for a lost connection, which Convex would take for signed out: it is asked for until there is an answer. */
   async function convexToken({ forceRefreshToken }) {
-    for (let wait = 1000; ; wait = Math.min(wait * 2, 30_000)) {
+    for (let wait = tokenAgain; ; wait = Math.min(wait * 2, 30_000)) {
       try { return await session.token("convex", forceRefreshToken); } catch { await new Promise((r) => setTimeout(r, wait).unref?.()); }
       if (closed || !session.signedIn()) return null;
     }
@@ -270,9 +270,9 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
         usage.connected(back);
         projects.connected();
         changed();
-      } else lostTimer ??= setTimeout(() => { lostTimer = null; online = false; hands.dropped(); for (const no of [...copying]) no(new Error(FAR)); changed(); }, LOST);
+      } else lostTimer ??= setTimeout(() => { lostTimer = null; online = false; hands.dropped(); for (const no of [...copying]) no(new Error(FAR)); changed(); }, lostAfter);
     }));
-    lostTimer ??= setTimeout(() => { lostTimer = null; changed(); }, LOST);
+    lostTimer ??= setTimeout(() => { lostTimer = null; changed(); }, lostAfter);
     const u = session.user(), client = convex;
     data.person = u;
     save();
@@ -705,7 +705,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
     // What waited its turn, from before there was an outbox.
     for (const q of saved.queue || []) if (!box.list().some((e) => e.id === q.id)) box.put({ id: q.id, at: Number(q.id.split("-")[0]) || now(), text: q.text, queued: true });
     const mine = createConversation({
-      rules: rules(), saved, box, beforeSend: async () => beforeSend?.(id), blocked, now, settle, resend, leaves: () => hands.leaves(id), showWork: () => Boolean(data.mates.find((m) => m._id === id)?.showReasoning),
+      rules: rules(), saved, box, beforeSend: async () => beforeSend?.(id), blocked, now, settle, resend, drawEvery, leaves: () => hands.leaves(id), showWork: () => Boolean(data.mates.find((m) => m._id === id)?.showReasoning),
       jobs: { follow: (ids) => followJobs(id, ids), get: (approvalId) => jobs.get(approvalId) },
       client: flue(`mates/${id}`, headersOf(by, org)),
       on: {

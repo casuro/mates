@@ -1,12 +1,21 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, setDefaultTimeout, test as one } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 
 const electron = path.resolve(import.meta.dir, "../apps/desktop/electron");
+const test = one.concurrent; // each program has a folder of its own
+setDefaultTimeout(30_000);
 let root;
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-agents-")); });
-afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
+beforeAll(() => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-agents-"));
+  // One file to start for each agent, which does what is in the folder it is given: macOS takes its time over every new program.
+  for (const agent of ["claude", "codex"]) fs.writeFileSync(path.join(root, agent), `#!${process.execPath}\nrequire(process.env.HOME + "/script.cjs");`, { mode: 0o755 });
+});
+afterAll(() => fs.rmSync(root, { recursive: true, force: true }));
+
+let free = 6; // programs at a time
+const waiting = [];
 
 /**
  * One turn on a stand-in for the agent's program, `script`. In a process of its own, where `find` can only
@@ -18,13 +27,17 @@ async function turn(agent, script, session, all = false) {
       onEvent: (e) => { if (${all} || e.kind === "done") console.log(JSON.stringify(e)); },
     });`);
 }
-async function start(agent, script, then) {
-  const bin = path.join(root, agent);
-  fs.writeFileSync(bin, `#!${process.execPath}\n${script}`, { mode: 0o755 });
+async function start(...a) {
+  if (free) free--; else await new Promise((r) => waiting.push(r));
+  try { return await ran(...a); } finally { if (waiting.length) waiting.shift()(); else free++; }
+}
+async function ran(agent, script, then) {
+  const home = fs.mkdtempSync(path.join(root, "home-")), bin = path.join(root, agent);
+  fs.writeFileSync(path.join(home, "script.cjs"), script);
   const code = `
     require(${JSON.stringify(path.join(electron, "agents/find.cjs"))}).find = async () => ${JSON.stringify(bin)};
     require(${JSON.stringify(path.join(electron, `agents/${agent}.cjs`))})${then}`;
-  const p = Bun.spawn([process.execPath, "-e", code], { env: { ...process.env, HOME: root, CODEX_HOME: root, CLAUDE_CONFIG_DIR: root }, stdout: "pipe", stderr: "pipe" });
+  const p = Bun.spawn([process.execPath, "-e", code], { env: { ...process.env, HOME: home, CODEX_HOME: home, CLAUDE_CONFIG_DIR: home }, stdout: "pipe", stderr: "pipe" });
   const [out, log] = await Promise.all([new Response(p.stdout).text(), new Response(p.stderr).text(), p.exited]);
   const said = out.trim().split("\n").map((l) => JSON.parse(l));
   return { end: said.at(-1), said, log };
@@ -97,11 +110,11 @@ test("a program too old, one that says nothing and one that hangs are said plain
   expect((await limits("claude", claudeSays({ subtype: "success", response: { rate_limits: null } }))).error).toBe("Claude did not answer. Try again in a minute.");
   for (const [agent, name] of [["claude", "Claude"], ["codex", "Codex"]]) {
     expect((await limits(agent, prints(CRASH))).error).toBe(`${name} did not answer. Try again in a minute.`);
-    const pid = path.join(root, "pid");
-    expect((await limits(agent, `require("node:fs").writeFileSync(${JSON.stringify(pid)}, String(process.pid)); process.on("SIGTERM", () => {}); setInterval(() => {}, 1000);`, "AbortSignal.timeout(700)")).error).toBe(`${name} did not answer. Try again in a minute.`);
+    const pid = path.join(root, `pid-${agent}`), hangs = `const c = new AbortController(), t = setInterval(() => { try { if (!require("node:fs").readFileSync(${JSON.stringify(pid)}, "utf8")) return; } catch { return; } clearInterval(t); c.abort(); }, 5); return c.signal;`;
+    expect((await limits(agent, `process.on("SIGTERM", () => {}); setInterval(() => {}, 1000); require("node:fs").writeFileSync(${JSON.stringify(pid)}, String(process.pid));`, `(() => { ${hangs} })()`)).error).toBe(`${name} did not answer. Try again in a minute.`);
     expect(() => process.kill(Number(fs.readFileSync(pid, "utf8")), 0)).toThrow();
   }
-}, 20_000); // eight programs, one after the other
+});
 
 test("Claude: what it says of its limits during a turn is passed on", async () => {
   const lines = [
@@ -190,9 +203,9 @@ test("Codex: what was chosen goes with the turn, and normal speed is said too", 
 });
 
 test("Claude: what still comes out of a turn that was stopped for its tools does not take the place of the reason", async () => {
-  // Written by a program of its own, so that it arrives after the first message was read and the agent killed.
+  // Written by a program of its own, so that it arrives after the first message was read and the agent killed, which it waits for.
   const late = JSON.stringify({ type: "result", is_error: false });
-  const { end, said } = await turn("claude", `require("node:child_process").spawn("/bin/sh", ["-c", "sleep 0.3; echo '" + ${JSON.stringify(late)} + "'"], { stdio: ["ignore", "inherit", "ignore"] }).on("spawn", () =>
+  const { end, said } = await turn("claude", `require("node:child_process").spawn("/bin/sh", ["-c", "while kill -0 $PPID 2>/dev/null; do sleep 0.01; done; echo '" + ${JSON.stringify(late)} + "'"], { stdio: ["ignore", "inherit", "ignore"] }).on("spawn", () =>
     console.log(JSON.stringify({ type: "system", subtype: "init", apiKeySource: "none", tools: ["Bash"], session_id: "s" }))); setTimeout(() => {}, 5000);`, undefined, true);
   expect(end.error).toContain("tools a mate may not have (Bash)"); expect(said.length).toBe(1);
 });

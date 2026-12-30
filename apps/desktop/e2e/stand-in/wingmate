@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // Stands in for the program behind Wingmate (electron/mac-control.cjs): it speaks the same lines, hears nothing and touches nothing. What it is told
-// goes to `told.jsonl` in its folder. What it says after `talk` is the next line of `plays.json` there, each a list of lines, or a number of ms to wait.
+// goes to `told.jsonl` in its folder. What it says after `talk` is the next line of `plays.json` there, each a list of lines, or what to wait for: a number of ms,
+// or the name of a file in its folder.
 const fs = require("node:fs"), path = require("node:path");
 const dir = process.env.MATES_MAC_DATA, at = (name) => path.join(dir, name);
 fs.mkdirSync(dir, { recursive: true });
@@ -8,6 +9,7 @@ const read = (name, otherwise) => { try { return JSON.parse(fs.readFileSync(at(n
 const say = (line) => process.stdout.write(`${JSON.stringify(line)}\n`);
 const note = (line) => fs.appendFileSync(at("told.jsonl"), `${JSON.stringify({ at: Date.now(), pid: process.pid, ...line })}\n`);
 const allowed = { screen: true, accessibility: true, microphone: true, input: true, ...read("allowed.json", {}) };
+const wait = async (what) => { if (typeof what === "number") return new Promise((r) => setTimeout(r, what)); while (!fs.existsSync(at(what))) await wait(3); };
 let job = null, answered = null, round = 0;
 
 async function play(id) {
@@ -17,9 +19,9 @@ async function play(id) {
   fs.writeFileSync(at("plays.json"), JSON.stringify(plays));
   job = id;
   for (const step of next) {
-    if (typeof step === "number") await new Promise((r) => setTimeout(r, step));
+    if (typeof step !== "object") await wait(step);
     else if (step.is === "exit") process.exit(1);
-    else if (step.after) { const { after, ...line } = step; setTimeout(() => say({ id, ...line }), after); } // whatever comes meanwhile, also once the job is over
+    else if (step.after) { const { after, ...line } = step; void wait(after).then(() => say({ id, ...line })); } // whatever comes meanwhile, also once the job is over
     else say(step.is === "failed" ? step : { id, ...step });
     if (step.is === "ask") await new Promise((r) => { answered = r; });
     if (mine !== round) return;

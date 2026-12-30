@@ -221,13 +221,13 @@ const MAX_STARTS = 10;
  * Watch an app's first page while its first version is built. `current` is
  * the session's sandbox as it is now, which may come later or be replaced.
  * Does nothing when this session is already watched. Never throws, and
- * nothing waits on it.
+ * nothing waits on it. `retryMs` can be given for tests.
  */
-export function watchFirstPage(sessionId: string, current: () => Machine | undefined): void {
+export function watchFirstPage(sessionId: string, current: () => Machine | undefined, retryMs = RETRY_MS): void {
   if (watches.has(sessionId)) return;
   const watch: Watch = { stopped: false };
   watches.set(sessionId, watch);
-  void keepWatching(sessionId, watch, current)
+  void keepWatching(sessionId, watch, current, retryMs)
     .catch((error: unknown) => console.warn(`[apps] ${sessionId} first page is not watched:`, error instanceof Error ? error.message : error))
     .finally(() => {
       if (watches.get(sessionId) === watch) watches.delete(sessionId);
@@ -243,8 +243,8 @@ export function stopFirstPageWatch(sessionId: string): void {
   void watch.kill?.().catch(() => undefined);
 }
 
-async function keepWatching(sessionId: string, watch: Watch, current: () => Machine | undefined): Promise<void> {
-  const pause = () => new Promise((done) => setTimeout(done, RETRY_MS));
+async function keepWatching(sessionId: string, watch: Watch, current: () => Machine | undefined, retryMs: number): Promise<void> {
+  const pause = () => new Promise((done) => setTimeout(done, retryMs));
   const giveUp = Date.now() + LONGEST_WATCH_MS;
   for (let starts = 0; starts < MAX_STARTS && !watch.stopped && Date.now() < giveUp; ) {
     const sandbox = current();

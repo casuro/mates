@@ -42,8 +42,8 @@ async function tell() {
   s.set("mates/index:list", mate ? [s.mate(mate._id, { organizationId: mate.organizationId })] : []);
 }
 const organizations = () => w.tables.organizations ?? [];
-async function signIn({ place = dir, wait = true } = {}) {
-  const c = createCloud({ dir: place, secrets, server: SERVER, clients: s.clients, fetch: s.fetch, settle: 10, openLink: (url) => s.opened.push(url) });
+async function signIn({ place = dir, wait = true, lostAfter } = {}) {
+  const c = createCloud({ dir: place, secrets, server: SERVER, clients: s.clients, fetch: s.fetch, settle: 10, lostAfter, openLink: (url) => s.opened.push(url) });
   all.push(c);
   c.start();
   const before = s.opened.length, done = c.signIn();
@@ -124,8 +124,8 @@ test("out of reach at that moment, it is made once Mates is back", async () => {
   let cut = true;
   const does = s.does;
   s.does = async (name, args) => { if (name === SYNC && cut) { cut = false; const v = await does(name, args); s.reach(false); return v; } return does(name, args); };
-  const c = await signIn({ wait: false });
-  await until(() => c.state().link === "offline");
+  const c = await signIn({ wait: false, lostAfter: 50 });
+  await until(() => s.down && c.state().link === "offline");
   expect(organizations()).toHaveLength(0);
   expect(c.state().account.blocked).toBe(null);
   await expect(c.makeOrganization()).rejects.toThrow("There is no connection to Mates Cloud");

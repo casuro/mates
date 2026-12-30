@@ -194,7 +194,13 @@ export const RESEARCH_TOOLS = new Set(["web_search", "web_fetch"]);
  * TinyFish run, and its refusal goes to the model as is; `budget` bounds a
  * turn's searches and page reads.
  */
-export function webTools({ record, gate, budget }: { record: (call: WebCall) => void; gate: SpendGate; budget?: WebBudget }) {
+export function webTools({ record, gate, budget, pollMs }: {
+  record: (call: WebCall) => void;
+  gate: SpendGate;
+  budget?: WebBudget;
+  /** For tests: how often a web task's run is read. */
+  pollMs?: number;
+}) {
   const noSearches = "No searches left this turn. Answer with what you have, and say what you could not check.";
   const searchTool = exaEnabled()
     ? defineTool({
@@ -301,7 +307,7 @@ export function webTools({ record, gate, budget }: { record: (call: WebCall) => 
         // The site alone: an address can carry a sign-in or a reset code.
         console.log(`[tinyfish] task start ${URL.canParse(url) ? new URL(url).hostname : "(not an address)"}: ${clip(why, 120)}`);
         try {
-          const outcome = await runTask(goal, url, { outputSchema, signal });
+          const outcome = await runTask(goal, url, { outputSchema, signal, pollMs });
           // Settled once TinyFish has counted the steps; the answer goes back now.
           void outcome.billed.then(({ steps, costUsd }) => record({ ...base, quantity: steps, costUsd }));
           return { output: formatTask(outcome) };

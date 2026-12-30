@@ -180,7 +180,7 @@ test("web_task asks the gate first, says a refusal and runs nothing, and records
   const calls = [];
   const asked = [];
   let refusal = "Your organization has used today's web-task allowance.";
-  const tools = webTools({ record: (call) => calls.push(call), gate: async (call) => (asked.push(call), refusal) });
+  const tools = webTools({ record: (call) => calls.push(call), gate: async (call) => (asked.push(call), refusal), pollMs: 1 });
   const task = tools.find((t) => t.name === "web_task");
 
   const seen = agent(
@@ -199,7 +199,8 @@ test("web_task asks the gate first, says a refusal and runs nothing, and records
   expect(done.output).toContain(`about ${creditsOf(0.032)} credits`);
   expect(done.output).toContain("Ended on: https://books.toscrape.com/x");
   expect(done.output).toContain("Answer:\n£23.21");
-  await new Promise((resolve) => setTimeout(resolve, 3_100));
+  const waiting = Date.now();
+  while (!calls.length && Date.now() - waiting < 3_000) await new Promise((resolve) => setTimeout(resolve, 1));
   expect(calls).toEqual([{ provider: "tinyfish", siteKey: "mates.web_task", model: "agent", unit: "steps", callId: asked[1].callId, quantity: 2, costUsd: 0.032 }]);
   log.mockRestore();
 });
