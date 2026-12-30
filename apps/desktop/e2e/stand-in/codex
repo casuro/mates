@@ -1,0 +1,86 @@
+#!/usr/bin/env node
+// Stands in for Codex: `login status` and the app server's JSON-RPC, with the app's real tools
+// found through the -c options as Codex would.
+import crypto from "node:crypto";
+import fs from "node:fs";
+import path from "node:path";
+import { asked, log, mcp, plan, sessions, sleep, sumUp } from "./common.mjs";
+import { play } from "./plays.mjs";
+
+const argv = process.argv.slice(2), out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
+if (argv[0] === "login") {
+  const p = plan("codex");
+  console.error(p === "out" ? "Not logged in" : p === "key" ? "Logged in using an API key" : "Logged in using ChatGPT");
+  process.exit(p === "out" ? 1 : 0);
+}
+const conf = Object.fromEntries(argv.filter((_, i) => argv[i - 1] === "-c").map((c) => { const i = c.indexOf("="); return [c.slice(0, i), JSON.parse(c.slice(i + 1))]; }));
+const row = (id, displayName, efforts, more) => ({ id, model: id, displayName, hidden: false, isDefault: false, supportedReasoningEfforts: efforts.map((reasoningEffort) => ({ reasoningEffort, description: "" })), defaultReasoningEffort: "medium", serviceTiers: [], ...more });
+const MODELS = [
+  row("stand-in-wide", "Wide 7", ["low", "medium", "high", "xhigh"], { isDefault: true, serviceTiers: [{ id: "priority", name: "Fast", description: "Uses more of your plan" }] }),
+  row("stand-in-slim", "Slim 7", ["low", "medium"], { description: "Fast and affordable model for easier tasks." }), row("stand-in-hidden", "Hidden 7", [], { hidden: true }),
+];
+let server, tools, system, thread, bare = false, buf = "";
+/**
+ * One picture, as Codex tells of it: the file in its own home, and the item that names it. `pictures` of plans.json: "limit", "refuse", or how long
+ * one takes, in milliseconds. The picture is one of our animals on a larger square; which one is anyone's guess.
+ */
+async function draw({ input, environments, effort }) {
+  const images = input.filter((i) => i.type === "localImage").map((i) => i.path), prompt = input.find((i) => i.type === "text").text, how = plan("pictures");
+  log({ draws: process.pid, prompt, system, images, there: images.every((f) => fs.existsSync(f)), environments, effort, argv, cwd: process.cwd(), files: fs.readdirSync(process.cwd()) });
+  const say = (method, params) => out({ method, params: { threadId: thread, ...params } }), item = (more) => ({ type: "imageGeneration", id: "ig_1", revisedPrompt: null, failure: null, generationId: null, result: "", ...more });
+  const end = (turn) => say("turn/completed", { turn: { id: "t", ...turn } });
+  if (how === "refuse") { say("item/completed", { item: { type: "agentMessage", id: "a", text: "I can't make that." } }); return end({ status: "completed", error: null }); }
+  say("item/started", { item: item({ status: "in_progress" }) });
+  await sleep(Number(how) || 50);
+  if (how === "limit") { say("item/completed", { item: item({ status: "failed", failure: { type: "usageLimitExceeded", limitId: "image_gen", resetsAt: Math.floor(Date.now() / 1000) + 3600 } }) }); return end({ status: "completed", error: null }); }
+  const kinds = ["koala", "elephant", "penguin", "red-panda"], dir = path.join(process.env.CODEX_HOME, "generated_images", thread), savedPath = path.join(dir, "ig_1.png");
+  fs.mkdirSync(dir, { recursive: true });
+  fs.copyFileSync(path.join(import.meta.dirname, "../../public/faces", `${kinds[process.pid % 4]}.png`), savedPath);
+  say("item/completed", { item: item({ status: "completed", transparentBackground: true, savedPath }) });
+  end({ status: "completed", error: null });
+}
+async function on(m) {
+  const ok = (result) => out({ id: m.id, result });
+  if (m.method === "initialize") return ok({ userAgent: "stand-in/1.2.0 (test)" });
+  if (m.method === "model/list") return plan("models") === "old" ? out({ id: m.id, error: { code: -32600, message: "Invalid request: unknown variant `model/list`" } }) : ok({ data: MODELS, nextCursor: null });
+  if (m.method === "account/rateLimits/read") { await sleep(Number(plan("slow")) || 0); return ok({ rateLimits: { limitId: "codex", planType: "plus", primary: { usedPercent: 56, windowDurationMins: 300, resetsAt: Math.floor(Date.now() / 1000) + 3600 }, secondary: { usedPercent: 21, windowDurationMins: 10080, resetsAt: Math.floor(Date.now() / 1000) + 86400 } } }); }
+  if (m.method === "config/read") return ok({ config: { mcp_servers: { theirs: { command: "false" } } } });
+  if (m.method === "account/read") return ok({ account: { type: "chatgpt", email: null, planType: plan("codexPlan") === "ok" ? "plus" : plan("codexPlan"), workspaceName: null }, requiresOpenaiAuth: true });
+  if (m.method === "modelProvider/capabilities/read") return ok({ imageGeneration: true, webSearch: true });
+  if (m.method === "thread/delete") {
+    log({ deleted: m.params.threadId });
+    if (!sessions.has(m.params.threadId)) return out({ id: m.id, error: { code: -32600, message: `no rollout found for thread id ${m.params.threadId}` } });
+    sessions.remove(m.params.threadId); return ok({});
+  }
+  if (m.method === "thread/start" && !conf["mcp_servers.mates.url"]) {
+    if (m.params.ephemeral !== true) throw new Error("A run without the app's tools must keep nothing.");
+    bare = true; system = m.params.baseInstructions; thread = crypto.randomUUID(); return ok({ thread: { id: thread } });
+  }
+  if (m.method === "thread/start" || m.method === "thread/resume") {
+    if (m.params.threadId && !sessions.has(m.params.threadId)) return out({ id: m.id, error: { code: -32600, message: `no rollout found for thread id ${m.params.threadId}` } });
+    thread = m.params.threadId || crypto.randomUUID(); sessions.add(thread); system = m.params.developerInstructions;
+    server = mcp({ url: conf["mcp_servers.mates.url"], token: process.env[conf["mcp_servers.mates.bearer_token_env_var"]] });
+    tools = await server.start();
+    return ok({ thread: { id: thread } });
+  }
+  if (m.method === "turn/start") {
+    const prompt = m.params.input[0].text;
+    const { model, effort, serviceTier } = m.params;
+    if (bare && conf["features.image_generation"] === true) { ok({ turn: { id: "t" } }); return draw(m.params); }
+    if (bare) {
+      ok({ turn: { id: "t" } }); let turn = { status: "completed" };
+      try { out({ method: "item/completed", params: { threadId: thread, item: { type: "agentMessage", text: await sumUp("codex", { prompt, system, model, effort }) } } }); } catch (e) { turn = { status: "failed", error: { message: e.message } }; }
+      return out({ method: "turn/completed", params: { threadId: thread, turn } });
+    }
+    log({ run: "codex", argv, on: { model, effort, serviceTier }, prompt, system, keys: Object.keys(process.env).filter((k) => /^OPENAI_/.test(k)), cwd: process.cwd() });
+    ok({ turn: { id: "t" } });
+    let turn = { status: "completed" };
+    try { await play({ prompt: asked(prompt), system, tools, tool: server.tool, say: (text) => out({ method: "item/completed", params: { threadId: thread, item: { type: "agentMessage", text } } }) }); }
+    catch (e) { log({ failed: e.stack }); turn = { status: "failed", error: { message: e.message } }; }
+    out({ method: "thread/tokenUsage/updated", params: { threadId: thread, turnId: "t", tokenUsage: { last: { totalTokens: 30_000 }, modelContextWindow: 300_000 } } });
+    out({ method: "turn/completed", params: { threadId: thread, turn } });
+  }
+}
+process.stdin.setEncoding("utf8");
+process.stdin.on("data", (c) => { buf += c; let i; while ((i = buf.indexOf("\n")) >= 0) { const l = buf.slice(0, i); buf = buf.slice(i + 1); void on(JSON.parse(l)); } });
+process.stdin.on("end", () => process.exit(0));

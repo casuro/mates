@@ -1,0 +1,4 @@
+/* The display face, set by the edition (EDITIONS.md). */
+@theme inline {
+  --font-display: var(--font-schibsted), system-ui, sans-serif;
+}

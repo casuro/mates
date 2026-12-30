@@ -1,0 +1,71 @@
+{
+  "expo": {
+    "name": "Mates",
+    "slug": "mates",
+    "version": "1.1.0",
+    "orientation": "portrait",
+    "icon": "./assets/images/icon.png",
+    "scheme": "mates",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.example.mates",
+      "supportsTablet": false,
+      "icon": "./assets/images/icon.png",
+      "config": {
+        "usesNonExemptEncryption": false
+      },
+      "entitlements": {
+        "com.apple.developer.usernotifications.communication": true
+      },
+      "infoPlist": {
+        "CFBundleDisplayName": "Mates",
+        "NSUserActivityTypes": [
+          "INSendMessageIntent"
+        ]
+      }
+    },
+    "plugins": [
+      "expo-router",
+      [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#ffffff",
+          "image": "./assets/images/splash-icon.png",
+          "imageWidth": 76,
+          "dark": {
+            "backgroundColor": "#252525",
+            "image": "./assets/images/splash-icon-dark.png"
+          }
+        }
+      ],
+      [
+        "@clerk/expo",
+        {
+          "appleSignIn": false
+        }
+      ],
+      "expo-secure-store",
+      [
+        "expo-image-picker",
+        {
+          "photosPermission": "Mates reads the photos you choose so you can send them to a mate.",
+          "cameraPermission": "Mates does not use the camera.",
+          "microphonePermission": "Mates listens while you are on a call with a mate."
+        }
+      ],
+      "expo-notifications",
+      "@bacons/apple-targets",
+      [
+        "@config-plugins/react-native-webrtc",
+        {
+          "cameraPermission": "Mates does not use the camera.",
+          "microphonePermission": "Mates listens while you are on a call with a mate."
+        }
+      ]
+    ],
+    "experiments": {
+      "typedRoutes": true,
+      "reactCompiler": true
+    }
+  }
+}

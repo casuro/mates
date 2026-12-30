@@ -1,0 +1,56 @@
+#!/usr/bin/env node
+// Stands in for Claude Code: the same flags, the same stream-json, the app's real tools.
+import fs from "node:fs";
+import crypto from "node:crypto";
+import { asked, log, mcp, plan, sessions, sleep, sumUp } from "./common.mjs";
+import { play } from "./plays.mjs";
+
+const argv = process.argv.slice(2), flag = (n) => { const i = argv.indexOf(n); return i < 0 ? undefined : argv[i + 1]; };
+const out = (o) => process.stdout.write(`${JSON.stringify(o)}\n`);
+
+if (argv[0] === "auth") {
+  const p = plan("claude");
+  out(p === "out" ? { loggedIn: false } : { loggedIn: true, authMethod: p === "key" ? "api_key" : "claude.ai", apiProvider: "firstParty" });
+  process.exit(p === "out" ? 1 : 0);
+}
+/** One that is its own default, with Fast; one without; an older one that takes no effort; and one this version is too old for. */
+const EFFORTS = ["low", "medium", "high", "xhigh", "max"];
+const MODELS = [
+  { value: "default", displayName: "Default (recommended)", description: "Big 5 · For hard work", resolvedModel: "stand-in-big-5", supportedEffortLevels: EFFORTS, supportsFastMode: true },
+  { value: "big", displayName: "Big 5", description: "For hard work", resolvedModel: "stand-in-big-5", supportedEffortLevels: EFFORTS, supportsFastMode: true },
+  { value: "small", displayName: "Small 4", description: "For quick answers", resolvedModel: "stand-in-small-4", supportedEffortLevels: ["low", "medium", "high"] },
+  { value: "first", displayName: "First 1", description: "The one before", resolvedModel: "stand-in-first-1", overflow: true },
+  { value: "next", displayName: "Next 6", description: "Requires Claude Code v9.9.0 or later", resolvedModel: "stand-in-next-6", supportedEffortLevels: EFFORTS, supportsFastMode: true },
+];
+if (flag("--input-format") === "stream-json") { // asked something on its control channel, and given nothing to do
+  for await (const line of (await import("node:readline")).createInterface({ input: process.stdin })) {
+    const { request_id, request } = JSON.parse(line);
+    if (request.subtype === "initialize") { out({ type: "control_response", response: { subtype: "success", request_id, response: { commands: [], ...(plan("models") === "old" ? {} : { claude_code_version: "2.1.0", models: MODELS }) } } }); continue; }
+    await sleep(Number(plan("slow")) || 0);
+    const resets_at = new Date(Date.now() + 2 * 3600_000).toISOString();
+    out({ type: "control_response", response: { subtype: "success", request_id, response: { subscription_type: "max", rate_limits_available: true, rate_limits: { limits: [{ kind: "session", percent: 12, resets_at, scope: null }, { kind: "weekly_all", percent: 34, resets_at, scope: null }] } } } });
+  }
+  process.exit(0);
+}
+let prompt = ""; for await (const c of process.stdin) prompt += c;
+const system = fs.readFileSync(flag("--system-prompt-file"), "utf8");
+if (!argv.includes("--mcp-config")) {
+  if (flag("--tools") !== "" || !argv.includes("--no-session-persistence")) throw new Error("A run without the app's tools must have none and keep nothing.");
+  out({ type: "system", subtype: "init", session_id: crypto.randomUUID(), apiKeySource: "none", tools: [] });
+  try { out({ type: "assistant", message: { model: "stand-in", content: [{ type: "text", text: await sumUp("claude", { prompt, system, model: flag("--model"), effort: flag("--effort") }) }] } }); out({ type: "result", is_error: false, result: "" }); }
+  catch (e) { out({ type: "result", is_error: true, result: e.message }); }
+  process.exit(0);
+}
+const { mates } = JSON.parse(fs.readFileSync(flag("--mcp-config"), "utf8")).mcpServers;
+const keys = Object.keys(process.env).filter((k) => /^(ANTHROPIC_|CLAUDE|MCP_)/.test(k));
+const resume = flag("--resume");
+log({ run: "claude", argv, prompt, system, keys, cwd: process.cwd() });
+if (resume && !sessions.has(resume)) { process.stderr.write(`No conversation found with session ID: ${resume}\n`); process.exit(1); }
+const id = resume || crypto.randomUUID(); sessions.add(id);
+const server = mcp({ url: mates.url, token: mates.headers.Authorization.replace(/^Bearer /, "") });
+const tools = await server.start();
+out({ type: "system", subtype: "init", session_id: id, apiKeySource: plan("claude-key") === "ok" ? "none" : "ANTHROPIC_API_KEY", tools: ["WebSearch", ...tools.map((t) => `mcp__mates__${t.name}`)] });
+try {
+  await play({ prompt: asked(prompt), system, tools, tool: server.tool, say: (text) => out({ type: "assistant", message: { model: "stand-in", content: [{ type: "text", text }], usage: { input_tokens: 49_000, output_tokens: 1_000 } } }) });
+  out({ type: "result", subtype: "success", is_error: false, result: "", modelUsage: { "stand-in": { contextWindow: 200_000 } } });
+} catch (e) { log({ failed: e.stack }); out({ type: "result", is_error: true, result: e.message }); }

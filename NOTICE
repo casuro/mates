@@ -1,0 +1,27 @@
+Mates
+Copyright 2026 Casuro, Inc.
+
+This product includes software by others, under their own licences. They are
+named in apps/desktop/THIRD_PARTY_NOTICES.md, apps/web/THIRD_PARTY_NOTICES.md
+and apps/agents/flue/design-references/refero/LICENSE.
+
+The licence does not cover the names Mates and Casuro, their logos and the
+characters, nor the names and logos of other companies.
+
+In apps/web that is: public/images, public/mates-icon.png, public/favicon*,
+public/android-chrome-*, public/apple-touch-icon.png, public/SocialLogoSEO.png
+and src/app/apple-icon.png, and the marks of other companies in public/agents,
+public/plugins and public/providers.
+
+In apps/desktop that is: assets, build/icon.icns, public/faces,
+src/mates-mark.png and the menu bar's icons in electron, and the marks of other
+companies in src/agents and src/makers. In docs/images: the header and wherever
+the characters appear.
+
+In apps/mobile that is: assets/brand, assets/characters, assets/images,
+assets/agents, assets/plugins and assets/providers.
+
+In apps/www that is: public/faces, public/favicon.png, public/icon.png,
+public/apple-touch-icon.png, public/og.jpg, and wherever they appear in
+public/img. The files in public/ai are trademarks of their owners, shown to
+name the models they make.

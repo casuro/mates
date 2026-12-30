@@ -1,0 +1,16 @@
+diff --git a/package.json b/package.json
+index b1df39020d960b90b7a5702927fbf951b85e0d53..d527032e2865956ad4de696f6686afdb5807a5ba 100644
+--- a/package.json
++++ b/package.json
+@@ -12,7 +12,10 @@
+     "docs/LIBRARY.md",
+     "docs/LICENSE*"
+   ],
+-  "exports": "./core/rfb.js",
++  "exports": {
++    ".": "./core/rfb.js",
++    "./core/*": "./core/*"
++  },
+   "scripts": {
+     "lint": "eslint app core po/po2js po/xgettext-html tests utils",
+     "test": "karma start karma.conf.cjs"

@@ -1,0 +1,12 @@
+{
+  "$schema": "./node_modules/convex/schemas/convex.schema.json",
+  "node": {
+    "nodeVersion": "26",
+    "externalPackages": [
+      "sharp"
+    ]
+  },
+  "aiFiles": {
+    "enabled": false
+  }
+}

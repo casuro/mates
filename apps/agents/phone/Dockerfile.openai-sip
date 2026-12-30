@@ -1,0 +1,23 @@
+# The phone on OpenAI alone (src/openai-sip/main.ts): a small web server, with
+# no LiveKit in it. Build it with this folder as the context. The LiveKit worker beside it builds from Dockerfile.
+
+FROM oven/bun:1.5.0@sha256:01967713f1169462f5d7a800801b3371a1061262bb44b9425a9049cee5d8eed8 AS build
+WORKDIR /app
+COPY package.json bun.lock ./
+RUN bun install --frozen-lockfile
+COPY . .
+RUN bun run build:openai-sip
+
+# The bundle holds every package it uses, so no node_modules here.
+FROM node:26-slim@sha256:a74d637856659a6f5bb7e8e815a0c9c0be1901711ae0d0279c1e8a53e8d0c27e
+RUN apt-get update \
+  && apt-get install -y --no-install-recommends tini \
+  && rm -rf /var/lib/apt/lists/*
+WORKDIR /app
+ENV NODE_ENV=production
+COPY --from=build /app/dist/openai-sip.mjs ./dist/openai-sip.mjs
+USER node
+# Node directly, not through a script runner: the host's stop signal has to
+# reach the server, which then lets its calls finish. The host supplies PORT.
+ENTRYPOINT ["/usr/bin/tini", "--"]
+CMD ["node", "dist/openai-sip.mjs"]

@@ -1,0 +1,59 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  // The gateway every request to an app passes through. Apps live on a
+  // domain of their own: every app and every
+  // preview is one label under it (<slug>, <slug>--preview), so the zone's
+  // Universal SSL wildcard covers them all. No account id here; wrangler
+  // takes it from the signed-in account or CLOUDFLARE_ACCOUNT_ID.
+  "name": "apps-gateway",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-04-15",
+  // Requests to *.workers.dev never match an app host, so it stays off.
+  "workers_dev": false,
+  "vars": {
+    // Plain configuration. Values here are for `wrangler dev`; set the real
+    // ones per environment when deploying.
+    "APPS_DOMAIN": "apps.localhost",
+    "CASURO_WEB_URL": "http://localhost:3000",
+    "CASURO_PLATFORM_URL": "https://example.convex.site"
+  },
+  // Secrets, never in this file: set each with `wrangler secret put <NAME>`,
+  // or in .dev.vars for `wrangler dev`.
+  //   MICRO_APPS_GATEWAY_SECRET  the bearer the platform expects (same value as in Convex)
+  //   MICRO_APPS_COOKIE_SECRET   signs the session cookie; only the gateway holds it
+  "observability": {
+    "enabled": true
+  },
+  // Anonymous visitors of a public app, per app and address (src/public.ts):
+  // any request, and changes (posts, the report form, the human check).
+  // Bindings are not inherited, so each environment repeats them.
+  "ratelimits": [
+    { "name": "ANON_REQUESTS", "namespace_id": "4101", "simple": { "limit": 120, "period": 60 } },
+    { "name": "ANON_CHANGES", "namespace_id": "4102", "simple": { "limit": 20, "period": 60 } },
+    // Calls to an app's declared webhook routes, per app and space, whoever
+    // sends them (src/webhooks.ts).
+    { "name": "WEBHOOKS", "namespace_id": "4103", "simple": { "limit": 600, "period": 60 } }
+  ],
+  // TURNSTILE_SITE_KEY (a var) and TURNSTILE_SECRET (a secret) turn on the
+  // human check for anonymous changes; without them it is off.
+  // `wrangler deploy --env production`. Put your own domain and addresses
+  // below. The zone needs a proxied wildcard DNS record (*.apps.example.com)
+  // for the route to receive traffic.
+  "env": {
+    "production": {
+      "name": "apps-gateway",
+      "routes": [{ "pattern": "*.apps.example.com/*", "zone_name": "example.com" }],
+      "vars": {
+        "APPS_DOMAIN": "apps.example.com",
+        "CASURO_WEB_URL": "https://mates.example.com",
+        "CASURO_PLATFORM_URL": "https://your-deployment.convex.site"
+      },
+      "ratelimits": [
+        { "name": "ANON_REQUESTS", "namespace_id": "4101", "simple": { "limit": 120, "period": 60 } },
+        { "name": "ANON_CHANGES", "namespace_id": "4102", "simple": { "limit": 20, "period": 60 } },
+        { "name": "WEBHOOKS", "namespace_id": "4103", "simple": { "limit": 600, "period": 60 } }
+      ],
+      "observability": { "enabled": true }
+    }
+  }
+}

@@ -1,0 +1,9 @@
+---
+// A painted panel. Its picture is made by scripts/panels.mjs; the gradient under it (page.css) is there before it.
+interface Props { name: "sky" | "meadow" | "dusk" | "sea" | "dawn"; class?: string; first?: boolean; sizes?: string }
+const { name, class: more, first, sizes = "(max-width: 640px) 100vw, 400px" } = Astro.props;
+---
+<div class:list={["paint", name, more]}>
+  <img class="ground" src={`/panels/${name}-900.webp`} srcset={`/panels/${name}-900.webp 900w, /panels/${name}.webp 2400w`} {sizes} alt="" loading={first ? "eager" : "lazy"} />
+  <slot />
+</div>

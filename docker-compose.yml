@@ -1,0 +1,296 @@
+# Mates on one machine. Copy .env.example to .env, fill the first section, then:
+#
+#   docker compose up -d --build
+#
+# Profiles: https (Caddy with certificates), dashboard, phone, and tools
+# (one-off jobs). See SELF_HOSTING.md.
+name: mates
+
+x-restart: &restart
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "5" }
+
+x-web-image: &web-image
+  image: mates-web:local
+  build:
+    context: ./apps/web
+    args:
+      CONVEX_BACKEND_IMAGE: &convex-image ghcr.io/convex/convex-backend@sha256:3556a7d15dfd037b0c82c2dba3f4d7103eb800a1d11de4112a5460f336f8a06b
+      NEXT_PUBLIC_CONVEX_URL: ${CONVEX_URL:-http://convex.localhost:3210}
+      NEXT_PUBLIC_BASE_APP_URL: ${APP_URL:-http://localhost:3000}
+      NEXT_PUBLIC_SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      NEXT_PUBLIC_PRIVACY_URL: ${PRIVACY_URL:-}
+
+x-flue-image: &flue-image
+  image: mates-flue:local
+  build: ./apps/agents/flue
+
+services:
+  postgres:
+    <<: *restart
+    image: postgres:17.6-bookworm@sha256:f3bd19c606e442c3d7bdfa8002e03fe260a1023351e0ea4598032022b68dd6e3
+    environment:
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set it in .env}
+    volumes:
+      - postgres:/var/lib/postgresql/data
+    configs:
+      # Runs once, when the volume is empty.
+      - source: databases
+        target: /docker-entrypoint-initdb.d/databases.sql
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U postgres"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  convex:
+    <<: *restart
+    image: *convex-image
+    depends_on:
+      postgres: { condition: service_healthy }
+    stop_signal: SIGINT
+    stop_grace_period: 10s
+    ports:
+      - "${BIND:-127.0.0.1}:3210:3210"
+      - "${BIND:-127.0.0.1}:3211:3211"
+    environment:
+      INSTANCE_NAME: convex-self-hosted
+      INSTANCE_SECRET: ${INSTANCE_SECRET:?set it in .env}
+      # The addresses browsers use; file links are made from the first.
+      CONVEX_CLOUD_ORIGIN: ${CONVEX_URL:-http://convex.localhost:3210}
+      CONVEX_SITE_ORIGIN: ${CONVEX_SITE_URL:-http://convex.localhost:3211}
+      # No database name here: Convex uses the instance's name, with _ for -.
+      POSTGRES_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432
+      DO_NOT_REQUIRE_SSL: "1"
+      # Convex's hourly report to its makers. The image reads any word as off, and does not start on an empty one.
+      DISABLE_BEACON: "true"
+      REDACT_LOGS_TO_CLIENT: "true"
+      DISABLE_METRICS_ENDPOINT: "true"
+      RUST_LOG: ${RUST_LOG:-info}
+    volumes:
+      # Uploaded files, function code and search data. The tables are in Postgres.
+      - convex:/convex/data
+    networks:
+      default:
+        aliases: [convex.localhost]
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://localhost:3210/version"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+      start_period: 10s
+
+  # Runs to the end on every `up`: settings, then functions. The web app waits.
+  setup:
+    <<: *web-image
+    command: ["node", "scripts/self-host-setup.mjs"]
+    restart: "no"
+    depends_on:
+      convex: { condition: service_healthy }
+    environment:
+      CONVEX_SELF_HOSTED_URL: http://convex:3210
+      INSTANCE_NAME: convex-self-hosted
+      INSTANCE_SECRET: ${INSTANCE_SECRET}
+      # What the first admin signs in with. With a password the setup step wants the email too.
+      SERVER_PASSWORD: ${SERVER_PASSWORD:-}
+      OWNER_EMAIL: ${OWNER_EMAIL:-}
+      NEXT_PUBLIC_BASE_APP_URL: ${APP_URL:-http://localhost:3000}
+      FLUE_EVAL_URL: http://flue:8787
+      FLUE_ACCESS_TOKEN: ${FLUE_ACCESS_TOKEN:?set it in .env}
+      FLUE_AGENT_SECRET: ${FLUE_AGENT_SECRET:?set it in .env}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:?set it in .env}
+      AI_KEY_ENC_SECRET: ${AI_KEY_ENC_SECRET:?set it in .env}
+      OWNER_NAME: ${OWNER_NAME:-}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ARTIFICIAL_ANALYSIS_API_KEY: ${ARTIFICIAL_ANALYSIS_API_KEY:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      NEXT_PUBLIC_SUPPORT_EMAIL: ${SUPPORT_EMAIL:-}
+      NEXT_PUBLIC_PRIVACY_URL: ${PRIVACY_URL:-}
+      FIRECRAWL_API_KEY: ${FIRECRAWL_API_KEY:-}
+      TELEGRAM_BOT_USERNAME: ${TELEGRAM_BOT_USERNAME:-}
+      SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-}
+      SLACK_CLIENT_SECRET: ${SLACK_CLIENT_SECRET:-}
+      GOOGLE_MATE_CLIENT_ID: ${GOOGLE_MATE_CLIENT_ID:-}
+      GOOGLE_MATE_CLIENT_SECRET: ${GOOGLE_MATE_CLIENT_SECRET:-}
+      GITHUB_MATE_CLIENT_ID: ${GITHUB_MATE_CLIENT_ID:-}
+      GITHUB_MATE_CLIENT_SECRET: ${GITHUB_MATE_CLIENT_SECRET:-}
+      PHONE_CARRIER: ${PHONE_CARRIER:-}
+      PHONE_CALL_ROUTE: ${PHONE_CALL_ROUTE:-}
+      TELNYX_API_KEY: ${TELNYX_API_KEY:-}
+      TELNYX_SIP_CONNECTION_ID: ${TELNYX_SIP_CONNECTION_ID:-}
+      TELNYX_OPENAI_APP_ID: ${TELNYX_OPENAI_APP_ID:-}
+
+  # Runs to the end on every `up`: gives Flue a Postgres role that owns its own
+  # database and cannot open Convex's. Flue waits.
+  database:
+    <<: *flue-image
+    command: ["node", "scripts/ensure-database.mjs"]
+    restart: "no"
+    depends_on:
+      postgres: { condition: service_healthy }
+    environment:
+      ADMIN_DATABASE_URL: postgresql://postgres:${POSTGRES_PASSWORD}@postgres:5432
+      DATABASE_URL: &flue-database postgresql://flue:${FLUE_DB_PASSWORD:?add it to .env - SELF_HOSTING.md has the command under Upgrade}@postgres:5432/flue
+
+  flue:
+    <<: [*restart, *flue-image]
+    depends_on:
+      database: { condition: service_completed_successfully }
+      convex: { condition: service_healthy }
+    stop_grace_period: 60s
+    environment:
+      PORT: "8787"
+      CONVEX_URL: http://convex:3210
+      DATABASE_URL: *flue-database
+      FLUE_ACCESS_TOKEN: ${FLUE_ACCESS_TOKEN}
+      FLUE_AGENT_SECRET: ${FLUE_AGENT_SECRET}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY}
+      BOAT_API_KEY: ${BOAT_API_KEY:-}
+      E2B_API_KEY: ${E2B_API_KEY:-}
+      SANDBOX_PROVIDER: ${SANDBOX_PROVIDER:-}
+      E2B_DESKTOP_TEMPLATE: ${E2B_DESKTOP_TEMPLATE:-mate-desktop}
+      EXA_API_KEY: ${EXA_API_KEY:-}
+      TINYFISH_API_KEY: ${TINYFISH_API_KEY:-}
+      SLACK_SIGNING_SECRET: ${SLACK_SIGNING_SECRET:-}
+      TELEGRAM_BOT_TOKEN: ${TELEGRAM_BOT_TOKEN:-}
+      TELEGRAM_WEBHOOK_SECRET_TOKEN: ${TELEGRAM_WEBHOOK_SECRET_TOKEN:-}
+      PHONE_OPENAI_SIP_URL: ${PHONE_INTERNAL_URL:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8787/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 10s
+
+  web:
+    <<: [*restart, *web-image]
+    depends_on:
+      setup: { condition: service_completed_successfully }
+      flue: { condition: service_healthy }
+    ports:
+      - "${BIND:-127.0.0.1}:${APP_PORT:-3000}:3000"
+    environment:
+      PORT: "3000"
+      # Also read by the server at run time; keep them as they were built.
+      NEXT_PUBLIC_CONVEX_URL: ${CONVEX_URL:-http://convex.localhost:3210}
+      NEXT_PUBLIC_BASE_APP_URL: ${APP_URL:-http://localhost:3000}
+      FLUE_EVAL_URL: http://flue:8787
+      FLUE_ACCESS_TOKEN: ${FLUE_ACCESS_TOKEN}
+      FLUE_AGENT_SECRET: ${FLUE_AGENT_SECRET}
+      SLACK_CLIENT_ID: ${SLACK_CLIENT_ID:-}
+      GOOGLE_MATE_CLIENT_ID: ${GOOGLE_MATE_CLIENT_ID:-}
+      GITHUB_MATE_CLIENT_ID: ${GITHUB_MATE_CLIENT_ID:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+      start_period: 15s
+
+  caddy:
+    <<: *restart
+    profiles: [https]
+    image: caddy:2.10-alpine@sha256:4c6e91c6ed0e2fa03efd5b44747b625fec79bc9cd06ac5235a779726618e530d
+    depends_on: [web, convex, flue]
+    ports: ["80:80", "443:443"]
+    environment:
+      APP_DOMAIN: ${APP_DOMAIN:-app.invalid}
+      CONVEX_DOMAIN: ${CONVEX_DOMAIN:-convex.invalid}
+      CONVEX_SITE_DOMAIN: ${CONVEX_SITE_DOMAIN:-convex-site.invalid}
+    configs:
+      - source: caddyfile
+        target: /etc/caddy/Caddyfile
+    volumes:
+      - caddy:/data
+
+  # Open http://localhost:6791 and paste the key that
+  # `docker compose run --rm setup node scripts/self-host-setup.mjs admin-key` prints.
+  dashboard:
+    <<: *restart
+    profiles: [dashboard]
+    image: ghcr.io/convex/convex-dashboard@sha256:71803d854ab31f8a349e4fa3d3245dfb83434cb2bd40eda3f15161b51bb7db93
+    depends_on:
+      convex: { condition: service_healthy }
+    ports:
+      - "127.0.0.1:6791:6791"
+    environment:
+      NEXT_PUBLIC_DEPLOYMENT_URL: ${CONVEX_URL:-http://convex.localhost:3210}
+
+  # Phone calls. Needs a public HTTPS address of its own.
+  phone:
+    <<: *restart
+    profiles: [phone]
+    image: mates-phone:local
+    build:
+      context: ./apps/agents/phone
+      dockerfile: Dockerfile.openai-sip
+    depends_on:
+      flue: { condition: service_healthy }
+    # Calls in progress may finish: at most 17 minutes.
+    stop_grace_period: 1020s
+    ports:
+      - "${BIND:-127.0.0.1}:8080:8080"
+    environment:
+      PORT: "8080"
+      # The server reads its stop time from this name on every host.
+      RAILWAY_DEPLOYMENT_DRAINING_SECONDS: "1020"
+      CONVEX_URL: http://convex:3210
+      FLUE_SELF_URL: http://flue:8787
+      FLUE_ACCESS_TOKEN: ${FLUE_ACCESS_TOKEN}
+      FLUE_AGENT_SECRET: ${FLUE_AGENT_SECRET}
+      OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      OPENAI_SIP_PROJECT_ID: ${OPENAI_SIP_PROJECT_ID:-}
+      OPENAI_WEBHOOK_SECRET: ${OPENAI_WEBHOOK_SECRET:-}
+      TELNYX_API_KEY: ${TELNYX_API_KEY:-}
+      TELNYX_PUBLIC_KEY: ${TELNYX_PUBLIC_KEY:-}
+      TELNYX_OPENAI_SIP_USERNAME: ${TELNYX_OPENAI_SIP_USERNAME:-}
+      TELNYX_OPENAI_SIP_PASSWORD: ${TELNYX_OPENAI_SIP_PASSWORD:-}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8080/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 12
+
+  # Makes the images of the cloud computers in your own Boat or E2B account; run it once:
+  #   docker compose run --rm --build images
+  images:
+    profiles: [tools]
+    image: mates-flue-build:local
+    build:
+      context: ./apps/agents/flue
+      target: build
+    command: ["bun", "run", "scripts/build-images.ts"]
+    restart: "no"
+    environment:
+      SANDBOX_PROVIDER: ${SANDBOX_PROVIDER:-}
+      BOAT_API_KEY: ${BOAT_API_KEY:-}
+      E2B_API_KEY: ${E2B_API_KEY:-}
+      E2B_DESKTOP_TEMPLATE: ${E2B_DESKTOP_TEMPLATE:-mate-desktop}
+      E2B_APP_TEMPLATE: ${E2B_APP_TEMPLATE:-casuro-app-builder}
+
+volumes:
+  postgres:
+  convex:
+  caddy:
+
+configs:
+  databases:
+    content: |
+      CREATE DATABASE convex_self_hosted;
+      CREATE DATABASE flue;
+  caddyfile:
+    content: |
+      {$$APP_DOMAIN} {
+        # Slack and Telegram deliver messages here.
+        reverse_proxy /channels/* flue:8787
+        reverse_proxy web:3000
+      }
+      {$$CONVEX_DOMAIN} {
+        reverse_proxy convex:3210
+      }
+      {$$CONVEX_SITE_DOMAIN} {
+        reverse_proxy convex:3211
+      }

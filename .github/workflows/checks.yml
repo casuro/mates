@@ -1,0 +1,45 @@
+# The checks CONTRIBUTING.md names. They use no secrets and may only read, so a pull request from a fork gets the same ones.
+name: Checks
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    # The Mac app's tests are run on a Mac.
+    runs-on: macos-15
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5
+        with:
+          node-version: 24
+          package-manager-cache: false
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2
+        with:
+          bun-version: 1.5.0
+      - name: Install
+        run: for app in apps/web apps/desktop apps/agents/flue apps/agents/flue/template-app apps/agents/phone apps/web/micro-apps/gateway apps/mobile apps/www; do (cd "$app" && bun install --frozen-lockfile); done
+      - name: Tests
+        run: bun test --parallel=3 tests
+      - name: Types
+        run: |
+          for app in apps/web apps/desktop apps/agents/flue apps/agents/phone apps/web/micro-apps/gateway apps/mobile; do (cd "$app" && bunx tsc --noEmit); done
+          cd apps/www && bun run check
+      - name: Lint
+        run: for app in apps/web apps/agents/flue apps/agents/phone apps/mobile; do (cd "$app" && bun run lint); done
+      - name: Build
+        env:
+          NEXT_PUBLIC_CONVEX_URL: http://127.0.0.1:3210
+        run: for app in apps/agents/flue apps/agents/phone apps/desktop apps/web apps/www; do (cd "$app" && bun run build); done

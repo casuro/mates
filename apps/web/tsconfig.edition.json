@@ -1,0 +1,10 @@
+{
+  "compilerOptions": {
+    "paths": {
+      "@/*": ["./src/*"],
+      "@clerk/nextjs": ["./src/lib/owner-sign-in/client.tsx"],
+      "@clerk/nextjs/server": ["./src/lib/owner-sign-in/server.ts"],
+      "@clerk/ui/themes": ["./src/lib/owner-sign-in/themes.ts"]
+    }
+  }
+}

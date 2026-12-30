@@ -1,0 +1,38 @@
+{
+  "name": "casuro-mate-phone",
+  "private": true,
+  "license": "Apache-2.0",
+  "type": "module",
+  "scripts": {
+    "build": "bun build src/agent.ts --target=node --format=esm --packages=external --outfile=dist/agent.mjs",
+    "dev": "bun run build && node dist/agent.mjs dev",
+    "start": "node dist/agent.mjs start",
+    "openai-sip": "bun run src/openai-sip/main.ts",
+    "build:openai-sip": "bun build src/openai-sip/main.ts --target=node --format=esm --outfile=dist/openai-sip.mjs",
+    "start:openai-sip": "node dist/openai-sip.mjs",
+    "lint": "eslint ."
+  },
+  "dependencies": {
+    "@flue/sdk": "2.3.1",
+    "@livekit/agents": "1.12.1",
+    "@livekit/agents-plugin-openai": "1.12.1",
+    "@livekit/agents-plugin-silero": "1.12.1",
+    "@livekit/protocol": "1.56.0",
+    "@livekit/rtc-node": "1.2.4",
+    "convex": "^1.52.0",
+    "dotenv": "^18.0.10",
+    "livekit-server-sdk": "2.21.0",
+    "ws": "8.23.4",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@eslint/js": "10.0.1",
+    "@types/bun": "^1.5.0",
+    "@types/node": "^26.6.12",
+    "@types/ws": "^8.18.2",
+    "eslint": "10.17.0",
+    "livekit-client": "^2.26.3",
+    "typescript": "6.0.3",
+    "typescript-eslint": "8.79.0"
+  }
+}

@@ -1,0 +1,8 @@
+#!/usr/bin/env node
+// Stands in for xAI's program: its help, and `usage --json`. It is there only when plans.json has `grok`.
+import { log } from "./common.mjs";
+
+const argv = process.argv.slice(2);
+log({ grok: argv });
+if (argv[0] === "--help") console.log("Usage: grok [OPTIONS]\n\nCommands:\n  login  Sign in\n  usage  Show usage");
+else console.log(JSON.stringify({ status: "ok", plan: "Super", period: "weekly", usedPercent: 58, resetsAt: new Date(Date.now() + 3 * 86400000).toISOString(), partialFailure: null }));

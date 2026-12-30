@@ -1,0 +1,49 @@
+#!/usr/bin/env node
+// Stands in for the program behind Wingmate (electron/mac-control.cjs): it speaks the same lines, hears nothing and touches nothing. What it is told
+// goes to `told.jsonl` in its folder. What it says after `talk` is the next line of `plays.json` there, each a list of lines, or a number of ms to wait.
+const fs = require("node:fs"), path = require("node:path");
+const dir = process.env.MATES_MAC_DATA, at = (name) => path.join(dir, name);
+fs.mkdirSync(dir, { recursive: true });
+const read = (name, otherwise) => { try { return JSON.parse(fs.readFileSync(at(name), "utf8")); } catch { return otherwise; } };
+const say = (line) => process.stdout.write(`${JSON.stringify(line)}\n`);
+const note = (line) => fs.appendFileSync(at("told.jsonl"), `${JSON.stringify({ at: Date.now(), pid: process.pid, ...line })}\n`);
+const allowed = { screen: true, accessibility: true, microphone: true, input: true, ...read("allowed.json", {}) };
+let job = null, answered = null, round = 0;
+
+async function play(id) {
+  const plays = read("plays.json", []), mine = ++round, next = plays.shift();
+  if (!fs.existsSync(at("mute"))) setTimeout(() => { if (mine === round) say({ is: "level", level: 0 }); }, 2000); // the microphone is there
+  if (!next) return;
+  fs.writeFileSync(at("plays.json"), JSON.stringify(plays));
+  job = id;
+  for (const step of next) {
+    if (typeof step === "number") await new Promise((r) => setTimeout(r, step));
+    else if (step.is === "exit") process.exit(1);
+    else if (step.after) { const { after, ...line } = step; setTimeout(() => say({ id, ...line }), after); } // whatever comes meanwhile, also once the job is over
+    else say(step.is === "failed" ? step : { id, ...step });
+    if (step.is === "ask") await new Promise((r) => { answered = r; });
+    if (mine !== round) return;
+  }
+  job = null;
+}
+const does = {
+  setup() {},
+  // With `closes` in its folder macOS closes it for that: "before" or "after" it has said so.
+  allow({ what }) {
+    allowed[what] = true;
+    fs.writeFileSync(at("allowed.json"), JSON.stringify(allowed));
+    const closes = read("closes", null);
+    if (closes === "before") process.exit(0);
+    say({ is: "allowed", ...allowed });
+    if (closes === "after") setTimeout(() => process.exit(0), 60);
+  },
+  talk({ id }) { void play(id); },
+  answer() { answered?.(); },
+  stop() { if (fs.existsSync(at("deaf"))) return; round++; if (job) say({ is: "done", id: job, ok: false, stopped: true, text: "" }); job = null; },
+  quit() { process.exit(0); },
+};
+require("node:readline").createInterface({ input: process.stdin }).on("line", (text) => { const line = JSON.parse(text); note(line); does[line.do](line); }).on("close", () => { note({ do: "end of input" }); process.exit(0); });
+note({ do: "start", embedded: process.env.MATES_EMBEDDED });
+if (fs.existsSync(at("dies"))) setTimeout(() => process.exit(1), 30);
+say({ is: "ready", version: "0" });
+say({ is: "allowed", ...allowed });

@@ -1,0 +1,7 @@
+node_modules
+dist
+release
+electron/cloud/clients.cjs
+electron/mac-helper.json
+native/mac/.build
+native/mac/out
