@@ -1196,6 +1196,17 @@ export const deliverReport = internalAction({
   },
 });
 
+/** A mate went with its owner's account (core/users/deletion.ts): the calls it had, words included, a batch at a time. */
+export const dropCalls = internalMutation({
+  args: { mateId: v.id("mates") },
+  handler: async (ctx, { mateId }): Promise<null> => {
+    const calls = await ctx.db.query("matePhoneCalls").withIndex("by_mate_started", (q) => q.eq("mateId", mateId)).take(20);
+    for (const { _id } of calls) await ctx.db.delete(_id);
+    if (calls.length === 20) await ctx.scheduler.runAfter(0, internal.mates.phone.dropCalls, { mateId });
+    return null;
+  },
+});
+
 /** The mate's own view of its line (recent_calls): newest first, transcripts only when asked. */
 export const callsForAgent = query({
   args: { secret: v.string(), mateId: v.id("mates"), limit: v.optional(v.number()), transcripts: v.optional(v.boolean()) },

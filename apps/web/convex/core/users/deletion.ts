@@ -8,7 +8,9 @@ import { EDITION_ACCOUNT_TABLES, deleteEditionRowsOf } from "../../editionData";
 import { deleteAvatar } from "../../lib/mateAvatar";
 import { dropSubscriptionsOf } from "../../mates/dotSubscriptions";
 import { removeMateRecords } from "../../mates/index";
+import { forgetAccount, forgetPerson } from "../../mates/leaving";
 import { removeApp } from "../../microApps/apps";
+import { dropPlaybooksOf } from "../../microApps/playbooks";
 import { closeInvitesTo, withdrawInvitesBy } from "./openInvites";
 
 // A person deleting their account here (App Store guideline 5.1.1(v): an
@@ -24,6 +26,12 @@ import { closeInvitesTo, withdrawInvitesBy } from "./openInvites";
 //   a batch at a time (purgeStep), except what KEPT names.
 // - A team others are in keeps its data; the person leaves it, and their
 //   own mates, connections and settings there go.
+// - Outside this database go, for each mate that goes, its chats on the agent
+//   server (its own and in channels) with their pictures and steps, the
+//   computer a person's mates share, and the browser profiles saved from it;
+//   for an account also its app builders' chats, and the playbooks nobody
+//   else could use. Done after this, and tried again until it is
+//   (mates/leaving.ts, forget).
 // - Refused, with the reason, while they are the only owner of a team
 //   others are in, or an account that would go has a paid plan.
 // - The users row stays, its personal details removed, because team data
@@ -197,6 +205,14 @@ export const deleteByClerkId = internalMutation({
   },
 });
 
+/** Mates that go with their owner's account: what removing one takes, and the calls it had. */
+async function dropMates(ctx: MutationCtx, mates: Doc<"mates">[]): Promise<void> {
+  for (const { _id: mateId } of mates) {
+    await removeMateRecords(ctx, mateId);
+    await ctx.scheduler.runAfter(0, internal.mates.phone.dropCalls, { mateId });
+  }
+}
+
 async function deleteAccount(ctx: MutationCtx, user: Doc<"users">, plan: Plan) {
   for (const org of plan.remove) {
     // Mates and apps first, through their own removal, for what they hold
@@ -205,11 +221,14 @@ async function deleteAccount(ctx: MutationCtx, user: Doc<"users">, plan: Plan) {
       .query("mates")
       .withIndex("by_org", (q) => q.eq("organizationId", org._id))
       .collect();
-    for (const mate of mates) await removeMateRecords(ctx, mate._id);
     const apps = await ctx.db
       .query("microApps")
       .withIndex("by_organization", (q) => q.eq("organizationId", org._id))
       .collect();
+    // Reads who had what, so before any of it goes.
+    await forgetAccount(ctx, org._id, mates, apps);
+    await dropPlaybooksOf(ctx, apps);
+    await dropMates(ctx, mates);
     for (const app of apps) if (app.status !== "deleted") await removeApp(ctx, app);
     const memberships = await ctx.db
       .query("memberships")
@@ -226,7 +245,8 @@ async function deleteAccount(ctx: MutationCtx, user: Doc<"users">, plan: Plan) {
         .withIndex("by_org", (q) => q.eq("organizationId", org._id))
         .collect()
     ).filter((mate) => mate.ownerId === user._id);
-    for (const mate of mates) await removeMateRecords(ctx, mate._id);
+    await forgetPerson(ctx, org._id, user._id, mates);
+    await dropMates(ctx, mates);
     for (const { table, index, field } of PERSONAL_IN_TEAM) {
       for (const row of await indexed(ctx, table)
         .withIndex(index, (q) => q.eq("organizationId", org._id).eq(field, user._id))

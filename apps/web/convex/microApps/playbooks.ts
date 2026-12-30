@@ -166,6 +166,40 @@ export async function playbookOfApp(ctx: Pick<QueryCtx, "db">, app: Doc<"microAp
   return made.find((p) => p.organizationId === app.organizationId) ?? null;
 }
 
+/** An account is deleted: the playbooks only it could use go, with their pictures and code. Public ones stay for everybody else. */
+export async function dropPlaybooksOf(ctx: MutationCtx, apps: Doc<"microApps">[]): Promise<void> {
+  const keys: string[] = [];
+  for (const app of apps) {
+    const playbook = await playbookOfApp(ctx, app);
+    if (!playbook || visibilityOf(playbook) === "public") continue;
+    if (playbook.cover) await ctx.storage.delete(playbook.cover.storageId).catch(() => undefined);
+    await ctx.db.delete(playbook._id);
+    keys.push(playbook.repoKey);
+  }
+  if (keys.length > 0) await ctx.scheduler.runAfter(0, internal.microApps.playbooks.dropCode, { keys, attempt: 0 });
+}
+
+const DROP_TRIES = 6;
+
+/** Deletes playbooks' code from the file store, tried again an hour later while some is left. */
+export const dropCode = internalAction({
+  args: { keys: v.array(v.string()), attempt: v.number() },
+  handler: async (ctx, { keys, attempt }): Promise<null> => {
+    const left: string[] = [];
+    for (const key of keys) {
+      try {
+        await providersFromEnv().files.deletePlatformObject({ key });
+      } catch (error) {
+        left.push(key);
+        // eslint-disable-next-line no-console -- for the server log: code of a deleted account is still stored
+        console.error(`${attempt + 1 < DROP_TRIES ? "" : "ALERT "}[apps] a deleted account's playbook is still stored: ${key}: ${error instanceof Error ? error.message : String(error)}`);
+      }
+    }
+    if (left.length > 0 && attempt + 1 < DROP_TRIES) await ctx.scheduler.runAfter(3_600_000, internal.microApps.playbooks.dropCode, { keys: left, attempt: attempt + 1 });
+    return null;
+  },
+});
+
 // ---------------------------------------------------------------------------
 // Putting an app on the shelf (Casuro's own, from the command line)
 

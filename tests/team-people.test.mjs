@@ -230,6 +230,8 @@ test("removing somebody signs them out, stops what runs, and keeps what they mad
   expect(world.tables.microApps).toHaveLength(1);
   const jobs = world.scheduled.map((job) => job.name);
   for (const job of ["mates/phoneActions:releaseNow", "mates/requests:closeForPerson", "mates/boardWork:mateGone", "mates/leaving:stopOutside"]) expect(jobs).toContain(job);
+  // They may come back: no chat is deleted (that is for an account that is, account-deletion-outside.test.mjs).
+  for (const job of ["mates/leaving:forget", "mates/mateProfiles:drop"]) expect(jobs).not.toContain(job);
 
   // A token they still hold, and a turn that was still going, get nowhere.
   await expect(people.changeName._handler(as(her.subject), { name: "Eve" })).rejects.toThrow();

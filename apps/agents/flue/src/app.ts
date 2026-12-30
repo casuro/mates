@@ -13,6 +13,7 @@ import { startRelease } from "./sandboxes/app-release";
 import { startLaunchCheck } from "./sandboxes/app-launch-check";
 import { saveVersion, type SaveJob } from "./sandboxes/app-save";
 import { startGithubPush } from "./sandboxes/app-github";
+import { chatsDelete } from "./chat-delete";
 import { deleteDesktop } from "./sandboxes/desktop";
 import { machines } from "./sandboxes/providers";
 import { prepareOnSend } from "./prepared-turns";
@@ -171,8 +172,12 @@ app.post("/jobs/mate-phone-call", async (c) => {
   }
 });
 
-// Somebody was removed (convex mates/leaving.ts): the computer their mates
-// shared is deleted. Their turns were aborted first, with the agents' own /abort.
+// An account was deleted (convex mates/leaving.ts, forget): its conversations
+// go for good (chat-delete.ts).
+app.post("/jobs/chats-delete", chatsDelete({ mate: Mate, "micro-app-builder": MicroAppBuilder }));
+
+// Somebody was removed, or deleted their account (convex mates/leaving.ts):
+// the computer their mates shared is deleted, after their turns were stopped.
 app.post("/jobs/mate-computer-delete", async (c) => {
   const body = (await c.req.json().catch(() => ({}))) as { key?: unknown; sandboxId?: unknown };
   if (typeof body.key !== "string" || !body.key) return c.json({ error: "key is required" }, 400);
@@ -181,7 +186,7 @@ app.post("/jobs/mate-computer-delete", async (c) => {
     return c.json({ state: "deleted" }, 200);
   } catch (error) {
     const message = error instanceof Error ? error.message : String(error);
-    console.error("[desktop] a removed person's computer was not deleted", body.key, message);
+    console.error("[desktop] a computer whose owner is gone was not deleted", body.key, message);
     return c.json({ error: message }, 502);
   }
 });
