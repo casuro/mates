@@ -1,6 +1,7 @@
 "use client";
 
-import { CaretDown, Tray } from "@phosphor-icons/react/ssr";
+import { CaretDown } from "@phosphor-icons/react/dist/ssr/CaretDown";
+import { Tray } from "@phosphor-icons/react/dist/ssr/Tray";
 import { DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuTrigger } from "@/components/ui/dropdown-menu";
 import type { Project } from "@/lib/project-board";
 

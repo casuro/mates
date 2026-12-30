@@ -1,12 +1,15 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { STEPS } from "../apps/desktop/electron/cloud/apps.cjs";
 import { signInOf } from "../apps/desktop/electron/cloud/apps.cjs";
 import { createCloud } from "../apps/desktop/electron/cloud/index.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
+import { memoryDisk } from "./desktop-memory-disk.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
+const disk = memoryDisk();
 setDefaultTimeout(30_000);
 const secrets = { encrypt: (t) => `locked:${Buffer.from(t).toString("base64")}`, decrypt: (kept) => Buffer.from(kept.replace("locked:", ""), "base64").toString() };
 let dir, s, cloud, told, all;
@@ -21,7 +24,7 @@ function make() {
   all.push(c);
   return c;
 }
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "mates-apps-")); all = []; s = standIn(); s.db["microApps/flag:enabled"] = true; cloud = make(); });
+beforeEach(() => { dir = disk.folder(); all = []; s = standIn(); s.db["microApps/flag:enabled"] = true; cloud = make(); });
 afterEach(async () => { for (const c of all) await c.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 async function signIn(c = cloud) {

@@ -1,16 +1,19 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { createAppTools } from "../apps/desktop/electron/app-tools.cjs";
 import { createEngine } from "../apps/desktop/electron/engine.cjs";
 import { openStore } from "../apps/desktop/electron/store.cjs";
 import { createTools } from "../apps/desktop/electron/tools.cjs";
+import { memoryDisk } from "./desktop-memory-disk.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
+const disk = memoryDisk();
 // A mate on this Mac and its owner's apps. The apps are a stand-in: nothing here makes one.
 const settle = () => new Promise((r) => setTimeout(r, 15));
 let dir, s;
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "mates-app-tools-")); s = setUp(); });
+beforeEach(() => { dir = disk.folder(); s = setUp(); });
 afterEach(async () => { await s.engine.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 function setUp() {

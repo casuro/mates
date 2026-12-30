@@ -1,7 +1,16 @@
 "use client";
 
 import { useState, type CSSProperties, type ReactNode } from "react";
-import { ArrowsClockwise, Check, Copy, Eye, EyeSlash, GearSix, LockSimple, PencilSimple, Trash, X } from "@phosphor-icons/react/ssr";
+import { ArrowsClockwise } from "@phosphor-icons/react/dist/ssr/ArrowsClockwise";
+import { Check } from "@phosphor-icons/react/dist/ssr/Check";
+import { Copy } from "@phosphor-icons/react/dist/ssr/Copy";
+import { Eye } from "@phosphor-icons/react/dist/ssr/Eye";
+import { EyeSlash } from "@phosphor-icons/react/dist/ssr/EyeSlash";
+import { GearSix } from "@phosphor-icons/react/dist/ssr/GearSix";
+import { LockSimple } from "@phosphor-icons/react/dist/ssr/LockSimple";
+import { PencilSimple } from "@phosphor-icons/react/dist/ssr/PencilSimple";
+import { Trash } from "@phosphor-icons/react/dist/ssr/Trash";
+import { X } from "@phosphor-icons/react/dist/ssr/X";
 import { toast } from "sonner";
 import {
   DropdownMenu,

@@ -15,13 +15,15 @@ import { backend } from "./micro-apps-db.mjs";
 
 const MATE = "k57mate", TIMES = { take: 150, silent: 300, poll: 5, takenPoll: 5 }, PAGE = "page: Inbox\nr1 button";
 const until = async (check) => { for (const end = Date.now() + 5000; Date.now() < end;) { if (check()) return; await new Promise((r) => setTimeout(r, 3)); } throw new Error("waited too long"); };
-const spies = [], realSecret = process.env.FLUE_AGENT_SECRET;
-let w, root, store, app;
+const spies = [], realNow = Date.now, realSecret = process.env.FLUE_AGENT_SECRET;
+let w, root, store, app, ahead = 0;
+/** The clock runs fast until `said` is there. */
+const soon = (said) => { const clock = setInterval(() => { ahead += 30; }, 3); return said.finally(() => clearInterval(clock)); };
 
 beforeAll(() => {
   process.env.FLUE_AGENT_SECRET = "glue";
   const run = (kind) => (fn, args) => w.ctx[kind](getFunctionName(fn).replace(/^mates\.macCalls/, "mates/macCalls"), args);
-  spies.push(spyOn(glue, "convexClient").mockImplementation(() => ({ query: run("runQuery"), mutation: run("runMutation") })), spyOn(glue, "glueSecret").mockReturnValue("glue"), spyOn(console, "log").mockImplementation(() => {}));
+  spies.push(spyOn(Date, "now").mockImplementation(() => realNow() + ahead), spyOn(glue, "convexClient").mockImplementation(() => ({ query: run("runQuery"), mutation: run("runMutation") })), spyOn(glue, "glueSecret").mockReturnValue("glue"), spyOn(console, "log").mockImplementation(() => {}));
 });
 afterAll(() => { for (const spy of spies) spy.mockRestore(); if (realSecret === undefined) delete process.env.FLUE_AGENT_SECRET; else process.env.FLUE_AGENT_SECRET = realSecret; });
 beforeEach(() => {
@@ -45,11 +47,11 @@ function open() {
     return [{ type: "text", text: `${tool} on the Mac` }];
   };
   a.hands = createHands({
-    mutate: (name, args) => w.ctx.runMutation(`mates/macCalls:${name}`, args), mate: () => ({ name: "Jack" }), org: () => "org1", busy: () => true, beat: 40, lost: 250,
+    mutate: (name, args) => w.ctx.runMutation(`mates/macCalls:${name}`, args), mate: () => ({ name: "Jack" }), org: () => "org1", busy: () => true, beat: 10, lost: 100,
     mac: { side: () => null, host: () => "dynamic", browser: { call, remove: async () => {} }, guests: store.guests },
   });
   let on = true;
-  const loop = (async () => { while (on) { const rows = await w.ctx.runQuery("mates/macCalls:waiting", { macId: a.hands.id }); if (on) a.hands.heard(rows); await new Promise((r) => setTimeout(r, 3)); } })();
+  const loop = (async () => { while (on) { const rows = await w.ctx.runQuery("mates/macCalls:waiting", { macId: a.hands.id }); if (on) a.hands.heard(rows); await new Promise((r) => setTimeout(r, 1)); } })();
   a.quit = () => { on = false; a.hands.leave(); return loop; };
   return a;
 }
@@ -80,7 +82,10 @@ test("a step that waits for its owner longer than the Mac may be silent is still
   const t = turn(), said = t.step("click", { ref: "e1" });
   void said.catch(() => {});
   await until(() => app.signal);
-  await new Promise((r) => setTimeout(r, TIMES.silent * 2));
+  // The clock moves on with each sign of life, and never by as much as the Mac may be silent.
+  const row = w.rows("mateMacCalls")[0], began = realNow(), from = Date.now();
+  for (let beat; Date.now() - from < TIMES.silent * 2 || realNow() - began < 120;) { await until(() => row.beatAt !== beat); beat = row.beatAt; ahead += 50; }
+  await until(() => row.beatAt > from + TIMES.silent * 2);
   expect([app.signal.aborted, t.where().mac]).toEqual([false, app.hands.id]);
 });
 
@@ -100,7 +105,7 @@ test("the Mac gone, the rest of the turn is done in the cloud, and the next one 
   const t = turn(), said = t.step("click", { ref: "e1" });
   await until(() => app.signal);
   await app.quit();
-  expect(await said).toContain("not known whether it was done");
+  expect(await soon(said)).toContain("not known whether it was done");
   expect([app.signal.aborted, t.cloud]).toEqual([true, []]); // a click is never done twice
   expect(await t.step("open", { url: "https://a.test" })).toStartWith("page: Inbox");
   app = open();
@@ -114,7 +119,7 @@ test("the Mac gone, the rest of the turn is done in the cloud, and the next one 
 test("a Mac that is not there at all is not waited for twice", async () => {
   await app.quit();
   const t = turn();
-  expect(await t.step("open", { url: "https://a.test" })).toContain("does not answer");
+  expect(await soon(t.step("open", { url: "https://a.test" }))).toContain("does not answer");
   await t.step("snapshot");
   expect([t.cloud, t.where().mac, app.did]).toEqual([["open", "snapshot"], null, []]);
 });

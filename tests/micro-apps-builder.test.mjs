@@ -538,7 +538,7 @@ describe("release job", () => {
     expectAllKilled(f);
   });
 
-  test("a build failure ends the release while the install still runs", async () => {
+  test.concurrent("a build failure ends the release while the install still runs", async () => {
     const f = fakes({ failOn: "build", hold: ["install"] });
     await runRelease("rel1", f.deps);
     expect(f.reports.map((r) => r.step)).toEqual(["failed"]);
@@ -592,7 +592,8 @@ describe("release job", () => {
   }
   const KILL = "pkill -KILL -x flyctl || true";
 
-  test("an image build that falls silent is stopped and started again, and the release goes live", async () => {
+  // Each has fakes of its own and mostly waits, so they wait side by side.
+  test.concurrent("an image build that falls silent is stopped and started again, and the release goes live", async () => {
     const f = fakes();
     const ran = withBuilds(f, ["silent", "talking"]);
     await runRelease("rel1", f.deps);
@@ -602,7 +603,7 @@ describe("release job", () => {
     expectAllKilled(f);
   });
 
-  test("a build that keeps printing is never stopped, however long it takes", async () => {
+  test.concurrent("a build that keeps printing is never stopped, however long it takes", async () => {
     const f = fakes();
     const ran = withBuilds(f, ["talking"]);
     await runRelease("rel1", f.deps);
@@ -610,7 +611,7 @@ describe("release job", () => {
     expect(f.reports.map((r) => r.step)).toEqual(["built", "migrated"]);
   });
 
-  test("the third try is left to end by itself, so a slow quiet build still can", async () => {
+  test.concurrent("the third try is left to end by itself, so a slow quiet build still can", async () => {
     const f = fakes();
     const ran = withBuilds(f, ["silent", "silent", "quiet"]);
     await runRelease("rel1", f.deps);
@@ -618,7 +619,7 @@ describe("release job", () => {
     expect(f.reports.map((r) => r.step)).toEqual(["built", "migrated"]);
   });
 
-  test("a release that failed elsewhere does not start a silent build again", async () => {
+  test.concurrent("a release that failed elsewhere does not start a silent build again", async () => {
     const f = fakes({ failOn: "types" });
     const ran = withBuilds(f, ["silent", "talking"]);
     await runRelease("rel1", f.deps);
@@ -628,7 +629,7 @@ describe("release job", () => {
     expectAllKilled(f);
   });
 
-  test("a type error fails the release though the image was built", async () => {
+  test.concurrent("a type error fails the release though the image was built", async () => {
     const f = fakes({ failOn: "types", hold: ["types"] });
     const running = runRelease("rel1", f.deps);
     await f.gates.types.reached;
@@ -643,7 +644,7 @@ describe("release job", () => {
     expectAllKilled(f);
   });
 
-  test("a sandbox still being made when the release fails is killed once it exists", async () => {
+  test.concurrent("a sandbox still being made when the release fails is killed once it exists", async () => {
     const f = fakes({ failOn: "install", hold: ["create:deploy"] });
     const running = runRelease("rel1", f.deps);
     await f.gates["create:deploy"].reached;
@@ -656,7 +657,7 @@ describe("release job", () => {
     expect(f.reports.map((r) => r.step)).toEqual(["failed"]);
   });
 
-  test("both sides failing is one failure, the first", async () => {
+  test.concurrent("both sides failing is one failure, the first", async () => {
     const f = fakes({ failCreate: "deploy", failOn: "checkout", hold: ["checkout", "create:deploy"] });
     const running = runRelease("rel1", f.deps);
     await f.gates.checkout.reached;

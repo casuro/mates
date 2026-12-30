@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 
 // Page builders on Flue's own runtime with a scripted model: two tasks of
 // one step run side by side, each held to its files, and one that runs out
@@ -43,22 +43,43 @@ function LeadBuilder({ id }) {
   return "You build apps.";
 }
 
+// The page builders' time is up when a test says so, not by the clock.
+const TIME_MS = 7 * 60_000 + 1;
+const limits = [];
+const timeIsUp = () => limits.splice(0).forEach((end) => end());
+const realTimeout = globalThis.setTimeout;
+let clock;
+
 let flue;
 let stopWatching;
 beforeAll(async () => {
+  clock = spyOn(globalThis, "setTimeout").mockImplementation((end, ms, ...rest) => {
+    if (ms === TIME_MS) limits.push(end);
+    return realTimeout(end, ms, ...rest);
+  });
   // A key of its own: another test file may have loaded the builder, which installs the real one.
-  stopWatching = instrument({ ...taskWatcher({ timeMs: 700 }), key: Symbol("test page builders") });
+  stopWatching = instrument({ ...taskWatcher({ timeMs: TIME_MS }), key: Symbol("test page builders") });
   flue = await start({ agents: [LeadBuilder], providers: [faux.provider] });
 });
 afterAll(async () => {
   await flue?.stop();
   await stopWatching?.();
+  clock.mockRestore();
 });
 
 test("two pages are built at once, each on its own files; the one out of time comes back", async () => {
   const brief = (name) => `${name} page\nFILES:\n- src/app/${name}/\n\nBuild it.`;
   const seen = [];
-  const unsubscribe = observe((event) => void (["task_start", "task"].includes(event.type) && seen.push(event)));
+  let late;
+  const tooLate = new Promise((resolve) => (late = resolve));
+  const unsubscribe = observe((event) => {
+    if (["task_start", "task"].includes(event.type)) seen.push(event);
+    // Orders is done, and stock is still at it: its time runs out, and only then does it answer.
+    if (event.type === "task" && seen.filter((one) => one.type === "task").length === 1) {
+      timeIsUp();
+      realTimeout(late, 20);
+    }
+  });
   let leadSaw = "";
   let leadDone;
   const finished = new Promise((resolve) => (leadDone = resolve));
@@ -80,7 +101,7 @@ test("two pages are built at once, each on its own files; the one out of time co
       return fauxAssistantMessage("All done.");
     }
     const step = steps[mine]++;
-    if (mine === "stock") return new Promise((resolve) => setTimeout(() => resolve(fauxAssistantMessage("Too late.")), 1500));
+    if (mine === "stock") return tooLate.then(() => fauxAssistantMessage("Too late."));
     if (step === 0) {
       return fauxAssistantMessage(
         [
@@ -113,6 +134,8 @@ test("Stop ends the page builders with the reply, and nothing is written after i
   const ended = [];
   let started = 0;
   let calls = 0;
+  let answer;
+  const stopped = new Promise((resolve) => (answer = resolve));
   const unsubscribe = observe((event) => {
     if (event.type === "task_start") started++;
     if (event.type === "task") ended.push(event.isError);
@@ -124,7 +147,7 @@ test("Stop ends the page builders with the reply, and nothing is written after i
     if (!asked.includes("FILES")) {
       return fauxAssistantMessage(prompts.map((prompt) => fauxToolCall("task", { agent: PAGE_BUILDER, prompt })), { stopReason: "toolUse" });
     }
-    await new Promise((resolve) => setTimeout(resolve, 300));
+    await stopped;
     const name = asked.includes("a page") ? "a" : "b";
     return fauxAssistantMessage([fauxToolCall("write", { path: `src/app/${name}/page.tsx`, content: "late" })], { stopReason: "toolUse" });
   }));
@@ -132,7 +155,10 @@ test("Stop ends the page builders with the reply, and nothing is written after i
   await lead.dispatch("Build a shop");
   while (calls < 3) await new Promise((resolve) => setTimeout(resolve, 5));
   await lead.abort();
-  await new Promise((resolve) => setTimeout(resolve, 600));
+  // The page builders' answers come after the Stop, with a write each.
+  answer();
+  for (let i = 0; i < 1_000 && ended.length < 2; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+  await new Promise((resolve) => setTimeout(resolve, 100));
   unsubscribe();
   expect(started).toEqual(2);
   expect(ended).toEqual([true, true]);

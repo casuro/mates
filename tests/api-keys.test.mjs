@@ -1,4 +1,4 @@
-import { expect, test } from "bun:test";
+import { afterAll, beforeAll, expect, spyOn, test } from "bun:test";
 import bcrypt from "../apps/web/node_modules/bcryptjs/index.js";
 import { getFunctionName } from "../apps/web/node_modules/convex/dist/esm/server/index.js";
 import { backend } from "./events-reads-db.mjs";
@@ -8,6 +8,17 @@ import { create, deactivate, deleteKey, list, validateKey } from "../apps/web/co
 // the signed-in person: their own active membership, as an owner or admin,
 // decides it. A user id in the request decides nothing, so knowing an
 // organization's id and one of its members' ids gives no one its keys.
+
+// The app asks for a hash of 2^12 rounds; one of 2^4 is made in its place.
+const { hash } = bcrypt;
+let hashes;
+beforeAll(() => {
+  hashes = spyOn(bcrypt, "hash").mockImplementation((key, rounds) => {
+    expect(rounds).toBe(12);
+    return hash(key, 4);
+  });
+});
+afterAll(() => hashes.mockRestore());
 
 /** Acme, with an admin, a plain member and one key; Evil, with its own admin. */
 function world() {
@@ -96,7 +107,7 @@ test("two active keys that share a prefix both work, and each only as itself", a
   const second = "csr_SAMEbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb";
   const stale = "csr_SAMEcccccccccccccccccccccccccccccccccccccccccccc";
   const keyRow = async (key, name, isActive = true) =>
-    w.b.add("apiKeys", { organizationId: w.acme, name, keyHash: await bcrypt.hash(key, 4), keyPrefix: key.slice(0, 8), isActive, createdBy: w.admin, createdAt: 1, usageCount: 0 })._id;
+    w.b.add("apiKeys", { organizationId: w.acme, name, keyHash: await hash(key, 4), keyPrefix: key.slice(0, 8), isActive, createdBy: w.admin, createdAt: 1, usageCount: 0 })._id;
   const firstId = await keyRow(first, "first");
   const secondId = await keyRow(second, "second");
   await keyRow(stale, "stale", false);
@@ -125,6 +136,6 @@ test("a key is not made from Math.random, and a key from before still works", as
     Math.random = guess;
   }
   const old = `csr_${"f".repeat(48)}`;
-  w.b.add("apiKeys", { organizationId: w.acme, name: "old", keyHash: await bcrypt.hash(old, 4), keyPrefix: old.slice(0, 8), isActive: true, createdBy: w.admin, createdAt: 1 });
+  w.b.add("apiKeys", { organizationId: w.acme, name: "old", keyHash: await hash(old, 4), keyPrefix: old.slice(0, 8), isActive: true, createdBy: w.admin, createdAt: 1 });
   expect(await validateKey._handler(w.actingAs(null), { apiKey: old })).toMatchObject({ name: "old" });
 });

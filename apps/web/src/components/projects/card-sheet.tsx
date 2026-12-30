@@ -1,7 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ChatCircle, Trash } from "@phosphor-icons/react/ssr";
+import { ChatCircle } from "@phosphor-icons/react/dist/ssr/ChatCircle";
+import { Trash } from "@phosphor-icons/react/dist/ssr/Trash";
 import { toast } from "sonner";
 import { ScrollText } from "@/components/mates/scroll-text";
 import {

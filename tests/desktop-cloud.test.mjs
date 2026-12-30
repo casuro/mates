@@ -7,7 +7,9 @@ import { weekOf } from "../apps/desktop/electron/cloud/usage.cjs";
 import { CLOUD, clerkUrl, serverFor } from "../apps/desktop/electron/cloud/servers.cjs";
 import { createSession } from "../apps/desktop/electron/cloud/session.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
 setDefaultTimeout(30_000); // a busy computer: everything here waits for what happens, and not for a time
 const secrets = { encrypt: (t) => `locked:${Buffer.from(t).toString("base64")}`, decrypt: (kept) => Buffer.from(kept.replace("locked:", ""), "base64").toString() };
 let dir, s, cloud, told, all;
@@ -15,7 +17,7 @@ let dir, s, cloud, told, all;
 function make(more = {}) {
   told = { notices: [], items: [], cleared: [], routines: [], states: 0 };
   const c = createCloud({
-    dir, secrets, server: SERVER, clients: s.clients, fetch: s.fetch, settle: 10, locale: "en-GB",
+    dir, secrets, server: SERVER, clients: s.clients, fetch: s.fetch, settle: 10, drawEvery: 10, locale: "en-GB",
     openLink: (url) => s.opened.push(url), notify: (n) => told.notices.push(n),
     on: { state: () => told.states++, item: (id, i) => told.items.push([id, i]), cleared: (id) => told.cleared.push(id), routines: (id, l) => told.routines.push([id, l]) }, ...more,
   });
@@ -87,6 +89,7 @@ test("a sign-in lasts over a restart, and signing out leaves only what there is 
 });
 
 test("signing out in the middle of things: everything stays to be read, nothing is at work or waits, and nothing is asked or kept after it", async () => {
+  cloud = make({ saveAfter: 20, tokenAgain: 20 });
   s.db["mates/requests:waitingOnMe"] = [{ requestId: "q1", mateId: "m2", question: "Which one?", from: "Dana", askedAt: 1 }];
   s.db["mates/routines:list"] = [{ _id: "r1", title: "Reviews", prompt: "Read", schedule: { kind: "interval", minutes: 5 }, status: "active", nextRunAt: 1 }];
   await signIn();
@@ -108,10 +111,10 @@ test("signing out in the middle of things: everything stays to be read, nothing 
   await new Promise((r) => setTimeout(r, 50));
   const asked = s.asked.length, kept = fs.statSync(path.join(dir, "last.json")).mtimeMs;
   s.chat.answer("m1", "sub-1", "Too late");
-  await new Promise((r) => setTimeout(r, 1300)); // longer than anything is kept back
+  await new Promise((r) => setTimeout(r, 150)); // longer than anything is kept back
   expect([s.asked.length, fs.statSync(path.join(dir, "last.json")).mtimeMs]).toEqual([asked, kept]);
   await cloud.close();
-  cloud = make();
+  cloud = make({ saveAfter: 20, tokenAgain: 20 });
   cloud.start();
   await here();
   expect(s.asked.length).toBe(asked);
@@ -323,6 +326,7 @@ test("what is sent while the mate works waits its turn, and Stop holds it", asyn
   expect(mate().since).toBeGreaterThanOrEqual(from); // not since the turn before
   await cloud.send("m1", "Two");
   await cloud.send("m1", "Three");
+  await new Promise((r) => setTimeout(r, 60)); // longer than one in line takes to go
   expect(await lines()).toEqual(["user: One", "user queued: Two", "user queued: Three"]);
   expect(s.chat.of("m1").sends.length).toBe(1);
   s.chat.answer("m1", "sub-1", "Done one");
@@ -432,12 +436,13 @@ test("without a connection the chats are there as last seen, and catch up by the
   await cloud.chat("m1");
   await cloud.close();
   s.down = true;
-  cloud = make();
+  cloud = make({ tokenAgain: 10 });
   cloud.start();
   expect(await lines()).toEqual(["user: Hello", "mate: Hi"]);
   expect(cloud.state().account.name).toBe("Ada Lee");
   await until(() => cloud.state().link === "connecting");
   await expect(cloud.update("m1", { name: "New" })).rejects.toThrow("no connection");
+  await new Promise((r) => setTimeout(r)); // what the chat asked has failed by now, as it has when a connection comes back
   s.down = false;
   s.chat.user("m1", "And?", "s2"); s.chat.answer("m1", "s2", "More"); s.chat.end("m1", "s2");
   s.convex.up(true);
@@ -573,7 +578,7 @@ test("credits looked at before there is a connection are read once there is one,
   s.db["core/organizations/utils:getSelectedAccount"] = ({ accountId }) => ({ _id: accountId, name: accountId });
   const heard = [];
   s.down = true; // the app is up before its connection
-  cloud = make({ on: { usage: (list) => heard.push(list[0]) } });
+  cloud = make({ lostAfter: 50, tokenAgain: 10, on: { usage: (list) => heard.push(list[0]) } });
   const bare = { id: "cloud", name: "Mates Cloud", url: "https://app.test/settings/usage", windows: [] };
   cloud.start();
   expect(await cloud.usage.get()).toEqual([bare]); // no numbers, and no error

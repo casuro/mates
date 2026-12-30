@@ -1,4 +1,4 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import { getFunctionName } from "../apps/web/node_modules/convex/dist/esm/server/index.js";
 import * as fromMac from "../apps/web/convex/mates/phoneFromMac.ts";
 import * as phone from "../apps/web/convex/mates/phone.ts";
@@ -116,7 +116,9 @@ test("an answer lost on the way is not asked for again, and the call is still re
 
 test("the same key asked twice at once rings once and both hear the same", async () => {
   const w = world();
-  const [a, b] = await Promise.all([w.call(), w.call()]);
+  // The second looks for the answer once a second, which here is at once.
+  const real = globalThis.setTimeout, clock = spyOn(globalThis, "setTimeout").mockImplementation((act, ms, ...rest) => real(act, ms === 1_000 ? 0 : ms, ...rest));
+  const [a, b] = await Promise.all([w.call(), w.call()]).finally(() => clock.mockRestore());
   expect(a.placed).toBe(true);
   expect(b).toEqual(a);
   expect(w.rings).toHaveLength(1);

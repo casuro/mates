@@ -262,7 +262,7 @@ test("one Mates makes is heard of as it is made, with pictures the window can dr
   await until(() => s.last().status === "failed");
   expect(s.last().error).toBe("The picture could not be loaded.");
   const { length } = s.sent.gets;
-  await new Promise((r) => setTimeout(r, 100));
+  await new Promise((r) => setTimeout(r, 30));
   expect(s.sent.gets.length).toBe(length); // and not asked for on and on
   expect(s.asked).toEqual([]);
   await s.close();
@@ -283,14 +283,15 @@ test("a mate of this Mac keeps the id of its avatar, and another animal takes it
 // ---- Codex: the stand-in of the e2e tests, in a process of its own, where the real one can never be found ----
 
 async function codex(plans, code) {
-  fs.writeFileSync(path.join(root, "plans.json"), JSON.stringify(plans));
-  const bin = path.join(electron, "../e2e/stand-in/codex"), work = path.join(root, "work"), home = path.join(root, "home");
+  const at = fs.mkdtempSync(path.join(root, "codex-"));
+  fs.writeFileSync(path.join(at, "plans.json"), JSON.stringify(plans));
+  const bin = path.join(electron, "../e2e/stand-in/codex"), work = path.join(at, "work"), home = path.join(at, "home");
   fs.mkdirSync(work, { recursive: true }); fs.mkdirSync(home, { recursive: true });
   const p = Bun.spawn([process.execPath, "-e", `require(${JSON.stringify(path.join(electron, "agents/find.cjs"))}).find = async () => ${JSON.stringify(bin)};
     const c = require(${JSON.stringify(path.join(electron, "agents/codex.cjs"))}), work = ${JSON.stringify(work)}, faces = ${JSON.stringify(path.join(electron, "../public/faces"))};
-    (async () => { ${code} })().then((v) => console.log(JSON.stringify(v ?? null)), (e) => console.log(JSON.stringify({ error: e.message })));`], { env: { ...process.env, HOME: root, CODEX_HOME: home, E2E_DIR: root }, stdout: "pipe", stderr: "inherit" });
+    (async () => { ${code} })().then((v) => console.log(JSON.stringify(v ?? null)), (e) => console.log(JSON.stringify({ error: e.message })));`], { env: { ...process.env, HOME: at, CODEX_HOME: home, E2E_DIR: at }, stdout: "pipe", stderr: "inherit" });
   const said = JSON.parse((await new Response(p.stdout).text()).trim().split("\n").at(-1));
-  let calls = []; try { calls = fs.readFileSync(path.join(root, "calls.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)); } catch { /* none */ }
+  let calls = []; try { calls = fs.readFileSync(path.join(at, "calls.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)); } catch { /* none */ }
   return { said, calls, left: fs.existsSync(path.join(home, "generated_images")) ? fs.readdirSync(path.join(home, "generated_images")) : [] };
 }
 const PICTURE = "const b = await c.picture({ cwd: work, prompt: 'A fox', images: [faces + '/koala.png', faces + '/penguin.png'] }); return b.subarray(1, 4).toString();";
@@ -312,13 +313,15 @@ test("an ordinary turn still has no pictures", () => {
   expect(wrong({ type: "commandExecution" }, true, true)).toContain("may not do");
 });
 test("a refusal is a short sentence, and a plan without pictures is known beforehand", async () => {
-  expect((await codex({ pictures: "limit" }, PICTURE)).said.error).toMatch(/^Your ChatGPT plan has reached its limit\. Try again after [\d: APMapm\u202f]+\.$/);
-  expect((await codex({ pictures: "refuse" }, PICTURE)).said.error).toBe("ChatGPT could not make this picture. Try again, or use other words.");
-  expect((await codex({}, "return await c.draws();")).said).toBe(true);
-  expect((await codex({ codexPlan: "free" }, "return await c.draws();")).said).toBe(false);
+  const [limit, refused, able, free] = await Promise.all([codex({ pictures: "limit" }, PICTURE), codex({ pictures: "refuse" }, PICTURE), codex({}, "return await c.draws();"), codex({ codexPlan: "free" }, "return await c.draws();")]);
+  expect(limit.said.error).toMatch(/^Your ChatGPT plan has reached its limit\. Try again after [\d: APMapm\u202f]+\.$/);
+  expect(refused.said.error).toBe("ChatGPT could not make this picture. Try again, or use other words.");
+  expect(able.said).toBe(true);
+  expect(free.said).toBe(false);
 });
 test("stopping it ends Codex at once", async () => {
-  const { said, calls } = await codex({ pictures: 60_000 }, `const stop = new AbortController(), t = Date.now(); setTimeout(() => stop.abort(new Error("Stopped.")), 1500);
+  const { said, calls } = await codex({ pictures: 60_000 }, `const stop = new AbortController(), t = Date.now(), calls = require("node:path").join(process.env.E2E_DIR, "calls.jsonl"), { existsSync, readFileSync } = require("node:fs");
+    const drawing = setInterval(() => { if (existsSync(calls) && readFileSync(calls, "utf8").endsWith("\\n")) { clearInterval(drawing); stop.abort(new Error("Stopped.")); } }, 5);
     try { await c.picture({ cwd: work, prompt: "A fox" }, stop.signal); } catch (e) { return { why: e.message, quick: Date.now() - t < 5000 }; }`);
   expect(said).toEqual({ why: "Stopped.", quick: true });
   expect(() => process.kill(calls[0].draws, 0)).toThrow();

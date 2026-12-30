@@ -1,10 +1,10 @@
-import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
+import { expect, setDefaultTimeout, test } from "bun:test";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { appServer } from "./desktop-app-server.mjs";
-import { GIT, has, standInKit, standInProjects } from "./desktop-app-tools.cjs";
+import { able, copied, gitKit, standInKit, standInProjects } from "./desktop-app-tools.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
 
 // The apps of the window, on this Mac and in Casuro, as main.cjs joins them. Real git, the real builder, sync and cloud code; the agent, the tools, the
@@ -14,59 +14,68 @@ setDefaultTimeout(40_000);
 const require = createRequire(import.meta.url), electron = path.resolve(import.meta.dir, "../apps/desktop/electron");
 const load = (name) => require(path.join(electron, name));
 const { createLocalApps } = load("local-apps/index.cjs"), { createBuilder } = load("local-apps/builder.cjs"), { createGit } = load("local-apps/git.cjs"), { createDoor } = load("tools.cjs"), { createBackends } = load("backends.cjs"), { createCloud } = load("cloud/index.cjs");
-const it = test.skipIf(!has());
-const git = createGit({ kit: { paths: () => GIT } });
+const git = copied(createGit({ kit: gitKit }));
 const secrets = { encrypt: (t) => Buffer.from(t).toString("base64"), decrypt: (kept) => Buffer.from(kept, "base64").toString() };
 const quiet = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 
-let root, s, w, tools, plans, plays, runs, heard, opened, notices, m;
-beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-local-")); s = standIn(); s.db["microApps/flag:enabled"] = true; w = appServer(s, path.join(root, "server")); w.creates = true; s.does = (name, args) => (w.handles(name, args) ? w.does(name, args) : null); tools = true; plans = { claude: true, codex: true }; plays = []; runs = []; heard = []; opened = []; notices = []; m = start(); });
-afterEach(async () => { await m.close(); fs.rmSync(root, { recursive: true, force: true }); });
-
-/** The app on its data. Called again after `close`, it is a restart. */
-function start() {
-  const dir = path.join(root, "apps"), kit = standInKit({ had: () => tools }), projects = standInProjects({ dir: path.join(dir, "code"), git, picture: async () => Buffer.from("picture") }), { folder } = projects;
-  let b = null;
-  const agent = (name) => ({ forget: async () => [], run({ tools, onEvent, ...o }) {
-    const at = { stopped: false }; runs.push({ name, ...o });
-    const tool = async (called, args) => { const res = await fetch(tools.url, { method: "POST", headers: { authorization: `Bearer ${tools.token}` }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: called, arguments: args } }) }), { result } = JSON.parse((await res.text()).split("data: ")[1]); if (result.isError) throw new Error(result.content[0].text); return result.content; };
-    (async () => { onEvent({ kind: "session", id: o.session || `s${runs.length}` }); try { await (plays.shift() ?? (async ({ say }) => say("Done.")))({ tool, say: (text) => onEvent({ kind: "text", text }) }); onEvent({ kind: "done" }); } catch (e) { onEvent({ kind: "done", ...(at.stopped ? { stopped: true } : { error: e.message }) }); } })();
-    return { stop() { at.stopped = true; at.stop?.(); } };
-  } });
-  const changed = () => { if (changed.is) return; changed.is = true; setImmediate(() => { changed.is = false; b?.state(); }); };
-  const tell = (channel) => (...a) => b?.tell("cloud", channel, ...a), send = (...a) => heard.push(a);
-  const cloud = createCloud({ dir: path.join(root, "cloud"), secrets, server: SERVER, clients: s.clients, fetch: s.fetch, settle: 10, locale: "en-GB", openLink: (url) => s.opened.push(url), on: { state: changed, app: tell("on:app"), item: tell("on:item"), cleared: tell("on:cleared"), appSettings: tell("on:appSettings") } });
-  const agents = { claude: agent("claude"), codex: agent("codex"), cloud: agent("cloud") };
-  const apps = createLocalApps({ dir, kit, git, projects, cloud, ready: (a) => plans[a], send, changed, notify: (n) => notices.push(n), openFolder: async (d) => opened.push(d), soonest: 20, makeBuilder: (its) => createBuilder({ dir: path.join(dir, "chats"), projects, git, agents, createDoor, ...its }) });
-  b = createBackends({ mac: { has: () => false, state: () => ({ mates: [], needs: [], can: {} }) }, cloud, apps, preview: { closeAll() {}, close() {} }, send, changed });
-  cloud.start(); apps.start(); b.state();
-  const h = (name) => (...args) => b.handlers[`apps.${name}`](...args);
-  return {
-    cloud, apps, kit: kit.is, folder, api: Object.fromEntries(["create", "get", "chat", "send", "stop", "publish", "setHost", "setRuns", "rename", "remove", "openFolder", "getKit", "answer", "cover", "openWeb"].map((n) => [n, h(n)])), settings: (name, ...a) => b.handlers[`appSettings.${name}`](...a),
-    rows: () => b.state().apps, row: (id) => b.state().apps.find((r) => r.id === id), async close() { await apps.close(); await cloud.close(); },
-    async signIn() { const n = s.opened.length, done = cloud.signIn(); await until(() => s.opened.length > n, "the browser"); cloud.openUrl(s.back()); await done; await until(() => cloud.state().link === "ready" && cloud.state().account.admin !== undefined && cloud.state().apps, "the cloud"); await quiet(); },
-    said: async (id) => (await b.handlers["apps.chat"](id)).map((i) => `${i.kind}${i.queued ? " (waits)" : ""}: ${i.text}`),
-    /** Nothing is under way for it any more. */
-    still: (id) => until(async () => { const r = m.row(id); if (r?.doing || apps.working()) return false; await quiet(30); return !m.row(id)?.doing && !apps.working(); }, "it to be still"),
-  };
-}
 const writes = (file, text, said = "It is there.") => async ({ tool, say }) => { await tool("write_file", { path: file, text }); await tool("check", {}); await tool("finish", { done: said }); say(said); };
-const make = async (more = {}) => { plays.push(writes("src/app/page.tsx", "one\ntwo\nthree\nfour\n")); const id = await m.api.create({ prompt: "A guest list", host: "dynamic", runs: { on: "claude" }, ...more }); await m.still(id); return id; };
-const restart = async () => { await m.close(); m = start(); await quiet(); };
-/** A version somebody saved elsewhere. */
-async function elsewhere(a, file, text, message = "Made elsewhere") {
-  const at = path.join(root, `other-${Math.random().toString(36).slice(2)}`), kept = path.join(root, "server", `${a.id}-kept`);
-  if (a.head) await git.clone(at, kept, a.head); else { fs.mkdirSync(at, { recursive: true }); fs.writeFileSync(path.join(at, "package.json"), "{}\n"); await git.init(at); }
-  fs.mkdirSync(path.dirname(path.join(at, file)), { recursive: true });
-  fs.writeFileSync(path.join(at, file), text);
-  const { sha } = await git.commit(at, { message });
-  await git.bundle(at, path.join(at, "all.bundle"));
-  w.saved(a, sha, path.join(at, "all.bundle"));
-  return sha;
-}
-const read = (id, file) => fs.readFileSync(path.join(m.folder(id), file), "utf8");
+/** One person's world: their Mac, their server, and what the stand-ins heard. Each test has its own, so they run side by side. */
+function world() {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-local-")), s = standIn(), w = appServer(s, path.join(root, "server")), m = {};
+  const on = { tools: true, plans: { claude: true, codex: true } }, plays = [], runs = [], heard = [], opened = [], notices = [];
+  s.db["microApps/flag:enabled"] = true; w.creates = true; s.does = (name, args) => (w.handles(name, args) ? w.does(name, args) : null);
 
-it("signed out, an app is made, built, looked at and renamed here, and nothing asks for an account", async () => {
+  /** The app on its data: `m`. Called again after `close`, it is a restart. */
+  function start() {
+    const dir = path.join(root, "apps"), kit = standInKit({ had: () => on.tools }), projects = standInProjects({ dir: path.join(dir, "code"), git, picture: async () => Buffer.from("picture") }), { folder } = projects;
+    let b = null;
+    const agent = (name) => ({ forget: async () => [], run({ tools, onEvent, ...o }) {
+      const at = { stopped: false }; runs.push({ name, ...o });
+      const tool = async (called, args) => { const res = await fetch(tools.url, { method: "POST", headers: { authorization: `Bearer ${tools.token}` }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/call", params: { name: called, arguments: args } }) }), { result } = JSON.parse((await res.text()).split("data: ")[1]); if (result.isError) throw new Error(result.content[0].text); return result.content; };
+      (async () => { onEvent({ kind: "session", id: o.session || `s${runs.length}` }); try { await (plays.shift() ?? (async ({ say }) => say("Done.")))({ tool, say: (text) => onEvent({ kind: "text", text }) }); onEvent({ kind: "done" }); } catch (e) { onEvent({ kind: "done", ...(at.stopped ? { stopped: true } : { error: e.message }) }); } })();
+      return { stop() { at.stopped = true; at.stop?.(); } };
+    } });
+    const changed = () => { if (changed.is) return; changed.is = true; setImmediate(() => { changed.is = false; b?.state(); }); };
+    const tell = (channel) => (...a) => b?.tell("cloud", channel, ...a), send = (...a) => heard.push(a);
+    const cloud = createCloud({ dir: path.join(root, "cloud"), secrets, server: SERVER, clients: s.clients, fetch: s.fetch, settle: 10, lostAfter: 200, locale: "en-GB", openLink: (url) => s.opened.push(url), on: { state: changed, app: tell("on:app"), item: tell("on:item"), cleared: tell("on:cleared"), appSettings: tell("on:appSettings") } });
+    const agents = { claude: agent("claude"), codex: agent("codex"), cloud: agent("cloud") };
+    const apps = createLocalApps({ dir, kit, git, projects, cloud, ready: (a) => on.plans[a], send, changed, notify: (n) => notices.push(n), openFolder: async (d) => opened.push(d), soonest: 20, makeBuilder: (its) => createBuilder({ dir: path.join(dir, "chats"), projects, git, agents, createDoor, ...its }) });
+    b = createBackends({ mac: { has: () => false, state: () => ({ mates: [], needs: [], can: {} }) }, cloud, apps, preview: { closeAll() {}, close() {} }, send, changed });
+    cloud.start(); apps.start(); b.state();
+    const h = (name) => (...args) => b.handlers[`apps.${name}`](...args);
+    Object.assign(m, {
+      start, cloud, apps, kit: kit.is, folder, api: Object.fromEntries(["create", "get", "chat", "send", "stop", "publish", "setHost", "setRuns", "rename", "remove", "openFolder", "getKit", "answer", "cover", "openWeb"].map((n) => [n, h(n)])), settings: (name, ...a) => b.handlers[`appSettings.${name}`](...a),
+      rows: () => b.state().apps, row: (id) => b.state().apps.find((r) => r.id === id), async close() { await apps.close(); await cloud.close(); },
+      async signIn() { const n = s.opened.length, done = cloud.signIn(); await until(() => s.opened.length > n, "the browser"); cloud.openUrl(s.back()); await done; await until(() => cloud.state().link === "ready" && cloud.state().account.admin !== undefined && cloud.state().apps, "the cloud"); await quiet(); },
+      said: async (id) => (await b.handlers["apps.chat"](id)).map((i) => `${i.kind}${i.queued ? " (waits)" : ""}: ${i.text}`),
+      /** Nothing is under way for it any more. */
+      still: (id) => until(async () => { const r = m.row(id); if (r?.doing || apps.working()) return false; await quiet(30); return !m.row(id)?.doing && !apps.working(); }, "it to be still"),
+    });
+  }
+  const make = async (more = {}) => { plays.push(writes("src/app/page.tsx", "one\ntwo\nthree\nfour\n")); const id = await m.api.create({ prompt: "A guest list", host: "dynamic", runs: { on: "claude" }, ...more }); await m.still(id); return id; };
+  const restart = async () => { await m.close(); start(); await quiet(); };
+  /** A version somebody saved elsewhere. */
+  async function elsewhere(a, file, text, message = "Made elsewhere") {
+    const at = path.join(root, `other-${Math.random().toString(36).slice(2)}`), kept = path.join(root, "server", `${a.id}-kept`);
+    if (a.head) await git.clone(at, kept, a.head); else { fs.mkdirSync(at, { recursive: true }); fs.writeFileSync(path.join(at, "package.json"), "{}\n"); await git.init(at); }
+    fs.mkdirSync(path.dirname(path.join(at, file)), { recursive: true });
+    fs.writeFileSync(path.join(at, file), text);
+    const { sha } = await git.commit(at, { message });
+    await git.bundle(at, path.join(at, "all.bundle"));
+    w.saved(a, sha, path.join(at, "all.bundle"));
+    return sha;
+  }
+  const read = (id, file) => fs.readFileSync(path.join(m.folder(id), file), "utf8");
+
+  start();
+  return { root, s, w, m, on, plays, runs, heard, opened, notices, make, restart, elsewhere, read };
+}
+const it = (name, act) => test.concurrent.skipIf(!able)(name, async () => {
+  const its = world();
+  try { await act(its); } finally { await its.m.close(); fs.rmSync(its.root, { recursive: true, force: true }); }
+});
+
+it("signed out, an app is made, built, looked at and renamed here, and nothing asks for an account", async ({ m, opened, notices, make, restart }) => {
   expect(m.rows()).toEqual([]);
   const id = await make();
   expect(m.row(id)).toMatchObject({ name: "Guest list", host: "dynamic", where: "mac", status: "ready", unread: true, mine: true, url: null });
@@ -87,8 +96,8 @@ it("signed out, an app is made, built, looked at and renamed here, and nothing a
   expect((await m.said(id)).length).toBe(5);
 });
 
-it("without the tools it waits with its message, and goes on by itself once they are there", async () => {
-  tools = false; m.kit({ is: "none" });
+it("without the tools it waits with its message, and goes on by itself once they are there", async ({ m, on, plays, runs, heard, restart }) => {
+  on.tools = false; m.kit({ is: "none" });
   plays.push(writes("src/app/page.tsx", "x\n"));
   const id = await m.api.create({ prompt: "A guest list", host: "mac", runs: { on: "codex", model: "gpt" } });
   await quiet();
@@ -107,7 +116,7 @@ it("without the tools it waits with its message, and goes on by itself once they
   expect((await m.said(id)).filter((l) => l.startsWith("user"))).toEqual(["user: A guest list"]);
 });
 
-it("made signed out: the first publishing gives it its place, once, and puts live what is here", async () => {
+it("made signed out: the first publishing gives it its place, once, and puts live what is here", async ({ s, w, m, make }) => {
   const id = await make();
   await m.signIn();
   await quiet();
@@ -126,7 +135,7 @@ it("made signed out: the first publishing gives it its place, once, and puts liv
   expect(w.apps.size).toBe(1);
 });
 
-it("made signed in and free to be anywhere, it is in Mates after its first turn, with its picture; one of this Mac alone is not", async () => {
+it("made signed in and free to be anywhere, it is in Mates after its first turn, with its picture; one of this Mac alone is not", async ({ w, m, make }) => {
   await m.signIn();
   const id = await make(), only = await make({ host: "mac" });
   await until(() => w.covers.length, "its cover");
@@ -136,7 +145,7 @@ it("made signed in and free to be anywhere, it is in Mates after its first turn,
   expect(m.rows().every((r) => r.where === "mac")).toBe(true);
 });
 
-it("to the cloud and back: the work and the chat go along, and each side is told what it missed", async () => {
+it("to the cloud and back: the work and the chat go along, and each side is told what it missed", async ({ s, w, m, runs, make, elsewhere, read }) => {
   await m.signIn();
   const id = await make(), [a] = w.apps.values(), chat = `s-${a.id}`;
   await m.api.get(id);
@@ -167,7 +176,7 @@ it("to the cloud and back: the work and the chat go along, and each side is told
   expect(said).toEqual(["user: A guest list", "mate: It is there.", "note: Now on Mates", "user: Add colours", "mate: Now in red.", "note: Now on Codex", "user: Make it blue", "mate: Done."]);
 });
 
-it("its model does not depend on where it is: Mates' build here too, stay chosen over a move, and there is always one", async () => {
+it("its model does not depend on where it is: Mates' build here too, stay chosen over a move, and there is always one", async ({ m, on, runs, make }) => {
   await m.signIn();
   const id = await make(), model = { on: "cloud", model: "m/a" };
   await m.api.setRuns(id, model);
@@ -176,12 +185,12 @@ it("its model does not depend on where it is: Mates' build here too, stay chosen
   expect(runs.at(-1).name).toBe("cloud");
   await m.api.setHost(id, "cloud");
   await until(async () => (await m.api.get(id)).runs?.model === "m/a", "the model there");
-  tools = false; await m.close(); m = start(); await quiet();
+  on.tools = false; await m.close(); m.start(); await quiet();
   await until(() => m.row(id)?.where === "cloud" && m.cloud.state().link === "ready"); await m.api.get(id);
   await m.api.setHost(id, "mac");
   expect(m.row(id)).toMatchObject({ host: "mac", where: "cloud", going: "mac" });
   expect(await m.api.get(id)).toMatchObject({ runs: model, kit: { is: "none" } });
-  tools = true; await m.close(); m = start(); await quiet();
+  on.tools = true; await m.close(); m.start(); await quiet();
   await until(() => m.row(id)?.where === "mac", "the move");
   expect(m.row(id).going).toBeUndefined();
   expect((await m.api.get(id)).runs).toEqual(model);
@@ -189,7 +198,7 @@ it("its model does not depend on where it is: Mates' build here too, stay chosen
   expect([m.row(other).where, runs.at(-1).name]).toEqual(["mac", "cloud"]);
 });
 
-it("after a restart without a connection, all that was said on both sides is there", async () => {
+it("after a restart without a connection, all that was said on both sides is there", async ({ s, w, m, make }) => {
   await m.signIn();
   const id = await make(), [a] = w.apps.values(), chat = `s-${a.id}`;
   await m.api.setHost(id, "cloud");
@@ -198,13 +207,13 @@ it("after a restart without a connection, all that was said on both sides is the
   s.chat.answer(chat, s.chats[chat].sends[0].submissionId, "Now in red."); s.chat.end(chat, s.chats[chat].sends[0].submissionId);
   await until(async () => (await m.said(id)).includes("mate: Now in red."));
   const before = await m.said(id);
-  await m.close(); s.reach(false); m = start(); await quiet();
+  await m.close(); s.reach(false); m.start(); await quiet();
   expect(m.row(id)).toMatchObject({ where: "cloud" });
   expect(await m.said(id)).toEqual(before);
   s.reach(true);
 });
 
-it("switched in the middle of a turn: the turn ends here, its work goes along, and what is written meanwhile is read there", async () => {
+it("switched in the middle of a turn: the turn ends here, its work goes along, and what is written meanwhile is read there", async ({ s, w, m, plays, make, read }) => {
   await m.signIn();
   let go; const gate = new Promise((r) => { go = r; }), id = await make(), [a] = w.apps.values();
   plays.push(async (x) => { await x.tool("write_file", { path: "late", text: "still\n" }); await gate; x.say("Finished here."); });
@@ -223,7 +232,7 @@ it("switched in the middle of a turn: the turn ends here, its work goes along, a
   expect(s.chats[`s-${a.id}`].sends[0].body).toContain("Finished here.");
 });
 
-it("closed in the middle of a move, it goes on with it at the next start", async () => {
+it("closed in the middle of a move, it goes on with it at the next start", async ({ w, m, make, restart }) => {
   await m.signIn();
   const id = await make(), [a] = w.apps.values();
   fs.writeFileSync(path.join(m.folder(id), "by-hand"), "mine\n");
@@ -237,7 +246,7 @@ it("closed in the middle of a move, it goes on with it at the next start", async
   expect(m.rows().length).toBe(1);
 });
 
-it("an app of the cloud comes here when it is first opened, as its newest version, and is one row", async () => {
+it("an app of the cloud comes here when it is first opened, as its newest version, and is one row", async ({ w, m, elsewhere, read }) => {
   const a = w.add({ name: "Orders" });
   await elsewhere(a, "page", "there\n");
   await m.signIn();
@@ -252,7 +261,7 @@ it("an app of the cloud comes here when it is first opened, as its newest versio
   await until(() => { try { return read(a.id, "page") === "newer\n"; } catch { return false; } }, "the newer version");
 });
 
-it("one that needs what only the cloud has stays there and says so once; one put there by its owner stays without a word", async () => {
+it("one that needs what only the cloud has stays there and says so once; one put there by its owner stays without a word", async ({ w, m, elsewhere }) => {
   const a = w.add({ name: "Orders" });
   await elsewhere(a, "needs", "secrets");
   await m.signIn();
@@ -269,17 +278,17 @@ it("one that needs what only the cloud has stays there and says so once; one put
   expect(m.row(id).where).toBe("cloud");
 });
 
-it("without a plan on this Mac, or once it needs the cloud, a free one goes on there; one of this Mac stays", async () => {
+it("without a plan on this Mac, or once it needs the cloud, a free one goes on there; one of this Mac stays", async ({ m, on, plays, runs, make }) => {
   await m.signIn();
   const id = await make(), only = await make({ host: "mac" });
-  plans = { claude: false, codex: false };
+  on.plans = { claude: false, codex: false };
   await m.api.send(id, "Go on");
   await until(() => m.row(id).where === "cloud");
-  plans = { claude: false, codex: true };
+  on.plans = { claude: false, codex: true };
   await m.api.send(only, "Go on");
   await m.still(only);
   expect([m.row(only).where, runs.at(-1).name]).toEqual(["mac", "codex"]);
-  plans = { claude: true, codex: true };
+  on.plans = { claude: true, codex: true };
   const third = await make();
   plays.push(writes("needs", "ai"));
   await m.api.send(third, "Add an assistant");
@@ -287,7 +296,7 @@ it("without a plan on this Mac, or once it needs the cloud, a free one goes on t
   expect(await m.said(third)).toContain("note: Its preview needs AI, which only Mates Cloud has.");
 });
 
-it("away for days, the turns are kept here and go up when Mates is back", async () => {
+it("away for days, the turns are kept here and go up when Mates is back", async ({ s, w, m, plays, make, read }) => {
   await m.signIn();
   const id = await make(), [a] = w.apps.values(), { length } = w.saves;
   s.reach(false);
@@ -300,7 +309,7 @@ it("away for days, the turns are kept here and go up when Mates is back", async 
   expect(w.saves.length).toBe(length + 1);
 });
 
-it("begun on both sides before either was saved, both are kept and it goes on being saved", async () => {
+it("begun on both sides before either was saved, both are kept and it goes on being saved", async ({ w, m, make, elsewhere, read }) => {
   w.check = () => "Not this one.";
   await m.signIn();
   const id = await make(), [a] = w.apps.values();
@@ -313,11 +322,11 @@ it("begun on both sides before either was saved, both are kept and it goes on be
   expect(read(id, "src/app/page.tsx")).toContain("four");
 });
 
-it("with nothing but the starter here, the cloud's first version is taken as it is", async () => {
+it("with nothing but the starter here, the cloud's first version is taken as it is", async ({ root, w, m, make, elsewhere }) => {
   w.check = () => "Not this one.";
   await m.signIn();
   const id = await make(), [a] = w.apps.values(), first = (await git.log(m.folder(id))).at(-1).sha, at = path.join(root, "bare");
-  fs.mkdirSync(at); fs.writeFileSync(path.join(at, "package.json"), "{}\n"); await git.init(at);
+  fs.mkdirSync(at); fs.writeFileSync(path.join(at, "package.json"), "{ }\n"); await git.init(at);
   const head = await elsewhere(a, "page", "there\n");
   await git.fetch(at, path.join(root, "server", `${a.id}-kept`));
   expect(first).not.toBe(head);
@@ -325,13 +334,13 @@ it("with nothing but the starter here, the cloud's first version is taken as it 
   expect(fs.readFileSync(path.join(at, "page"), "utf8")).toBe("there\n");
 });
 
-it("a mate publishes it and hears how that goes", async () => {
+it("a mate publishes it and hears how that goes", async ({ m, make }) => {
   await m.signIn();
   const id = await make(), out = await m.apps.forMates.publish(id);
   expect(await until(() => m.apps.forMates.release(id, out), "the release")).toMatchObject({ version: 1, failed: null, isPrivate: true });
 });
 
-it("a newer version is looked at here before it is published", async () => {
+it("a newer version is looked at here before it is published", async ({ s, w, m, heard, make, elsewhere, read }) => {
   await m.signIn();
   const id = await make(), [a] = w.apps.values();
   s.tell = () => {}; // this Mac has not heard of it yet
@@ -342,7 +351,7 @@ it("a newer version is looked at here before it is published", async () => {
   expect(a.releases[0].commit).toBe(await git.head(m.folder(id)));
 });
 
-it("deleted on the server: what was made here stays here, and one that only came for a visit goes", async () => {
+it("deleted on the server: what was made here stays here, and one that only came for a visit goes", async ({ w, m, make, elsewhere, read }) => {
   const a = w.add({ name: "Orders" });
   await elsewhere(a, "page", "there\n");
   await m.signIn();
@@ -359,7 +368,7 @@ it("deleted on the server: what was made here stays here, and one that only came
   expect([...w.apps.values()].filter((x) => !x.deleted).length).toBe(1);
 });
 
-it("signed in as someone else: what came from Mates is not theirs to see, what was made here stays, and nothing of it goes to them", async () => {
+it("signed in as someone else: what came from Mates is not theirs to see, what was made here stays, and nothing of it goes to them", async ({ s, w, m, make, elsewhere }) => {
   const a = w.add({ name: "Orders" });
   await elsewhere(a, "page", "there\n");
   await m.signIn();
@@ -378,7 +387,7 @@ it("signed in as someone else: what came from Mates is not theirs to see, what w
   expect(w.saves.length).toBe(length);
 });
 
-it("its settings: versions of the folder with a way back, and the first secret gives it its place", async () => {
+it("its settings: versions of the folder with a way back, and the first secret gives it its place", async ({ s, w, m, plays, make, read }) => {
   await m.signIn();
   const id = await make({ host: "mac" });
   plays.push(writes("src/app/page.tsx", "worse\n"));
@@ -395,7 +404,7 @@ it("its settings: versions of the folder with a way back, and the first secret g
   expect(s.called("microApps/secrets:setSecret")[0]).toMatchObject({ appId: [...w.apps.keys()][0], name: "API_KEY" });
 });
 
-it("removed, it is gone on both sides", async () => {
+it("removed, it is gone on both sides", async ({ w, m, make }) => {
   await m.signIn();
   const id = await make();
   await m.api.remove(id);
@@ -404,7 +413,7 @@ it("removed, it is gone on both sides", async () => {
   expect([...w.apps.values()].every((a) => a.deleted)).toBe(true);
 });
 
-it("its preview: stopped by the person it stays so, until they start it", async () => {
+it("its preview: stopped by the person it stays so, until they start it", async ({ m, make }) => {
   const id = await make({ host: "mac" }), { view } = m.apps;
   expect(await view.open(id)).toMatchObject({ local: true });
   expect(await view.usage(id)).toEqual({ memory: 300e6, cpu: 4 });

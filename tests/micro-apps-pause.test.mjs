@@ -179,6 +179,9 @@ describe("an idle app's sandbox", () => {
       files: READY,
       run: (command) => (command.includes("cmp -s") ? new E2BExitError({ exitCode: 1, stdout: "", stderr: "" }) : null),
     });
+    // Between the stop and the start is a second, which here is none.
+    const real = globalThis.setTimeout;
+    spies.push(spyOn(globalThis, "setTimeout").mockImplementation((act, ms, ...rest) => real(act, ms === 1_000 ? 0 : ms, ...rest)));
     await host.openBuilderSandbox(sessionId, "mine");
     expect(ran("mine").some((command) => command.startsWith("pkill"))).toBe(true);
   });

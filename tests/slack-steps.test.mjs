@@ -1,4 +1,4 @@
-import { expect, spyOn, test } from "bun:test";
+import { expect, jest, spyOn, test } from "bun:test";
 import { createHmac } from "node:crypto";
 
 // The timeline of steps a Slack turn streams above the reply
@@ -10,10 +10,20 @@ import { createHmac } from "node:crypto";
 // The turn is driven through the channel's own `observe` handler with a
 // recorded event sequence. Slack is a small model of the stream: each call
 // lands after its own delay, as two requests in flight through Convex can,
-// and a stop marks whatever is still in progress as an error.
+// and a stop marks whatever is still in progress as an error. The clock is
+// a stand-in too: the delays pass in order, and without being waited out.
 
 const runtime = await import("../apps/agents/flue/node_modules/@flue/runtime/dist/index.mjs");
 const glue = await import("../apps/agents/flue/src/glue.ts");
+
+/** Lets `ms` go by, 10 at a time, with everything the timers set off done before the next ones. */
+const realTimeout = globalThis.setTimeout;
+async function pass(ms) {
+  for (let gone = 0; gone < ms; gone += 10) {
+    jest.advanceTimersByTime(10);
+    await new Promise((r) => realTimeout(r, 0));
+  }
+}
 
 /** Slack's side: the steps of the growing message, in the order calls land. */
 function slackModel(delays) {
@@ -25,7 +35,7 @@ function slackModel(delays) {
     steps, landed,
     async call(args) {
       const delay = delays[n++] ?? 10;
-      await Bun.sleep(delay);
+      await new Promise((r) => setTimeout(r, delay));
       if (stopped) throw new Error("message_not_in_streaming_state");
       landed.push({ op: args.op, chunks: args.chunks ?? [] });
       for (const c of args.chunks ?? []) {
@@ -60,15 +70,17 @@ async function runTurn(events, delays) {
     const timestamp = String(Math.floor(Date.now() / 1000));
     const signature = `v0=${createHmac("sha256", "signing").update(`v0:${timestamp}:${body}`).digest("hex")}`;
     await channel.request("/webhook", { method: "POST", body, headers: { "x-slack-request-timestamp": timestamp, "x-slack-signature": signature } });
+    jest.useFakeTimers();
     for (const event of events) {
-      if (typeof event === "number") await Bun.sleep(event);
+      if (typeof event === "number") await pass(event);
       else handler({ instanceId: "mates:jack", ...event });
     }
     // Until the stream is stopped, however the calls land.
-    for (let waited = 0; !slack.landed.some((c) => c.op === "stop") && waited < 4000; waited += 50) await Bun.sleep(50);
-    await Bun.sleep(1000);
+    for (let waited = 0; !slack.landed.some((c) => c.op === "stop") && waited < 4000; waited += 50) await pass(50);
+    await pass(1000);
     return slack;
   } finally {
+    jest.useRealTimers();
     observe.mockRestore(); convexClient.mockRestore(); glueSecret.mockRestore(); dispatch.mockRestore(); log.mockRestore();
     if (saved === undefined) delete process.env.SLACK_SIGNING_SECRET;
     else process.env.SLACK_SIGNING_SECRET = saved;

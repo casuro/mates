@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { openStore } from "../apps/desktop/electron/store.cjs";
 import { createEngine } from "../apps/desktop/electron/engine.cjs";
@@ -9,7 +8,11 @@ import { createSummaries } from "../apps/desktop/electron/summaries.cjs";
 import { createBackends } from "../apps/desktop/electron/backends.cjs";
 import { createCloud } from "../apps/desktop/electron/cloud/index.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
+import { memoryDisk } from "./desktop-memory-disk.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
+const disk = memoryDisk();
 const settle = (ms = 15) => new Promise((r) => setTimeout(r, ms));
 const MODES = ["ask", "edits", "auto", "full"];
 const MAC = { agents: true, models: false, browser: true, computer: false, phone: false, notes: true, files: true, writeRoutines: true, clearChat: true, known: true, approvals: MODES };
@@ -70,7 +73,7 @@ function start() {
   engine.start();
   b.state();
 }
-beforeEach(() => { adopted = []; able = true; back = 0; wrote = () => {}; root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-pairs-")); runs = []; heard = []; clock = Date.now(); b = null; cloud = fakeCloud(); start(); });
+beforeEach(() => { adopted = []; able = true; back = 0; wrote = () => {}; root = disk.folder(); runs = []; heard = []; clock = Date.now(); b = null; cloud = fakeCloud(); start(); });
 afterEach(async () => { await engine.close(); fs.rmSync(root, { recursive: true, force: true }); });
 
 const born = (agent = "claude") => engine.create({ name: "Ada", job: "Chase quotes", face: "penguin", agent });
@@ -569,7 +572,7 @@ test("one of the cloud put on this Mac only stays here, also signed out", async 
 });
 
 test("set to dynamic by hand it gets its Mates side, and saving dynamic again gives an old mate none", async () => {
-  const id = await h.create(wanted({ host: "mac" })); await settle(3); const old = born(); // the list goes by when each was made
+  const id = await h.create(wanted({ host: "mac" })); const then = Date.now(); await until(() => Date.now() > then); const old = born(); // the list goes by when each was made
   await h.update(old, { host: "dynamic", name: "Old" }); await h.update(id, { host: "dynamic" }); await look();
   expect(list()).toEqual([[id, "mac", "dynamic", both], [old, "mac", "dynamic", ["mac"]]]);
   await h.update(old, { host: "mac" }); expect(of(old).host).toBe("mac"); await h.update(old, { host: "dynamic" }); await look();
@@ -742,6 +745,7 @@ async function realCloud() {
   });
   const ready = () => until(() => cloud.state().link === "ready" && cloud.state().models.length);
   await engine.close(); cloud = make(); start(); cloud.start();
+  clock -= 60_000; // what is said here first is older than what the server then says by the real clock
   const done = cloud.signIn();
   await until(() => s.opened.length); cloud.openUrl(s.back()); await done; await ready();
   s.make = make;

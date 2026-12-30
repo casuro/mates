@@ -1,12 +1,38 @@
 // Stands in for the tools an app is built with on a Mac (electron/local-apps/kit.cjs and project.cjs), in the unit tests and in e2e: no download, git from
 // Apple's command line tools, and a page of plain words served from its folder. The real kit has tests of its own (desktop-local-kit.test.mjs).
 
+const { spawn } = require("node:child_process");
 const fs = require("node:fs");
 const http = require("node:http");
+const os = require("node:os");
 const path = require("node:path");
 
 const TOOLS = "/Library/Developer/CommandLineTools/usr", GIT = { git: `${TOOLS}/bin/git`, gitCore: `${TOOLS}/libexec/git-core` };
 const has = () => fs.existsSync(GIT.git) && fs.existsSync("/usr/bin/sandbox-exec");
+
+/** This computer's git behind `kit.hand`, the way the real kit runs it, without the container: what keeps an app in has tests of its own. */
+const hand = (dir, command, args, { input = "", env }) => new Promise((resolve) => {
+  const child = spawn(command, args, { cwd: dir, env: { PATH: `${TOOLS}/bin:${process.env.PATH}`, HOME: dir, LC_ALL: "C.UTF-8", GIT_CEILING_DIRECTORIES: path.dirname(dir), GIT_TEST_FSYNC: "0", ...env } });
+  let out = "", log = "";
+  child.stdout.setEncoding("utf8").on("data", (d) => { out += d; log += d; });
+  child.stderr.setEncoding("utf8").on("data", (d) => { log += d; });
+  child.on("error", (e) => resolve({ ok: false, code: -1, log: e.message, out })).on("close", (code) => resolve({ ok: code === 0, code, log: log.trim(), out }));
+  child.stdin.on("error", () => {}).end(input);
+});
+/** `git`, with a first repository of the same files made once and copied: `init` itself has a test of its own (desktop-local-git.test.mjs). */
+function copied(git) {
+  const made = new Map(), root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-first-"));
+  process.on("exit", () => fs.rmSync(root, { recursive: true, force: true }));
+  return { ...git, async init(dir) {
+    if (fs.existsSync(path.join(dir, ".git"))) return git.init(dir);
+    const files = fs.readdirSync(dir, { recursive: true, withFileTypes: true }).filter((f) => !f.isDirectory()).map((f) => path.join(f.parentPath, f.name)).toSorted();
+    const key = JSON.stringify(files.map((f) => [path.relative(dir, f), fs.readFileSync(f, "utf8")]));
+    if (!made.has(key)) made.set(key, (async () => { const to = path.join(root, String(made.size)); fs.cpSync(dir, to, { recursive: true }); await git.init(to); return path.join(to, ".git"); })());
+    fs.cpSync(await made.get(key), path.join(dir, ".git"), { recursive: true });
+    return git.head(dir);
+  } };
+}
+const able = process.platform === "linux" || has(), gitKit = { hand };
 
 /** `had`: whether the tools are there from the beginning. `slow`: how long half of the download takes. */
 function standInKit({ had = () => true, slow = 0 } = {}) {
@@ -45,4 +71,4 @@ function standInProjects({ dir, git, picture = async () => null }) {
   };
 }
 
-module.exports = { GIT, has, standInKit, standInProjects };
+module.exports = { GIT, has, able, gitKit, copied, standInKit, standInProjects };

@@ -1,19 +1,17 @@
-import {
-  Brain,
-  Bug,
-  ChartBar,
-  Code,
-  Detective,
-  FileMagnifyingGlass,
-  Hammer,
-  Lightbulb,
-  Palette,
-  Robot,
-  Scales,
-  ShieldStar,
-  Waveform,
-  Wrench,
-} from "@phosphor-icons/react/ssr";
+import { Brain } from "@phosphor-icons/react/dist/ssr/Brain";
+import { Bug } from "@phosphor-icons/react/dist/ssr/Bug";
+import { ChartBar } from "@phosphor-icons/react/dist/ssr/ChartBar";
+import { Code } from "@phosphor-icons/react/dist/ssr/Code";
+import { Detective } from "@phosphor-icons/react/dist/ssr/Detective";
+import { FileMagnifyingGlass } from "@phosphor-icons/react/dist/ssr/FileMagnifyingGlass";
+import { Hammer } from "@phosphor-icons/react/dist/ssr/Hammer";
+import { Lightbulb } from "@phosphor-icons/react/dist/ssr/Lightbulb";
+import { Palette } from "@phosphor-icons/react/dist/ssr/Palette";
+import { Robot } from "@phosphor-icons/react/dist/ssr/Robot";
+import { Scales } from "@phosphor-icons/react/dist/ssr/Scales";
+import { ShieldStar } from "@phosphor-icons/react/dist/ssr/ShieldStar";
+import { Waveform } from "@phosphor-icons/react/dist/ssr/Waveform";
+import { Wrench } from "@phosphor-icons/react/dist/ssr/Wrench";
 import { getCatalogModel } from "../../../convex/lib/ai/catalog";
 
 // Shared vocabulary for agent profile cards: the provider logos, the name

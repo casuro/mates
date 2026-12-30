@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, spyOn, test } from "bun:test";
 import sharp from "../apps/web/node_modules/sharp";
 import { backend } from "./micro-apps-db.mjs";
 import * as avatars from "../apps/web/convex/mates/avatars.ts";
@@ -17,6 +17,13 @@ const style = (state) => (WEB_URL.startsWith("https://") ? [WEB_URL + AVATAR_STY
 const realFetch = globalThis.fetch;
 const realKey = process.env.OPENROUTER_API_KEY;
 let warn;
+// The same pictures, packed in less time.
+const { webp, png: asPng } = sharp.prototype;
+beforeAll(() => {
+  sharp.prototype.webp = function (o) { return webp.call(this, { ...o, effort: 0 }); };
+  sharp.prototype.png = function (o) { return asPng.call(this, { ...o, compressionLevel: 1 }); };
+});
+afterAll(() => { Object.assign(sharp.prototype, { webp, png: asPng }); });
 beforeEach(() => {
   process.env.OPENROUTER_API_KEY = "or-test";
   warn = spyOn(console, "warn").mockImplementation(() => {});
@@ -28,8 +35,13 @@ afterEach(() => {
   warn.mockRestore();
 });
 
-/** A picture of a block on nothing, or on white. */
-const picture = (alpha = 0) =>
+/** A picture of a block on nothing, or on white. Each is drawn once. */
+const drawn = new Map();
+const picture = (alpha = 0) => {
+  if (!drawn.has(alpha)) drawn.set(alpha, draw(alpha));
+  return drawn.get(alpha);
+};
+const draw = (alpha) =>
   sharp({ create: { width: 400, height: 400, channels: 4, background: { r: 255, g: 255, b: 255, alpha } } })
     .composite([{ input: { create: { width: 100, height: 120, channels: 4, background: "#884422" } }, left: 40, top: 60 }])
     .png()

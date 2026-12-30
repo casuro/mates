@@ -1,7 +1,7 @@
 // The test route that answers one mate number on OpenAI's GPT-Live with no
 // LiveKit in the call (apps/agents/phone/src/openai-sip), against a stand-in for OpenAI, Convex and
 // the mate. The webhook is a real HTTP request with a real signature.
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import { createHash, createHmac, generateKeyPairSync, sign as signBytes } from "node:crypto";
 import { decide, handleCall, notConnected, rungNumber, ROOM_PREFIX, TIMES } from "../apps/agents/phone/src/openai-sip/call.ts";
 import { logLine } from "../apps/agents/phone/src/openai-sip/log.ts";
@@ -16,7 +16,7 @@ import { Db } from "./phone-db.mjs";
 const NUMBER = "+14155550100";
 const OWNER = "+16505550123";
 const SECRET = `whsec_${Buffer.from("a test signing secret").toString("base64")}`;
-const FAST = { ...TIMES, tick: 5, afterGoodbye: 40, afterOwnGoodbye: 60, ring: 5_000, closingLine: 200, wordsLate: 200, wordsSettle: 15, closing: 60, reattach: 5 };
+const FAST = { ...TIMES, tick: 3, afterGoodbye: 15, afterOwnGoodbye: 25, ring: 5_000, closingLine: 200, wordsLate: 20, wordsSettle: 3, wordsCheck: 1, closing: 60, reattach: 5 };
 
 const LINE = {
   numberId: "matePhoneNumbers:ivy", mateId: "mates:ivy", organizationId: "o", ownerId: "u", phoneNumber: NUMBER, carrier: "telnyx", route: "openai",
@@ -35,11 +35,28 @@ const sign = (body, { id = "wh_1", at = Math.floor(Date.now() / 1000), secret = 
 
 const incomingCall = (body) => readCall(body, SECRET);
 
+// One tick is a millisecond, and comes as soon as the work of the last is
+// done. A test that sends real requests runs on the real clock.
+let clockOn = false;
+function fastClock() {
+  jest.useFakeTimers();
+  clockOn = true;
+  // It stops at the 5 s a test may take, so what never comes still fails.
+  const end = Date.now() + 5_000;
+  const tick = () => { if (clockOn && Date.now() < end) { jest.advanceTimersByTime(1); setImmediate(tick); } };
+  setImmediate(tick);
+}
+function realClock() {
+  clockOn = false;
+  jest.useRealTimers();
+}
+beforeEach(fastClock);
+
 const until = async (what, ms = 1_500) => {
   const began = Date.now();
   while (!what()) {
     if (Date.now() - began > ms) throw new Error("waited too long");
-    await new Promise((resolve) => setTimeout(resolve, 3));
+    await new Promise((resolve) => setTimeout(resolve, 1));
   }
 };
 
@@ -110,9 +127,11 @@ async function ringing(options, times = FAST) {
 
 const servers = [];
 afterEach(async () => {
+  realClock();
   for (const s of servers.splice(0)) await s.stop();
 });
 async function serve(w, more = {}, api) {
+  realClock();
   const running = sipTestServer({ numbers: [NUMBER], apiKey: "sk", webhookSecret: SECRET, agentSecret: "glue", trunks: { telnyx: { url: "sips:t", username: "u", password: "p" } }, ...more }, w, api);
   servers.push(running);
   await new Promise((resolve) => running.server.listen(0, "127.0.0.1", resolve));
@@ -228,7 +247,8 @@ async function doorway({ dial = { ok: true, status: 200, id: "onward" }, refuse 
       const body = JSON.stringify({ data: { id, event_type, payload } });
       const signature = signBytes(null, Buffer.from(`${at}|${body}`), key).toString("base64");
       const told = await fetch(`${base}/telnyx/calls`, { method: "POST", body, headers: { "telnyx-timestamp": String(at), "telnyx-signature-ed25519": signature } });
-      await new Promise((resolve) => setTimeout(resolve, 10));
+      // The door's work waits on nothing real, so it is done before its answer arrives.
+      await new Promise((resolve) => setTimeout(resolve, 0));
       return told.status;
     },
     plivo: async (fields, token = "plivo token") => {
@@ -251,7 +271,7 @@ const answeredAs = async (d, body) => {
   await until(() => d.w.controls.length > before);
   const last = d.w.controls.at(-1);
   // Until the server is free for the next one.
-  await new Promise((resolve) => setTimeout(resolve, 10));
+  await new Promise((resolve) => setTimeout(resolve, 0));
   return last.action === "accept" ? /You are (\w+)/.exec(last.body.session.instructions)[1] : last.body.status_code;
 };
 
@@ -475,14 +495,14 @@ test("one goodbye alone does not hang up", async () => {
   await until(() => socket.sent.length > 1);
   says(socket, "caller", "I'm going to see you, about the car.");
   says(socket, "mate", "Goodbye.");
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  await new Promise((resolve) => setTimeout(resolve, 60));
   expect(did(w, "hangup")).toEqual([]);
   stop.abort();
   await over;
 });
 
 test("a caller without a PIN is not paid for long", async () => {
-  const { w, over } = await ringing({}, { ...FAST, forPin: 30, closingLine: 40 });
+  const { w, over } = await ringing({}, { ...FAST, forPin: 10, closingLine: 10 });
   await over;
   expect(sentTo(w)[0].content).toContain("No PIN was accepted in time");
   expect(w.finished[0].outcome).toBe("missed");
@@ -887,7 +907,7 @@ test("a voicemail gets its message and the line is closed", async () => {
   const { w, over, socket } = await placed();
   await answered(socket);
   says(socket, "caller", "You have reached Sam. Please leave a message after the tone.");
-  await new Promise((resolve) => setTimeout(resolve, 100));
+  await new Promise((resolve) => setTimeout(resolve, 50));
   expect(did(w, "hangup")).toEqual([]);
   says(socket, "mate", "This is Ivy for Ada, about dinner on Friday. She will follow up.");
   await over;
@@ -899,7 +919,7 @@ test("a phone that screens its calls is waited on", async () => {
   await answered(socket);
   says(socket, "caller", "Say your name and reason for calling after the tone.");
   says(socket, "mate", "Ivy, for Ada, about dinner on Friday.");
-  await new Promise((resolve) => setTimeout(resolve, 120));
+  await new Promise((resolve) => setTimeout(resolve, 60));
   expect(did(w, "hangup")).toEqual([]);
   stop.abort();
   await over;

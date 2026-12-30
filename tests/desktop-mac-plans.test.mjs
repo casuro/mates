@@ -1,14 +1,16 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterAll, afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { load, spawnInside } from "./desktop-inside.mjs";
 
 // Stand-ins only: a test must never start the real programs, which work on the person's plan.
 const file = path.resolve(import.meta.dir, "../apps/desktop/electron/mac-plans.cjs");
 const { createMacPlans, read, clock } = createRequire(import.meta.url)(file);
+const inside = load(file, { modules: { "node:child_process": { spawn: spawnInside((bin) => (bin === program("claude") ? CLAUDE : CODEX)) } } }).createMacPlans; // the same scripts, without a process for each
 
-let root, plans, home, app;
+let root, plans, home, app, timers;
 beforeEach(() => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-plans-"));
   home = process.env.CODEX_HOME;
@@ -16,8 +18,9 @@ beforeEach(() => {
   process.env.STANDIN = root;
 });
 afterEach(async () => {
+  timers?.mockRestore();
   app?.kill("SIGKILL");
-  app = null;
+  app = timers = null;
   await plans?.close();
   plans = null;
   delete process.env.STANDIN;
@@ -87,13 +90,17 @@ const CODEX = `${COMMON}
     slow[threadId] = setTimeout(() => { say("Notes"); over("completed"); }, text === "slow" ? 60_000 : 30);
   });`;
 
-const program = (name, script) => { const bin = path.join(root, name); fs.writeFileSync(bin, `#!${process.execPath}\n${script}`, { mode: 0o755 }); return bin; };
+// Written once: macOS looks a new program over the first time it is started.
+const bins = fs.mkdtempSync(path.join(os.tmpdir(), "mates-plans-bin-"));
+afterAll(() => fs.rmSync(bins, { recursive: true, force: true }));
+for (const [name, script] of [["claude", CLAUDE], ["codex", CODEX]]) fs.writeFileSync(path.join(bins, name), `#!${process.execPath}\n${script}`, { mode: 0o755 });
+const program = (name) => path.join(bins, name);
 const log = (is) => (fs.existsSync(path.join(root, "log")) ? fs.readFileSync(path.join(root, "log"), "utf8").split("\n").slice(0, -1).map((l) => JSON.parse(l)) : []).filter((l) => l.is === is);
 async function until(what, ms = 5000) { const end = Date.now() + ms; for (;;) { const v = what(); if (v) return v; if (Date.now() > end) throw new Error("It did not come."); await Bun.sleep(10); } }
 
 let to;
-async function open(on, model = "m") {
-  plans ??= createMacPlans({ claude: () => program("claude", CLAUDE), codex: async () => program("codex", CODEX), dir: path.join(root, "run") });
+async function open(on, model = "m", create = inside) {
+  plans ??= create({ claude: () => program("claude"), codex: async () => program("codex"), dir: path.join(root, "run") });
   return (to = await plans.open({ on, model }));
 }
 const ask = (text, { system = "RULES", stream = false, token = to.token, signal, content = text } = {}) => fetch(`${to.baseUrl}/chat/completions`, {
@@ -104,7 +111,7 @@ const words = async (res) => (await res.json()).choices[0].message.content;
 const events = async (res) => (await res.text()).split("\n\n").filter(Boolean).map((l) => l.slice(6)).map((l) => (l === "[DONE]" ? l : JSON.parse(l)));
 /** The same in a program of its own, on Node as in the app: Bun's server does not tell that a client has left. */
 async function inNode(on) {
-  const [bin, dir] = [program(on, on === "claude" ? CLAUDE : CODEX), path.join(root, "run")].map((p) => JSON.stringify(p));
+  const [bin, dir] = [program(on), path.join(root, "run")].map((p) => JSON.stringify(p));
   app = Bun.spawn(["node", "-e", `require(${JSON.stringify(file)}).createMacPlans({ claude: () => ${bin}, codex: () => ${bin}, dir: ${dir} }).open({ on: "${on}", model: "m" }).then((to) => console.log(JSON.stringify(to)));`], { env: process.env, stdout: "pipe" });
   for await (const said of app.stdout) return JSON.parse(new TextDecoder().decode(said));
 }
@@ -135,7 +142,7 @@ for (const [on, name, plan] of [["claude", "Claude Code", "Claude"], ["codex", "
   });
 
   test(`${name}: what goes wrong is one sentence, and the next request works`, async () => {
-    await open(on);
+    await open(on, "m", on === "codex" ? createMacPlans : inside);
     const at = resetsTonight();
     const said = async (text) => { const res = await ask(text, { stream: true }); return [res.status, (await res.json()).error.message]; };
     expect(await said("limit")).toEqual([403, `Your ${plan} plan has reached its limit until ${clock(at)}.`]);
@@ -148,7 +155,7 @@ for (const [on, name, plan] of [["claude", "Claude Code", "Claude"], ["codex", "
   });
 
   test(`${name}: everything ends with close, and with the app`, async () => {
-    await open(on);
+    await open(on, "m", createMacPlans);
     await ask("step");
     await plans.close();
     const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
@@ -164,6 +171,9 @@ for (const [on, name, plan] of [["claude", "Claude Code", "Claude"], ["codex", "
 }
 
 test("Claude: each request is answered with nothing before it, by programs that were open already", async () => {
+  // The spare is started a second into an answer: here, when the test says so.
+  const real = globalThis.setTimeout, late = [];
+  timers = spyOn(globalThis, "setTimeout").mockImplementation((f, ms, ...more) => (ms === 1000 ? (late.push(f), real(() => {}, 0)) : real(f, ms, ...more)));
   await open("claude");
   await until(() => log("start").length === 2);
   for (const text of ["one", "two", "three"]) await words(await ask(text));
@@ -176,6 +186,7 @@ test("Claude: each request is answered with nothing before it, by programs that 
   expect(both.map((a) => a.system).sort()).toEqual(["QUESTIONS", "RULES"]);
   expect(new Set(both.map((a) => a.pid)).size).toBe(2);
   expect(log("start").length).toBe(2);
+  late.pop()();
   await until(() => log("start").length === 3); // a spare again
   const { args } = log("start")[0];
   expect(args).toContain("--no-session-persistence");

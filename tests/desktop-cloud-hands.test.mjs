@@ -6,10 +6,12 @@ import { createCloud } from "../apps/desktop/electron/cloud/index.cjs";
 import { createHands } from "../apps/desktop/electron/cloud/hands.cjs";
 import { openStore } from "../apps/desktop/electron/store.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
 // What a mate of Mates Cloud does on this Mac: the real cloud place and store, with a server and a browser that are stand-ins.
+quickClock();
 setDefaultTimeout(30_000);
-const secrets = { encrypt: (t) => t, decrypt: (t) => t }, pause = (ms = 40) => new Promise((r) => setTimeout(r, ms));
+const secrets = { encrypt: (t) => t, decrypt: (t) => t }, pause = (ms = 15) => new Promise((r) => setTimeout(r, ms));
 let dir, s, cloud, store, browser, sides, hosts, told;
 
 /** A browser whose steps stay under way until they are let go: `slow` holds them. */
@@ -27,7 +29,7 @@ function fakeBrowser() {
   return b;
 }
 async function open() {
-  cloud = createCloud({ dir: path.join(dir, "cloud"), secrets, server: SERVER, clients: s.clients, fetch: s.fetch, openLink: (u) => s.opened.push(u), notify: (n) => told.push(n),
+  cloud = createCloud({ dir: path.join(dir, "cloud"), secrets, server: SERVER, clients: s.clients, fetch: s.fetch, openLink: (u) => s.opened.push(u), notify: (n) => told.push(n), drawEvery: 10,
     mac: { side: (id) => sides[id] ?? null, host: (id) => hosts[id] ?? "dynamic", files: store.files, remember: (id, item) => told.push([id, item]), browser, page: () => ({ url: "here" }), guests: store.guests, openFolder: async (d) => { told.push(d); } } });
   cloud.start();
   const done = cloud.signIn();
@@ -35,7 +37,7 @@ async function open() {
   cloud.openUrl(s.back());
   await done;
   await until(() => cloud.state().link === "ready" && cloud.state().mates.length === 2);
-  await pause();
+  if (s.hands) await until(() => cloud.hands.leaves("m1"), "the list of steps"); else await pause();
 }
 beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "mates-hands-")); store = openStore(path.join(dir, "mac")); s = standIn(); browser = fakeBrowser(); sides = {}; hosts = {}; told = []; });
 afterEach(async () => { await cloud?.close(); cloud = null; fs.rmSync(dir, { recursive: true, force: true }); });
@@ -148,7 +150,7 @@ test("signs of life go on while it works, and without them it stops before the s
   const calls = [], b = fakeBrowser();
   let reach = true;
   b.slow = true;
-  const guests = store.guests, hands = createHands({ beat: 10, lost: 120, mate: () => ({ name: "Mia" }), org: () => "org1", busy: () => true, mutate: async (name) => { calls.push(name); if (!reach) throw new Error("out of reach"); return true; },
+  const guests = store.guests, hands = createHands({ beat: 5, lost: 60, mate: () => ({ name: "Mia" }), org: () => "org1", busy: () => true, mutate: async (name) => { calls.push(name); if (!reach) throw new Error("out of reach"); return true; },
     mac: { side: () => null, host: () => "dynamic", browser: b, guests } });
   hands.heard([{ id: "c1", mateId: "m1", op: "back", args: "{}", status: "waiting" }]);
   await until(() => calls.filter((c) => c === "beat").length > 14); // longer than it may be silent

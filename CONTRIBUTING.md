@@ -18,7 +18,7 @@ for app in apps/web apps/desktop apps/agents/flue apps/agents/flue/template-app 
 
 ## Before you open a pull request
 
-- Run the tests from the root: `bun test --parallel=3 tests`. Add one for what you change.
+- Run the tests from the root: `bun test --parallel tests`. Add one for what you change.
 - Check the types in each app you changed: `bunx tsc --noEmit`.
 - Lint, in the apps that have it: `bun run lint`.
 - To build the web app without a server: `NEXT_PUBLIC_CONVEX_URL=http://127.0.0.1:3210 bun run build` in `apps/web`.

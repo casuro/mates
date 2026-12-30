@@ -1,6 +1,5 @@
-import { channelName } from "@/lib/mate-chat/channels";
+import { SHARING_LEVEL_LABEL, channelName } from "@/lib/mate-chat/channels";
 import type { AuditEntry, AuditKind, AuditPrincipal } from "../../../convex/mates/channelAudit";
-import { LEVEL_LABEL } from "../mates/mate-sharing";
 
 // How an audit event reads to a person: one
 // sentence per event, built from what the room service recorded. Shared by
@@ -8,7 +7,7 @@ import { LEVEL_LABEL } from "../mates/mate-sharing";
 
 /** The levels as mate settings name them, inside a sentence. */
 export const LEVEL_LABELS: Record<string, string> = Object.fromEntries(
-  Object.entries(LEVEL_LABEL).map(([level, label]) => [level, label.toLowerCase()]),
+  Object.entries(SHARING_LEVEL_LABEL).map(([level, label]) => [level, label.toLowerCase()]),
 );
 
 import { scopeName } from "../../../convex/lib/mateChannels";

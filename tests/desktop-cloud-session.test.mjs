@@ -9,7 +9,9 @@ import path from "node:path";
 import { createSession } from "../apps/desktop/electron/cloud/session.cjs";
 import { createLog, MOST } from "../apps/desktop/electron/log.cjs";
 import { SERVER, until } from "./desktop-cloud-server.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
 const secrets = { encrypt: (t) => `locked:${Buffer.from(t).toString("base64")}`, decrypt: (kept) => Buffer.from(kept.replace("locked:", ""), "base64").toString() };
 const jwt = (body) => `h.${Buffer.from(JSON.stringify(body)).toString("base64url")}.s`;
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });
@@ -67,7 +69,7 @@ for (const [status, code] of [[401, "authentication_invalid"], [401, "signed_out
     expect(mine.signedIn()).toBe(true);
     c.refuse = null;
     expect(await mine.token("convex", true)).toBeTruthy();
-    await sleep(120);
+    await sleep(35);
     expect([mine.signedIn(), looks()]).toEqual([true, 0]); // the token itself was the proof
     expect(lines.join("\n")).toContain(`${status} ${code}`);
   });
@@ -78,7 +80,7 @@ test("a refusal that goes on is held against the client, which says that the ses
   c.refuse = [401, "authentication_invalid"];
   await expect(mine.token()).rejects.toThrow();
   await until(() => looks() === 1);
-  await sleep(100);
+  await sleep(35);
   expect([mine.signedIn(), looks()]).toEqual([true, 1]);
   expect(lines.at(-1)).toBe("the sign-in is still good (200, session active)");
 });
@@ -112,7 +114,7 @@ test("two requests at once go out one after the other, each with the token the o
   c.turns = true;
   const mine = await signedIn();
   let n = 0;
-  c.before = () => sleep([20, 0][n++ % 2]); // the first is the slower
+  c.before = () => sleep([5, 0][n++ % 2]); // the first is the slower
   expect((await Promise.all([mine.token("convex", true), mine.token("", true)])).every(Boolean)).toBe(true);
   expect(kept().client).toBe(c.good.client_1);
   await mine.token("convex", true);
@@ -139,15 +141,17 @@ test("a new token is kept before the rest of the answer, which may never come", 
 });
 
 test("nothing is asked while the Mac sleeps or has only just woken, and then a fresh token is", async () => {
-  const mine = await signedIn(), first = await mine.token("convex");
+  let at = Date.now();
+  const mine = await signedIn({ now: () => at }), first = await mine.token("convex");
   mine.suspend();
   let got = null;
   void mine.token("convex", true).then((t) => { got = t; });
-  await sleep(50);
+  await sleep(15);
   expect([got, c.asked.length]).toEqual([null, 1]);
   mine.resume();
   await sleep(8);
   expect(c.asked.length).toBe(1);
+  at += PACE.steady;
   await until(() => got);
   expect(got).not.toBe(first);
   expect(await mine.token("convex")).toBe(got);
@@ -165,14 +169,14 @@ test("the night of 25 December: refused in a wake of three seconds, asleep again
   await until(() => looks() >= 1);
   expect(mine.signedIn()).toBe(true);
   c.alive = true; c.refuse = null;
-  await sleep(150);
+  await until(() => lines.at(-1).includes("still good"));
   clearInterval(clock);
   expect(mine.signedIn()).toBe(true);
   expect(await mine.token("convex", true)).toBeTruthy();
 });
 
 test("a sleep between two looks starts them over, and a refusal just after a wake starts none", async () => {
-  const mine = await signedIn({ pace: { ...PACE, around: 60, checks: [30, 80] } });
+  const mine = await signedIn({ pace: { ...PACE, around: 20, checks: [15, 40] } });
   c.alive = false;
   await expect(mine.token()).rejects.toThrow();
   await until(() => looks() === 1);
@@ -188,27 +192,27 @@ test("a sleep between two looks starts them over, and a refusal just after a wak
   other.suspend(); other.resume();
   await expect(other.token()).rejects.toThrow();
   c.refuse = null;
-  await sleep(100);
+  await sleep(35);
   expect([other.signedIn(), looks()]).toEqual([true, 0]);
   expect(lines.at(-1)).toContain("around a sleep");
 });
 
 test("a network that answers for Clerk, a server in trouble and no answer end nothing", async () => {
-  const mine = await signedIn();
+  const mine = await signedIn({ pace: { ...PACE, checks: [5, 5] } });
   c.answer = () => new Response("<html>Sign in to the Wi-Fi</html>", { status: 401 });
   await expect(mine.token()).rejects.toThrow();
-  await sleep(60);
+  await sleep(15);
   expect(looks()).toBe(0);
-  c.answer = null; c.alive = false;
-  await expect(mine.token()).rejects.toThrow();
+  c.alive = false;
   let n = 0;
   c.answer = (what) => { if (what !== "GET /client") return null; n++; if (n % 3 === 0) throw new TypeError("no connection"); return n % 3 === 1 ? new Response("<html>Hello</html>") : json({ errors: [{ code: "internal" }] }, 500); };
+  await expect(mine.token()).rejects.toThrow();
   await until(() => n > 6);
   expect(mine.signedIn()).toBe(true);
 });
 
 test("a wake nobody told of does not hold it up for good", async () => {
-  const mine = await signedIn();
+  const mine = await signedIn({ pace: { ...PACE, tick: 0 } });
   mine.suspend();
   expect(await mine.token()).toBeTruthy(); // seen up sixty times over
 });
