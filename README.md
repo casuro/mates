@@ -228,7 +228,7 @@ With a server or the cloud.
 
 | Platform | Status | How |
 |---|---|---|
-| **macOS**, Apple silicon | Available | [Build it yourself](#on-your-mac); the download is not up yet |
+| **macOS**, Apple silicon | Available | [Download](https://github.com/casuro/mates/releases/latest), or [build it yourself](#on-your-mac) |
 | **Web** | Available | With [your own server](#on-your-own-server) or [the cloud](https://app.getmates.co) |
 | **iPhone** | Available | [App Store](https://apps.apple.com/app/id6839016612), with Mates Cloud only for now. [Its code](apps/mobile/README.md) is here |
 | **macOS**, Intel | Coming soon | |
