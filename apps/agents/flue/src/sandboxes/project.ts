@@ -11,7 +11,9 @@ export const PROJECT_DIR = "/home/user/app";
 // whole history travels as a git bundle in Casuro's storage, so a fresh
 // sandbox clones the real history instead of starting from the starter.
 
-const GIT_IDENTITY = `-c user.name="${PRODUCT_NAME} builder" -c user.email="${BUILDER_EMAIL}"`;
+// Git's own tidying ends before the command does: left to itself it goes on in the background,
+// and can take a folder away under the next command ("unable to create temporary file").
+export const GIT_IDENTITY = `-c user.name="${PRODUCT_NAME} builder" -c user.email="${BUILDER_EMAIL}" -c gc.autoDetach=false -c maintenance.autoDetach=false`;
 
 export async function git(sandbox: Machine, args: string, timeoutMs = 60_000) {
   const result = await sandbox.commands

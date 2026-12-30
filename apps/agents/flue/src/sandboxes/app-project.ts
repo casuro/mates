@@ -1,4 +1,4 @@
-import { BUILDER_EMAIL, PRODUCT_NAME } from "../instance";
+import { PRODUCT_NAME } from "../instance";
 import { createHash } from "node:crypto";
 import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -15,7 +15,7 @@ import {
   type StarterLibrary,
 } from "./library-catchup";
 import { VersionConflict, conflicts, hasUnsaved, holds, markSaved, markUnsaved, mergeVersion, merging, needsInstall, takeNewest } from "./app-version";
-import { PROJECT_DIR, bundleRepo, changedFiles, installDeps, restoreFromBundle } from "./project";
+import { GIT_IDENTITY, PROJECT_DIR, bundleRepo, changedFiles, installDeps, restoreFromBundle } from "./project";
 
 // The project inside an app builder sandbox:
 // a Next.js app from the starter in
@@ -121,8 +121,6 @@ async function run(
       return { exitCode: e.exitCode ?? 1, stdout: e.stdout ?? "", stderr: e.stderr ?? e.message ?? String(error) };
     });
 }
-
-const GIT_IDENTITY = `-c user.name="${PRODUCT_NAME} builder" -c user.email="${BUILDER_EMAIL}"`;
 
 // Never committed, whatever the app's own .gitignore says: env files hold
 // the preview's values, and the rest is installed or built output. Kept in

@@ -17,7 +17,7 @@ beforeEach(async () => { dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdi
 afterEach(() => fs.rmSync(dir, { recursive: true, force: true }));
 
 test("commits are signed, and files left out, as by the builder in the cloud", () => {
-  const cloud = fs.readFileSync(path.join(import.meta.dir, "../apps/agents/flue/src/sandboxes/app-project.ts"), "utf8");
+  const cloud = ["project.ts", "app-project.ts"].map((file) => fs.readFileSync(path.join(import.meta.dir, "../apps/agents/flue/src/sandboxes", file), "utf8")).join("\n");
   expect(cloud).toContain(`-c user.name="\${PRODUCT_NAME} builder" -c user.email="\${BUILDER_EMAIL}"`);
   expect(cloud).toContain(`const ALWAYS_EXCLUDED = ${JSON.stringify(EXCLUDED).replaceAll('","', '", "')}`);
 });
