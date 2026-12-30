@@ -43,7 +43,7 @@ jobs:
           - name: Web types
             of: apps/web
             install: web
-            run: cd apps/web && bunx next typegen && bunx tsc6 --noEmit --incremental false
+            run: cd apps/web && bunx tsc --noEmit && bunx next typegen && bunx tsc6 --noEmit --incremental false
           - name: Web lint
             of: apps/web
             install: web
@@ -55,7 +55,7 @@ jobs:
           - name: iPhone types
             of: apps/web apps/mobile
             install: web mobile
-            run: (cd apps/web && bunx tsc --noEmit); cd apps/mobile && bunx tsc --noEmit
+            run: cd apps/mobile && bunx tsc --noEmit
           - name: iPhone lint
             of: apps/web apps/mobile
             install: mobile
@@ -108,7 +108,7 @@ jobs:
       - &install
         if: steps.look.outputs.go || github.job == 'mac'
         name: Install
-        run: for app in $INSTALL; do (cd "apps/$app" && bun install --frozen-lockfile); done
+        run: printf '%s\n' $INSTALL | xargs -P 8 -I {} bun install --cwd apps/{} --frozen-lockfile
       - &check
         if: steps.look.outputs.go || github.job == 'mac'
         name: Check
