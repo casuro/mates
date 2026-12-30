@@ -10,7 +10,7 @@
   <a href="#platforms"><img src="https://img.shields.io/badge/macOS%20%7C%20Web%20%7C%20iPhone-4493F8?style=flat" alt="Platforms: macOS, web and iPhone"></a>
 </p>
 
-<h2 align="center">Where your team works with AI teammates.<br>Your data, your harness, any model.</h2>
+<h2 align="center">Where your team works with AI teammates.<br>Own your data, own your harness.</h2>
 
 <p align="center">
   Open source. Your chats, notes and files on your own machine, with the AI plan or model you choose.<br>
