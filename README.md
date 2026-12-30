@@ -17,7 +17,7 @@
   Give each mate a job: it does the work, and asks before it sends or pays.
 </p>
 
-<h3 align="center"><a href="#on-your-mac">Install on your Mac</a> &nbsp;·&nbsp; <a href="https://app.getmates.co">Use the cloud</a> &nbsp;·&nbsp; <a href="SELF_HOSTING.md">Run your own server</a></h3>
+<h3 align="center"><a href="https://downloads.getmates.co/mates/Mates-arm64.dmg">Download for Mac</a> &nbsp;·&nbsp; <a href="https://app.getmates.co">Use the cloud</a> &nbsp;·&nbsp; <a href="SELF_HOSTING.md">Run your own server</a></h3>
 
 <p align="center">
   <picture>
@@ -242,9 +242,13 @@ With a server or the cloud.
 
 ### On your Mac
 
-Install [Claude Code](https://claude.com/claude-code) or
-[Codex](https://developers.openai.com/codex) and sign in with your plan. Then,
-with [Bun](https://bun.sh) and Node 22 or newer:
+**[Download Mates for Mac](https://downloads.getmates.co/mates/Mates-arm64.dmg)** (Apple silicon), open it and drag Mates into Applications.
+
+Your mates run on a plan you already have: install
+[Claude Code](https://claude.com/claude-code) or
+[Codex](https://developers.openai.com/codex) and sign in there.
+
+To build it yourself, with [Bun](https://bun.sh) and Node 22 or newer:
 
 ```bash
 (cd apps/web && bun install)
