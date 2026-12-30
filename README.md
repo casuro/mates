@@ -17,7 +17,7 @@
   Give each mate a job: it does the work, and asks before it sends or pays.
 </p>
 
-<h3 align="center"><a href="https://downloads.getmates.co/mates/Mates-arm64.dmg">Download for Mac</a> &nbsp;·&nbsp; <a href="https://app.getmates.co">Use the cloud</a> &nbsp;·&nbsp; <a href="SELF_HOSTING.md">Run your own server</a></h3>
+<h3 align="center"><a href="https://getmates.co">Website</a> &nbsp;·&nbsp; <a href="https://downloads.getmates.co/mates/Mates-arm64.dmg">Download for Mac</a> &nbsp;·&nbsp; <a href="https://app.getmates.co">Use the cloud</a> &nbsp;·&nbsp; <a href="SELF_HOSTING.md">Run your own server</a></h3>
 
 <p align="center">
   <picture>
