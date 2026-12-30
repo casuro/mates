@@ -1,4 +1,5 @@
 # The checks CONTRIBUTING.md names. They use no secrets and may only read, so a pull request from a fork gets the same ones.
+# The parts run side by side on Linux, whose machines are free at once. The Mac app's own machine is a Mac: the tests run there too, after each merge and before anything goes into production.
 name: Checks
 
 on:
@@ -14,11 +15,27 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  checks:
-    # The Mac app's tests are run on a Mac.
-    runs-on: macos-15
-    timeout-minutes: 45
-    steps:
+  part:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: Tests 1
+            run: bun test --parallel=4 --shard=1/2 tests
+          - name: Tests 2
+            run: bun test --parallel=4 --shard=2/2 tests
+          - name: Types
+            run: |
+              for app in apps/web apps/desktop apps/agents/flue apps/agents/phone apps/web/micro-apps/gateway apps/mobile; do (cd "$app" && bunx tsc --noEmit); done
+              cd apps/www && bun run check
+          - name: Lint
+            run: for app in apps/web apps/agents/flue apps/agents/phone apps/mobile; do (cd "$app" && bun run lint); done
+          - name: Build
+            run: for app in apps/agents/flue apps/agents/phone apps/desktop apps/web apps/www; do (cd "$app" && bun run build); done
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps: &steps
       - uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5
         with:
           persist-credentials: false
@@ -31,15 +48,29 @@ jobs:
           bun-version: 1.5.0
       - name: Install
         run: for app in apps/web apps/desktop apps/agents/flue apps/agents/flue/template-app apps/agents/phone apps/web/micro-apps/gateway apps/mobile apps/www; do (cd "$app" && bun install --frozen-lockfile); done
-      - name: Tests
-        run: bun test --parallel=3 tests
-      - name: Types
-        run: |
-          for app in apps/web apps/desktop apps/agents/flue apps/agents/phone apps/web/micro-apps/gateway apps/mobile; do (cd "$app" && bunx tsc --noEmit); done
-          cd apps/www && bun run check
-      - name: Lint
-        run: for app in apps/web apps/agents/flue apps/agents/phone apps/mobile; do (cd "$app" && bun run lint); done
-      - name: Build
+      - name: ${{ matrix.name || 'Tests' }}
         env:
           NEXT_PUBLIC_CONVEX_URL: http://127.0.0.1:3210
-        run: for app in apps/agents/flue apps/agents/phone apps/desktop apps/web apps/www; do (cd "$app" && bun run build); done
+          RUN: ${{ matrix.run || 'bun test --parallel=3 tests' }}
+        run: bash -e -c "$RUN"
+
+  mac:
+    name: Tests on a Mac
+    if: github.event_name == 'push' || github.base_ref == 'production'
+    runs-on: macos-15
+    timeout-minutes: 30
+    steps: *steps
+
+  # The one name the branches' rules ask for.
+  checks:
+    if: always()
+    needs: [part, mac]
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - env:
+          PARTS: ${{ needs.part.result }}
+          MAC: ${{ needs.mac.result }}
+        run: |
+          echo "Parts: $PARTS. Mac: $MAC."
+          [ "$PARTS" = success ] && { [ "$MAC" = success ] || [ "$MAC" = skipped ]; }
