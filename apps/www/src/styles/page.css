@@ -177,3 +177,15 @@ footer div a:hover { color: var(--ink); }
 }
 @media (pointer: coarse) and (hover: none) { .buttons .web { order: -1; border-color: var(--ink); background: var(--ink); color: #fff; } .buttons .mac { border-color: #d5dde8; background: var(--card); color: var(--ink); } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::after { transition: none !important; } }
+
+.legal { width: min(100% - 3rem, 44rem); margin-inline: auto; padding-top: clamp(3rem, 6vw, 5rem); color: #3a4050; text-wrap: pretty; overflow-wrap: break-word; }
+.legal h1 { color: var(--ink); font-size: clamp(2.25rem, 5vw, 3.25rem); }
+.legal h2 { margin: 2.75rem 0 0.75rem; color: var(--ink); font-size: 1.25rem; line-height: 1.3; letter-spacing: -0.015em; }
+.legal .note { margin-bottom: 2.25rem; font-size: 0.875rem; }
+.legal p + p, .legal ul, .legal ul + p { margin-top: 0.875rem; }
+.legal ul { padding-left: 1.125rem; }
+.legal li + li { margin-top: 0.5rem; }
+.legal li::marker { color: #a9b2c0; }
+.legal b { color: var(--ink); font-weight: 600; }
+.legal a { text-underline-offset: 0.2em; }
+@media (max-width: 640px) { .legal { width: calc(100% - 2rem); } }
