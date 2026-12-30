@@ -4,6 +4,7 @@
 import { createHash } from "node:crypto";
 import { getFunctionName } from "../apps/desktop/node_modules/convex/dist/esm/server/index.js";
 import { ANSWERS } from "./desktop-cloud-edition.mjs";
+import { moment } from "./desktop-quick-clock.mjs";
 
 // The rules from their source, or with CLOUD_CLIENTS=built the one file the app reads (`bunx vite build -c vite.cloud.config.mts`).
 const real = await import(process.env.CLOUD_CLIENTS === "built" ? "../apps/desktop/electron/cloud/clients.cjs" : "../apps/desktop/scripts/cloud-clients.mjs");
@@ -11,10 +12,10 @@ export const rules = real;
 export const SERVER = { id: "cloud", appUrl: "https://app.test", convexUrl: "https://convex.test", clerkKey: `pk_test_${Buffer.from("clerk.test$").toString("base64")}` };
 const jwt = (say, forMs) => `h.${Buffer.from(JSON.stringify({ say, exp: Math.floor((Date.now() + forMs) / 1000) })).toString("base64url")}.s`;
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json", ...headers } });
-export const until = async (check, what = "it") => { for (const end = Date.now() + 25_000; Date.now() < end;) { const v = await check(); if (v) return v; await new Promise((r) => setTimeout(r, 1)); } throw new Error(`waited too long for ${what}`); };
+export const until = async (check, what = "it") => { for (const end = performance.now() + 25_000; performance.now() < end;) { const v = await check(); if (v) return v; await moment(); } throw new Error(`waited too long for ${what}`); };
 
 export function standIn() {
-  const s = { asked: [], opened: [], alive: true, down: false, person: { id: "user_1", first_name: "Ada", last_name: "Lee", image_url: "https://img.test/a.png", primary_email_address_id: "e1", email_addresses: [{ id: "e1", email_address: "ada@example.com" }] } };
+  const s = { asked: [], opened: [], alive: true, person: { id: "user_1", first_name: "Ada", last_name: "Lee", image_url: "https://img.test/a.png", primary_email_address_id: "e1", email_addresses: [{ id: "e1", email_address: "ada@example.com" }] } };
 
   // ---- Clerk ----
   let clients = 0, tokens = 0;
@@ -40,6 +41,11 @@ export function standIn() {
   /** The address the browser would hand back. */
   s.back = (more = {}) => `ai.casuro.app://callback?${new URLSearchParams({ state: s.hosted.state, created_session_id: "sess_1", rotating_token_nonce: "nonce", ...more })}`;
 
+  // Requests with nothing to tell yet: they are answered once there is something, or the line goes.
+  const waiting = new Set(), wake = () => { for (const go of [...waiting]) go(); };
+  let down = false;
+  Object.defineProperty(s, "down", { get: () => down, set: (is) => { down = is; if (is) wake(); } });
+
   // ---- chats ----
   s.chats = {};
   const chatOf = (id) => (s.chats[id] ??= { there: false, messages: [], settlements: [], chunks: [], sends: [], keys: {}, repeats: [], lose: 0, cuts: false, changed: false, aborts: 0, refuse: null, copied: {} });
@@ -59,11 +65,12 @@ export function standIn() {
         if (chunk.type === "message-appended") c.messages.push(chunk.message);
         if (chunk.type === "submission-settled") c.settlements.push({ submissionId: chunk.submissionId, outcome: chunk.outcome, error: chunk.error, timestamp: chunk.timestamp });
       }
+      wake();
     },
-    user: (id, text, sub, more = {}) => s.chat.add(id, { type: "message-appended", message: { id: `u-${sub}`, role: "user", purpose: "user", display: "visible", submissionId: sub, timestamp: new Date().toISOString(), parts: [{ type: "text", text, state: "done" }], ...more } }),
+    user: (id, text, sub, more = {}) => s.chat.add(id, { type: "message-appended", message: { id: `u-${sub}`, role: "user", purpose: "user", display: "visible", submissionId: sub, timestamp: new Date(Date.now()).toISOString(), parts: [{ type: "text", text, state: "done" }], ...more } }),
     /** A whole answer at once; `parts` as Flue has them. */
-    answer: (id, sub, parts, more = {}) => s.chat.add(id, { type: "message-appended", message: { id: `a-${sub}`, role: "assistant", purpose: "assistant", display: "visible", submissionId: sub, timestamp: new Date().toISOString(), parts: typeof parts === "string" ? [{ type: "text", text: parts, state: "done" }] : parts, ...more } }),
-    end: (id, sub, outcome = "completed", error) => s.chat.add(id, { type: "submission-settled", submissionId: sub, outcome, error, timestamp: new Date().toISOString() }),
+    answer: (id, sub, parts, more = {}) => s.chat.add(id, { type: "message-appended", message: { id: `a-${sub}`, role: "assistant", purpose: "assistant", display: "visible", submissionId: sub, timestamp: new Date(Date.now()).toISOString(), parts: typeof parts === "string" ? [{ type: "text", text: parts, state: "done" }] : parts, ...more } }),
+    end: (id, sub, outcome = "completed", error) => s.chat.add(id, { type: "submission-settled", submissionId: sub, outcome, error, timestamp: new Date(Date.now()).toISOString() }),
   };
   async function flue(url, init, id, sub) {
     const c = chatOf(id), body = init.body ? JSON.parse(init.body) : null;
@@ -94,7 +101,10 @@ export function standIn() {
       return json(before ? page : { ...page, offset: String(c.chunks.length), incarnation: "1", settlements: c.settlements });
     }
     const at = Number(url.searchParams.get("offset"));
-    for (let i = 0; i < 40 && c.chunks.length <= at && !init.signal?.aborted && !s.down; i++) await new Promise((r) => setTimeout(r, 5));
+    if (c.chunks.length <= at && !init.signal?.aborted && !s.down) await new Promise((r) => {
+      const go = () => { clearTimeout(timer); waiting.delete(go); init.signal?.removeEventListener("abort", go); r(); }, timer = setTimeout(go, 200);
+      waiting.add(go); init.signal?.addEventListener("abort", go);
+    });
     if (s.down) throw new TypeError("no connection");
     return json(c.chunks.slice(at), 200, { "stream-next-offset": String(c.chunks.length), "stream-up-to-date": "true" });
   }

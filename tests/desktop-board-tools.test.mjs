@@ -1,6 +1,5 @@
 import { afterEach, beforeEach, expect, setDefaultTimeout, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { createBackends } from "../apps/desktop/electron/backends.cjs";
 import { createBoardTools } from "../apps/desktop/electron/board-tools.cjs";
@@ -11,8 +10,12 @@ import { createModels } from "../apps/desktop/electron/models.cjs";
 import { openStore } from "../apps/desktop/electron/store.cjs";
 import { createTools } from "../apps/desktop/electron/tools.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
+import { memoryDisk } from "./desktop-memory-disk.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
 // The project boards for a mate on this Mac, against a stand-in for the server: nothing here reaches the real one.
+quickClock();
+const disk = memoryDisk();
 setDefaultTimeout(30_000);
 const ada = { kind: "user", id: "u1", name: "Ada Lee" }, GROK = { kind: "outside", id: "g1", name: "Grok Bot", agentKind: "grok_bot" }, MUSE = { kind: "outside", id: "g2", name: "Muse", agentKind: "muse" }, DOTS = { kind: "outside", id: "g3", name: "Dots", agentKind: "dots" };
 const everyone = { users: [ada, { kind: "user", id: "u2", name: "Sam Roe" }, { kind: "user", id: "u3", name: "Sam Poe" }], mates: [{ kind: "mate", id: "m1", name: "Mia", character: "koala" }], outside: [GROK, MUSE, DOTS] };
@@ -86,7 +89,7 @@ const open = () => a.store.mate(id).jobs || [];
 const followed = () => [...s.convex.subs].filter((x) => x.name === "mates/board:list").map((x) => x.args.projectId);
 
 beforeEach(async () => {
-  dir = fs.mkdtempSync(path.join(os.tmpdir(), "mates-boards-")); server();
+  dir = disk.folder(); server();
   a = await app(); await a.signIn();
   id = a.engine.create({ name: "Ada", job: "", face: "koala", agent: "claude" });
   a.engine.send(id, "go"); await until(() => a.runs.length === 1, "a turn");

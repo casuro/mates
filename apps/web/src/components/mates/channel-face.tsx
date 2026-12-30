@@ -1,7 +1,7 @@
 "use client";
 
 import type { FunctionReturnType } from "convex/server";
-import { Hash } from "@phosphor-icons/react/ssr";
+import { Hash } from "@phosphor-icons/react/dist/ssr/Hash";
 import type { api } from "../../../convex/_generated/api";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
 import { cn } from "@/lib/utils";

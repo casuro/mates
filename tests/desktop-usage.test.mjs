@@ -1,8 +1,10 @@
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, test } from "bun:test";
 import fs from "node:fs";
+import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
 import { createUsage } from "../apps/desktop/electron/usage.cjs";
+import { load } from "./desktop-inside.mjs";
 
 const MIN = 60_000;
 let made = null;
@@ -193,17 +195,17 @@ describe("xAI's own program", () => {
   beforeEach(() => { root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-grok-")); });
   afterEach(() => fs.rmSync(root, { recursive: true, force: true }));
   const HELP = "Usage: grok [OPTIONS]\n\nCommands:\n  login  Sign in\n  usage  Show usage\n";
-  /** In a process of its own, on a stand-in: a test must never start the real one, which has the person's account. */
+  /** On a stand-in: a test must never start the real one, which has the person's account. */
   async function grok(call, { answer = "", err = "", code = 0, help = HELP, signedIn = true, here = true, then = "", at = root } = {}) {
     const real = path.join(at, "agent-host"), bin = path.join(at, "grok");
     for (const [name, text] of Object.entries({ answer, err, code, help })) fs.writeFileSync(path.join(at, name), String(text));
     if (!fs.existsSync(real)) fs.linkSync(path.join(all, "agent-host"), real);
     if (!fs.existsSync(bin)) fs.symlinkSync(real, bin);
     if (signedIn) fs.writeFileSync(path.join(at, "auth.json"), "not to be read");
-    const dir = path.resolve(import.meta.dir, "../apps/desktop/electron/agents");
-    const p = Bun.spawn([process.execPath, "-e", `require(${JSON.stringify(path.join(dir, "find.cjs"))}).find = async (_n, o) => (${here} ? (o?.link ? ${JSON.stringify(bin)} : ${JSON.stringify(real)}) : null);
-      const grok = require(${JSON.stringify(path.join(dir, "grok.cjs"))}); grok.${call}()${then}.then((r) => console.log(JSON.stringify(r)), (e) => console.log(JSON.stringify({ error: e.message, setup: e.setup })));`], { env: { ...process.env, HOME: at, GROK_HOME: at, XAI_API_KEY: "sample" }, stdout: "pipe", stderr: "inherit" });
-    return JSON.parse(await new Response(p.stdout).text());
+    const globals = { process: { ...process, env: { ...process.env, HOME: at, GROK_HOME: at, XAI_API_KEY: "sample" } } };
+    const find = async (_n, o) => (here ? (o?.link ? bin : real) : null);
+    const grok = load(path.resolve(import.meta.dir, "../apps/desktop/electron/agents/grok.cjs"), { globals, modules: { "./find.cjs": { find }, "node:os": { homedir: () => at } } });
+    return JSON.parse(JSON.stringify(await new Function("grok", "require", `return grok.${call}()${then}`)(grok, createRequire(import.meta.url)).catch((e) => ({ error: e.message, setup: e.setup }))));
   }
   const calls = () => fs.readFileSync(path.join(root, "calls"), "utf8").split("\n").map((l) => l.trim()).filter(Boolean);
 

@@ -1,16 +1,22 @@
 import { afterAll, afterEach, beforeEach, expect, jest, test } from "bun:test";
+import { spawn } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { frameOf, isOn, notchOf } from "../apps/desktop/electron/mac-bar.cjs";
 import { createMacChoice } from "../apps/desktop/electron/mac-choice.cjs";
-import { createMacControl, namesOf } from "../apps/desktop/electron/mac-control.cjs";
+import macControl from "../apps/desktop/electron/mac-control.cjs";
 import { createMacEngine, trying } from "../apps/desktop/electron/mac-engine.cjs";
+import { isGone, load, spawnInside } from "./desktop-inside.mjs";
 
-// Wingmate, with the program stood in for by e2e/stand-in/wingmate, which speaks the same lines.
+// Wingmate, with the program stood in for by e2e/stand-in/wingmate, which speaks the same lines. Most tests run its script in this process;
+// those about starting, ending and killing it have a real one (`spawn`).
 const HELPER = path.resolve(import.meta.dir, "../apps/desktop/e2e/stand-in/wingmate");
+const { namesOf } = macControl, script = fs.readFileSync(HELPER, "utf8");
+const inside = load(path.resolve(import.meta.dir, "../apps/desktop/electron/mac-control.cjs"), { modules: { "node:child_process": { spawn: spawnInside(() => script) } } }).createMacControl;
 const realTimeout = setTimeout; // still the real one under `held`, which holds every clock: `until` counts its tries
+const quiet = () => pause(5); // enough for whatever is on its way inside this process
 const pause = (ms) => new Promise((r) => realTimeout(r, ms));
 const until = async (check, what) => { for (let n = 0; n < 4000; n++) { const v = check(); if (v) return v; await pause(1); } throw new Error(`waited too long for ${what}`); };
 // Where a test waits for the app's own times, it holds the app's clock and moves it itself. The stand-in keeps real time, and goes on past a name in its play once told `go`.
@@ -18,7 +24,6 @@ const held = () => jest.useFakeTimers();
 const later = (ms) => jest.advanceTimersByTime(ms);
 const stopped = async () => { const waits = jest.getTimerCount(); await until(() => jest.getTimerCount() < waits, "it to say that it stopped"); }; // right after the press: the wait for that is a timer
 const go = (name) => fs.writeFileSync(path.join(dir, name), "");
-const isGone = (pid) => { try { process.kill(pid, 0); return false; } catch { return true; } };
 const WORDS = "Open the calendar";
 const heard = [{ is: "heard", text: "Open the", final: false }, { is: "heard", text: WORDS, final: true }], done = (more) => ({ is: "done", ok: true, stopped: false, text: "It is open.", ...more });
 
@@ -33,10 +38,10 @@ afterEach(() => { control?.close(); control = null; jest.useRealTimers(); progra
 afterAll(async () => { await pause(30); await until(() => programs.every(isGone), "the programs to be gone"); fs.rmSync(root, { recursive: true, force: true }); });
 
 const engineOf = (more) => createMacEngine({ dir: path.join(dir, "program"), built: HELPER, speech: null, models: null, able: true, ...more });
-function make({ plays = [], allowed = {}, engine = engineOf(), ...more } = {}) {
+function make({ plays = [], allowed = {}, engine = engineOf(), real = false, ...more } = {}) {
   fs.writeFileSync(path.join(dir, "plays.json"), JSON.stringify(plays));
   fs.writeFileSync(path.join(dir, "allowed.json"), JSON.stringify(allowed));
-  control = createMacControl({ engine, dir, here: () => signedIn, payer: () => org, open: (...a) => open(...a), shut: () => { shut++; }, autopilot: () => true, text: () => ({ size: "medium", stay: 10 }), on: (s) => seen.push(s), shows: { done: 20, failed: 20 }, ...more });
+  control = (real ? macControl.createMacControl : inside)({ engine, dir, here: () => signedIn, payer: () => org, open: (...a) => open(...a), shut: () => { shut++; }, autopilot: () => true, text: () => ({ size: "medium", stay: 10 }), on: (s) => seen.push(s), shows: { done: 20, failed: 20 }, ...more });
   return control;
 }
 const told = (what) => { try { return fs.readFileSync(path.join(dir, "told.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l)).filter((l) => !what || l.do === what); } catch { return []; } };
@@ -46,7 +51,7 @@ const phase = (name) => until(() => control.state()?.phase === name && control.s
 const shown = () => seen.filter((s) => s?.on).map((s) => [s.phase, s.text]);
 
 test("nothing starts before the first press, and that one listens", async () => {
-  make();
+  make({ real: true });
   await pause(50);
   expect(told()).toEqual([]);
   expect(control.state()).toEqual({ on: false });
@@ -139,7 +144,7 @@ test("while it is still busy with what was stopped, it is asked again", async ()
 });
 
 test("a program that ends in the middle is said, and the next press starts another", async () => {
-  make({ plays: [[...heard, { is: "exit" }], [...heard, done()]] });
+  make({ real: true, plays: [[...heard, { is: "exit" }], [...heard, done()]] });
   control.toggle();
   expect((await phase("failed")).text).toContain("stopped unexpectedly");
   control.toggle();
@@ -156,12 +161,12 @@ test("a program that cannot run at all says why", async () => {
 
 test("one that does not start, or says nothing, is given up on", async () => {
   make({ engine: engineOf({ built: path.join(dir, "none") }) });
-  control = createMacControl({ engine: { ...engineOf(), program: () => path.join(dir, "none") }, dir, here: () => true, payer: () => org, open, shut() {}, autopilot: () => true, text: () => ({}), on: () => {} });
+  control = macControl.createMacControl({ engine: { ...engineOf(), program: () => path.join(dir, "none") }, dir, here: () => true, payer: () => org, open, shut() {}, autopilot: () => true, text: () => ({}), on: () => {} });
   control.toggle();
   await phase("failed");
   control.close();
   held();
-  make({ engine: { ...engineOf(), program: () => "/bin/cat" }, start: 60 });
+  make({ engine: { ...engineOf(), program: () => "/bin/cat" }, real: true, start: 60 });
   control.toggle();
   await until(() => { later(10); return control.state().phase === "failed"; }, "failed");
 });
@@ -170,7 +175,7 @@ test("what macOS has to allow is asked one at a time, and then it goes on", asyn
   make({ allowed: { microphone: false, screen: false } });
   control.toggle();
   expect(await phase("allow")).toMatchObject({ what: "microphone", text: "Let Mates hear you" });
-  await pause(30);
+  await quiet();
   expect(told("allow")).toEqual([]); // macOS is not asked before the button is pressed
   expect(told("setup")).toEqual([]);
   control.allow("anything else");
@@ -190,7 +195,7 @@ test("a new token comes before the old one ends, and one that could not be had i
   await phase("working");
   later(1000);
   await until(() => opened === 2, "the next token");
-  await pause(20);
+  await quiet();
   expect(control.state().phase).toBe("working");
   control.close();
   opened = 2;
@@ -234,7 +239,7 @@ test("signed out, or without a program, there is nothing of it", async () => {
   make();
   expect(control.state()).toBe(null);
   control.toggle();
-  await pause(30);
+  await quiet();
   expect(told()).toEqual([]);
   signedIn = true;
   control.look(); control.look();
@@ -262,7 +267,7 @@ test("a program built on this Mac is found, also while the app is open, and noth
 
 test("it is ended a while after the bar was closed, and when the app quits", async () => {
   held();
-  make({ idle: 40 });
+  make({ real: true, idle: 40 });
   control.toggle();
   await phase("listening");
   control.toggle();
@@ -273,7 +278,7 @@ test("it is ended a while after the bar was closed, and when the app quits", asy
   await until(() => told("talk").length === 2, "talk");
   const { pid } = told("start").at(-1);
   control.close();
-  await until(() => { try { process.kill(pid, 0); return false; } catch { return true; } }, "the program to be gone");
+  await until(() => isGone(pid), "the program to be gone");
   expect(told("stop")).toHaveLength(2);
 });
 
@@ -284,7 +289,7 @@ test("what it drew keeps it, also when the bar is closed, until nothing of it is
   await phase("done");
   await closing();
   later(200); // idle for longer than that
-  await pause(20);
+  await quiet();
   expect(told("quit")).toHaveLength(0);
   go("cleared");
   await until(() => { later(10); return told("quit").length === 1; }, "quit after the last drawing");
@@ -301,7 +306,7 @@ test("a stop with no job under way leaves the program and what it drew", async (
   control.toggle();
   await until(() => told("stop").length === 1, "stop");
   later(200);
-  await pause(20);
+  await quiet();
   expect(told("quit")).toHaveLength(0);
   const { pid } = told("start")[0];
   expect(isGone(pid)).toBe(false);
@@ -315,7 +320,7 @@ test("the program itself is fetched by the first press, checked, and takes the p
   const known = [];
   let gives = async () => { throw new Error("net::ERR_INTERNET_DISCONNECTED"); }, asked = 0;
   const engine = engineOf({ built: undefined, file, fetch: (...a) => { asked++; return gives(...a); }, unpack: async (zip, to) => { expect(fs.readFileSync(zip)).toEqual(bytes); fs.mkdirSync(path.join(to, "W.app"), { recursive: true }); fs.copyFileSync(HELPER, path.join(to, "W.app/run")); }, register: async (app) => { known.push([app, fs.existsSync(path.join(app, "run"))]); throw new Error("no"); } });
-  make({ engine });
+  make({ engine, real: true });
   expect(control.state()).toEqual({ on: false });
   control.toggle();
   expect((await phase("failed")).text).toBe("Wingmate could not be downloaded: this Mac is offline.");
@@ -362,7 +367,7 @@ test("a step says which display it is on, where the program knows", async () => 
 });
 
 for (const [what, play] of [["working", [...heard, 9000]], ["asking", [...heard, { is: "ask", ask: "a1", text: "Send it?" }]]]) test(`one that does not stop while ${what} is ended`, async () => {
-  make({ plays: [play], letGo: 60 });
+  make({ real: what === "working", plays: [play], letGo: 60 });
   fs.writeFileSync(path.join(dir, "deaf"), "");
   control.toggle();
   await phase(what);
@@ -392,7 +397,7 @@ test("one that stops in time stays, also when nothing was under way", async () =
   await phase("listening");
   control.toggle();
   later(260);
-  await pause(20);
+  await quiet();
   expect(told("quit")).toEqual([]);
   expect(told("start")).toHaveLength(1);
 });
@@ -408,7 +413,7 @@ test("a press while the last one does not stop gets a program of its own, which 
   later(80);
   await phase("working");
   later(160);
-  await pause(20);
+  await quiet();
   expect(control.state().phase).toBe("working");
   const [one, two, ...more] = told("start").map((l) => l.pid);
   expect(more).toEqual([]);
@@ -543,7 +548,7 @@ test("words said while it works are shown in place of the step, and then the ste
   expect(seen.filter((v) => v?.words).map((v) => v.text)).toEqual(["wait", "wait, write bye", "and"]);
   expect(levels).toContain(0.5);
   later(60);
-  await pause(20);
+  await quiet();
   expect(told("talk")).toHaveLength(2);
   expect(told("stop")).toHaveLength(0);
 });
@@ -559,7 +564,7 @@ test("words without an end give way to the step too, and nothing of them comes b
   expect(shown().slice(5)).toEqual([["working", WORDS], ["working", "and"], ["working", WORDS], ["working", "or"]]);
   control.toggle();
   later(120);
-  await pause(20);
+  await quiet();
   expect(control.state()).toEqual({ on: false });
 });
 
@@ -567,7 +572,7 @@ test("words said while it asks leave the question there", async () => {
   make({ plays: [[...heard, { is: "heard", text: "Open the calendar please", final: true, after: 10 }, { is: "ask", ask: "a1", text: "Send the email?" }, done()]] });
   control.toggle();
   await phase("asking");
-  await pause(60);
+  await pause(20);
   expect(shown().at(-1)).toEqual(["asking", "Send the email?"]);
   control.answer(true);
   await phase("done");
@@ -582,7 +587,7 @@ test("a question that was answered by saying something else goes off the bar", a
   go("said");
   expect((await phase("working")).text).toBe(WORDS);
   control.answer(true); // too late
-  await pause(30);
+  await quiet();
   expect(told("answer")).toHaveLength(0);
 });
 
@@ -658,7 +663,7 @@ for (const closes of ["before", "after"]) test(`macOS closes the program ${close
   await comesBack(3);
   await until(() => told("talk").some((l) => l.pid === told("start")[2].pid), "listening in the last one");
   later(400);
-  await pause(20);
+  await quiet();
   expect(control.state().phase).toBe("listening");
   const { pid } = told("start")[2];
   expect(told().filter((l) => l.pid === pid).map((l) => l.do)).toEqual(["start", "setup", "talk"]); // once
@@ -673,7 +678,7 @@ test("a program that keeps ending while something is to be allowed is given up o
   await until(() => { later(50); return control.state().phase === "failed"; }, "the end of it");
   expect((await phase("failed")).text).toContain("stopped unexpectedly");
   later(400);
-  await pause(60);
+  await quiet();
   expect(told("start").length).toBeLessThanOrEqual(4);
 });
 
@@ -687,9 +692,9 @@ test("closed while it is to come back, it stays closed", async () => {
   control.allow("screen");
   await until(() => isGone(pid), "the program to be gone");
   control.toggle();
-  await pause(20);
+  await quiet();
   later(450);
-  await pause(60);
+  await quiet();
   expect(control.state()).toEqual({ on: false });
   expect(told("start")).toHaveLength(1);
 });
@@ -714,7 +719,7 @@ test("another model picked while the bar is closed ends the program, and in a jo
   await phase("listening");
   control.toggle();
   control.look();
-  await pause(30);
+  await quiet();
   expect(shut).toBe(0);
   org = "o3"; control.look();
   expect(shut).toBe(1);

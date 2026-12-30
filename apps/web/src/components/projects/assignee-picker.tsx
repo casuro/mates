@@ -1,7 +1,10 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { CaretDown, Check, UserCircle, UserPlus } from "@phosphor-icons/react/ssr";
+import { CaretDown } from "@phosphor-icons/react/dist/ssr/CaretDown";
+import { Check } from "@phosphor-icons/react/dist/ssr/Check";
+import { UserCircle } from "@phosphor-icons/react/dist/ssr/UserCircle";
+import { UserPlus } from "@phosphor-icons/react/dist/ssr/UserPlus";
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from "@/components/ui/command";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { whoKey } from "@/lib/board-view";

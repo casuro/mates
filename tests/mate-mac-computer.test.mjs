@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, expect, mock, spyOn, test } from "bun:test";
+import { afterAll, afterEach, beforeAll, beforeEach, expect, jest, mock, spyOn, test } from "bun:test";
 import { getFunctionName } from "../apps/web/node_modules/convex/dist/esm/server/index.js";
 import { ConvexError } from "../apps/agents/flue/node_modules/convex/dist/esm/values/index.js";
 import { beat, finish, take, waiting } from "../apps/web/convex/mates/macCalls.ts";
@@ -39,6 +39,22 @@ const observer = await import("../apps/agents/flue/src/observer.ts");
 const { macComputer } = await import("../apps/agents/flue/src/mac-computer.ts");
 const { Mate, prepareMateTurn } = await import("../apps/agents/flue/src/agents/mate.ts");
 
+// The clock runs as fast as the work between its ticks allows; one tick is a millisecond.
+let clockOn = false;
+function fastClock() {
+  jest.useFakeTimers();
+  clockOn = true;
+  // It stops at the 5 s a test may take, so what never comes still fails.
+  const end = Date.now() + 5_000;
+  const tick = () => { if (clockOn && Date.now() < end) { jest.advanceTimersByTime(1); setImmediate(tick); } };
+  setImmediate(tick);
+}
+function realClock() {
+  clockOn = false;
+  jest.useRealTimers();
+}
+afterEach(realClock);
+
 let w, mateId, seed, reply;
 const spies = [];
 const realSecret = process.env.FLUE_AGENT_SECRET;
@@ -64,6 +80,7 @@ afterAll(() => {
   else process.env.FLUE_AGENT_SECRET = realSecret;
 });
 beforeEach(() => {
+  fastClock();
   state.clear();
   reply = undefined;
   w = backend();

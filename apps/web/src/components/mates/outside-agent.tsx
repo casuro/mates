@@ -1,4 +1,4 @@
-import { Robot } from "@phosphor-icons/react/ssr";
+import { Robot } from "@phosphor-icons/react/dist/ssr/Robot";
 import type { Doc } from "../../../convex/_generated/dataModel";
 import { sentLabel } from "@/lib/project-board";
 import { cn } from "@/lib/utils";

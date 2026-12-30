@@ -1,6 +1,5 @@
-import { afterAll, afterEach, beforeAll, beforeEach, expect, setSystemTime, test } from "bun:test";
+import { afterEach, beforeEach, expect, setSystemTime, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { openStore } from "../apps/desktop/electron/store.cjs";
 import { createEngine } from "../apps/desktop/electron/engine.cjs";
@@ -9,34 +8,11 @@ import { createSummaries } from "../apps/desktop/electron/summaries.cjs";
 import { createBackends } from "../apps/desktop/electron/backends.cjs";
 import { createCloud } from "../apps/desktop/electron/cloud/index.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
+import { memoryDisk } from "./desktop-memory-disk.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
-/**
- * Short waits, the app's and those here, in their order but without the waiting: each comes due as soon as nothing else is left to do.
- * A wait of over a second is a real one: no test here is meant to reach its end.
- */
-const real = { setTimeout, clearTimeout }, due = [];
-let at = 0, turns = 0;
-class Wait { unref() { return this; } ref() { return this; } }
-function next() {
-  if (--turns) return void setImmediate(next); // what is under way goes on first
-  const w = due.reduce((a, b) => (b.at < a.at ? b : a), due[0]);
-  if (!w) return;
-  due.splice(due.indexOf(w), 1); at = w.at;
-  go();
-  w.run();
-}
-const go = () => { turns = 5; setImmediate(next); };
-beforeAll(() => {
-  globalThis.setTimeout = (run, ms = 0, ...args) => {
-    if (ms > 1000) return real.setTimeout(run, ms, ...args);
-    const w = Object.assign(new Wait(), { at: at + Math.max(1, ms), run: () => run(...args) });
-    due.push(w);
-    if (!turns) go();
-    return w;
-  };
-  globalThis.clearTimeout = (w) => { if (!(w instanceof Wait)) real.clearTimeout(w); else if (due.includes(w)) due.splice(due.indexOf(w), 1); };
-});
-afterAll(() => Object.assign(globalThis, real));
+quickClock();
+const disk = memoryDisk();
 const settle = (ms = 15) => new Promise((r) => setTimeout(r, ms));
 const MODES = ["ask", "edits", "auto", "full"];
 const MAC = { agents: true, models: false, browser: true, computer: false, phone: false, notes: true, files: true, writeRoutines: true, clearChat: true, known: true, approvals: MODES };
@@ -97,7 +73,7 @@ function start() {
   engine.start();
   b.state();
 }
-beforeEach(() => { adopted = []; able = true; back = 0; wrote = () => {}; root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-pairs-")); runs = []; heard = []; clock = Date.now(); b = null; cloud = fakeCloud(); start(); });
+beforeEach(() => { adopted = []; able = true; back = 0; wrote = () => {}; root = disk.folder(); runs = []; heard = []; clock = Date.now(); b = null; cloud = fakeCloud(); start(); });
 afterEach(async () => { await engine.close(); fs.rmSync(root, { recursive: true, force: true }); });
 
 const born = (agent = "claude") => engine.create({ name: "Ada", job: "Chase quotes", face: "penguin", agent });

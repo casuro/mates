@@ -9,11 +9,13 @@ import { systemPrompt } from "../apps/desktop/electron/prompt.cjs";
 import { TEMPLATES } from "../apps/desktop/electron/templates.cjs";
 import claude from "../apps/desktop/electron/agents/claude.cjs";
 import codex from "../apps/desktop/electron/agents/codex.cjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
 let root, store, engine, door, tools, id, browserCalls, hold, end;
 const settle = () => new Promise((r) => setTimeout(r, 10));
-/** Waits for something to be so, however busy the computer is. */
-const until = async (so) => { for (let i = 0; !so(); i++) { if (i > 400) throw new Error(`Never came: ${so}`); await settle(); } };
+/** Waits for something to be so, however busy the computer is; by the real clock, as the door is a real one. */
+const until = async (so) => { for (const end = performance.now() + 4000; !so(); await Bun.sleep(1)) if (performance.now() > end) throw new Error(`Never came: ${so}`); };
 
 beforeEach(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "mates-tools-"));

@@ -1,4 +1,5 @@
-import { afterAll, beforeAll, describe, expect, test } from "bun:test";
+import { afterAll, beforeAll, describe, expect, spyOn, test } from "bun:test";
+import bcrypt from "../apps/web/node_modules/bcryptjs/index.js";
 import { MARK, ORG, SERVER, VARIANTS, argumentsFor, callsOn, marksIn, publicFunctions } from "./two-members-world.mjs";
 import { backend } from "./events-reads-db.mjs";
 
@@ -52,8 +53,14 @@ const idsOf = (person, value) => new RegExp(`"(?!users:)[A-Za-z_]+:${person}\\d"
 const changed = (writes, person) => writes.filter(({ id }) => id?.split(":")[1]?.startsWith(person)).map(({ op, id }) => `${op} ${id}`);
 
 const kept = { env: { ...process.env }, fetch: globalThis.fetch, log: console.log, warn: console.warn, error: console.error };
-let call;
+let call, hashes;
 beforeAll(() => {
+  // An API key is hashed with 2^12 rounds; one of 2^4 is made in its place.
+  const { hash } = bcrypt;
+  hashes = spyOn(bcrypt, "hash").mockImplementation((key, rounds) => {
+    expect(rounds).toBe(12);
+    return hash(key, 4);
+  });
   Object.assign(process.env, SERVER);
   // The functions say what they refuse; here that is thousands of lines.
   console.log = console.warn = console.error = () => {};
@@ -64,6 +71,7 @@ afterAll(() => {
   else process.env[name] = kept.env[name];
   Object.assign(console, { log: kept.log, warn: kept.warn, error: kept.error });
   globalThis.fetch = kept.fetch;
+  hashes.mockRestore();
 });
 
 /** Everything `caller` gets at of `other`'s, function by function. */

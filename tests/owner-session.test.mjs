@@ -21,15 +21,14 @@ const hashed = (password) => {
 };
 const NAMES = ["SERVER_PASSWORD_HASH", "SERVER_TOKEN_KEY", "FLUE_AGENT_SECRET", "OWNER_NAME", "OWNER_EMAIL", "NEXT_PUBLIC_BASE_APP_URL"];
 
-let saved, world, publicKey, fewer;
-beforeEach(async () => {
+const { privateKey, publicKey } = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+const jwk = await crypto.subtle.exportKey("jwk", privateKey);
+let saved, world, fewer;
+beforeEach(() => {
   // Nor does looking at the password of nobody take the rounds it takes on a server, but where they are counted.
   const { deriveBits } = crypto.subtle;
   fewer = spyOn(crypto.subtle, "deriveBits").mockImplementation((how, ...rest) => deriveBits.call(crypto.subtle, { ...how, iterations: Math.min(how.iterations, 1000) }, ...rest));
   saved = NAMES.map((name) => process.env[name]);
-  const pair = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-  publicKey = pair.publicKey;
-  const jwk = await crypto.subtle.exportKey("jwk", pair.privateKey);
   Object.assign(process.env, {
     SERVER_PASSWORD_HASH: hashed("the right password"),
     SERVER_TOKEN_KEY: JSON.stringify({ kty: jwk.kty, crv: jwk.crv, x: jwk.x, y: jwk.y, d: jwk.d, kid: "key-1" }),

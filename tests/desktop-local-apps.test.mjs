@@ -4,7 +4,7 @@ import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { appServer } from "./desktop-app-server.mjs";
-import { able, gitKit, standInKit, standInProjects } from "./desktop-app-tools.cjs";
+import { able, copied, gitKit, standInKit, standInProjects } from "./desktop-app-tools.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
 
 // The apps of the window, on this Mac and in Casuro, as main.cjs joins them. Real git, the real builder, sync and cloud code; the agent, the tools, the
@@ -14,7 +14,7 @@ setDefaultTimeout(40_000);
 const require = createRequire(import.meta.url), electron = path.resolve(import.meta.dir, "../apps/desktop/electron");
 const load = (name) => require(path.join(electron, name));
 const { createLocalApps } = load("local-apps/index.cjs"), { createBuilder } = load("local-apps/builder.cjs"), { createGit } = load("local-apps/git.cjs"), { createDoor } = load("tools.cjs"), { createBackends } = load("backends.cjs"), { createCloud } = load("cloud/index.cjs");
-const git = createGit({ kit: gitKit });
+const git = copied(createGit({ kit: gitKit }));
 const secrets = { encrypt: (t) => Buffer.from(t).toString("base64"), decrypt: (kept) => Buffer.from(kept, "base64").toString() };
 const quiet = (ms = 60) => new Promise((r) => setTimeout(r, ms));
 
@@ -326,7 +326,7 @@ it("with nothing but the starter here, the cloud's first version is taken as it 
   w.check = () => "Not this one.";
   await m.signIn();
   const id = await make(), [a] = w.apps.values(), first = (await git.log(m.folder(id))).at(-1).sha, at = path.join(root, "bare");
-  fs.mkdirSync(at); fs.writeFileSync(path.join(at, "package.json"), "{}\n"); await git.init(at);
+  fs.mkdirSync(at); fs.writeFileSync(path.join(at, "package.json"), "{ }\n"); await git.init(at);
   const head = await elsewhere(a, "page", "there\n");
   await git.fetch(at, path.join(root, "server", `${a.id}-kept`));
   expect(first).not.toBe(head);

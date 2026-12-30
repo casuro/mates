@@ -9,7 +9,9 @@ import path from "node:path";
 import { createSession } from "../apps/desktop/electron/cloud/session.cjs";
 import { createLog, MOST } from "../apps/desktop/electron/log.cjs";
 import { SERVER, until } from "./desktop-cloud-server.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
 const secrets = { encrypt: (t) => `locked:${Buffer.from(t).toString("base64")}`, decrypt: (kept) => Buffer.from(kept.replace("locked:", ""), "base64").toString() };
 const jwt = (body) => `h.${Buffer.from(JSON.stringify(body)).toString("base64url")}.s`;
 const json = (body, status = 200, headers = {}) => new Response(JSON.stringify(body), { status, headers });

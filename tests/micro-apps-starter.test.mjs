@@ -1,6 +1,6 @@
-import { afterEach, describe, expect, test } from "bun:test";
+import { afterAll, describe, expect, test } from "bun:test";
 import { createHmac } from "node:crypto";
-import { spawnSync } from "node:child_process";
+import { execFile } from "node:child_process";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -315,59 +315,63 @@ describe("file keys and presigning", () => {
   });
 });
 
+// A script of the starter run in an app's folder. Each test has folders of its own, so they run side by side.
+function node(args, cwd) {
+  return new Promise((resolve) => execFile("node", args, { cwd, encoding: "utf8" }, (error, stdout) => resolve({ ok: !error, out: stdout })));
+}
+
 describe("check-env", () => {
   const dirs = [];
-  afterEach(() => {
-    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  afterAll(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
   });
 
-  function run(files, manifest = { name: "My app", secrets: [] }) {
+  async function run(files, manifest = { name: "My app", secrets: [] }) {
     const dir = mkdtempSync(join(tmpdir(), "app-env-"));
     dirs.push(dir);
     mkdirSync(join(dir, "src"));
     writeFileSync(join(dir, "casuro.json"), typeof manifest === "string" ? manifest : JSON.stringify(manifest));
     for (const [name, source] of Object.entries(files)) writeFileSync(join(dir, "src", name), source);
-    const out = spawnSync("node", [join(STARTER, "scripts/check-env.mjs")], { cwd: dir, encoding: "utf8" });
-    return { ok: out.status === 0, out: out.stdout };
+    return await node([join(STARTER, "scripts/check-env.mjs")], dir);
   }
 
-  test("platform variables pass", () => {
-    expect(run({ "a.ts": "const u = process.env.DATABASE_URL; const s = process.env['CASURO_SPACE'];" }).ok).toBe(true);
+  test.concurrent("platform variables pass", async () => {
+    expect((await run({ "a.ts": "const u = process.env.DATABASE_URL; const s = process.env['CASURO_SPACE'];" })).ok).toBe(true);
   });
 
-  test("an undeclared variable fails and is named", () => {
-    const r = run({ "a.ts": "\nconst k = process.env.STRIPE_API_KEY;" });
+  test.concurrent("an undeclared variable fails and is named", async () => {
+    const r = await run({ "a.ts": "\nconst k = process.env.STRIPE_API_KEY;" });
     expect(r.ok).toBe(false);
     expect(r.out).toContain("a.ts:2 reads STRIPE_API_KEY");
   });
 
-  test("a secret declared in casuro.json passes", () => {
+  test.concurrent("a secret declared in casuro.json passes", async () => {
     const manifest = { name: "My app", secrets: [{ name: "STRIPE_API_KEY", description: "Stripe secret key" }] };
-    expect(run({ "a.ts": "const k = process.env.STRIPE_API_KEY;" }, manifest).ok).toBe(true);
+    expect((await run({ "a.ts": "const k = process.env.STRIPE_API_KEY;" }, manifest)).ok).toBe(true);
   });
 
-  test("destructuring, computed names and a NEXT_PUBLIC_ variable are caught", () => {
-    expect(run({ "a.ts": "const { DATABASE_URL, OTHER_KEY } = process.env;" }).ok).toBe(false);
-    expect(run({ "a.ts": "const v = process.env[name];" }).ok).toBe(false);
-    expect(run({ "a.ts": "send(process.env);" }).ok).toBe(false);
-    expect(run({ "a.tsx": "const u = process.env.NEXT_PUBLIC_API_URL;" }).ok).toBe(false);
+  test.concurrent("destructuring, computed names and a NEXT_PUBLIC_ variable are caught", async () => {
+    expect((await run({ "a.ts": "const { DATABASE_URL, OTHER_KEY } = process.env;" })).ok).toBe(false);
+    expect((await run({ "a.ts": "const v = process.env[name];" })).ok).toBe(false);
+    expect((await run({ "a.ts": "send(process.env);" })).ok).toBe(false);
+    expect((await run({ "a.tsx": "const u = process.env.NEXT_PUBLIC_API_URL;" })).ok).toBe(false);
   });
 
-  test("a bad casuro.json fails", () => {
-    expect(run({}, "{").ok).toBe(false);
-    expect(run({}, { name: "My app", secrets: [{ name: "DATABASE_URL", description: "x" }] }).ok).toBe(false);
-    expect(run({}, { name: "My app", secrets: [{ name: "lower", description: "x" }] }).ok).toBe(false);
+  test.concurrent("a bad casuro.json fails", async () => {
+    expect((await run({}, "{")).ok).toBe(false);
+    expect((await run({}, { name: "My app", secrets: [{ name: "DATABASE_URL", description: "x" }] })).ok).toBe(false);
+    expect((await run({}, { name: "My app", secrets: [{ name: "lower", description: "x" }] })).ok).toBe(false);
   });
 
-  test("the starter itself passes", () => {
+  test.concurrent("the starter itself passes", async () => {
     expect(checkEnv.checkProject(STARTER)).toEqual([]);
   });
 });
 
 describe("check-webhooks", () => {
   const dirs = [];
-  afterEach(() => {
-    for (const dir of dirs.splice(0)) rmSync(dir, { recursive: true, force: true });
+  afterAll(() => {
+    for (const dir of dirs) rmSync(dir, { recursive: true, force: true });
   });
 
   const HELD = { name: "ASHBY_WEBHOOK_SECRET", description: "From Ashby" };
@@ -380,7 +384,7 @@ export async function POST(request: Request) {
 }`;
 
   // files: path under src/ -> source.
-  function run(files, manifest) {
+  async function run(files, manifest) {
     const dir = mkdtempSync(join(tmpdir(), "app-hooks-"));
     dirs.push(dir);
     writeFileSync(join(dir, "casuro.json"), typeof manifest === "string" ? manifest : JSON.stringify(manifest));
@@ -389,69 +393,68 @@ export async function POST(request: Request) {
       mkdirSync(join(path, ".."), { recursive: true });
       writeFileSync(path, source);
     }
-    const out = spawnSync("node", [join(STARTER, "scripts/check-webhooks.mjs")], { cwd: dir, encoding: "utf8" });
-    return { ok: out.status === 0, out: out.stdout };
+    return await node([join(STARTER, "scripts/check-webhooks.mjs")], dir);
   }
   const app = (webhooks, secrets = [HELD]) => ({ name: "Board", secrets, webhooks });
 
-  test("a route that exports POST and reads a held secret passes", () => {
-    expect(run({ "app/api/webhooks/ashby/route.ts": VERIFIES }, app(["/api/webhooks/ashby"])).ok).toBe(true);
+  test.concurrent("a route that exports POST and reads a held secret passes", async () => {
+    expect((await run({ "app/api/webhooks/ashby/route.ts": VERIFIES }, app(["/api/webhooks/ashby"]))).ok).toBe(true);
   });
 
-  test("no webhooks, or no casuro.json field, passes", () => {
-    expect(run({}, { name: "Board", secrets: [] }).ok).toBe(true);
-    expect(run({}, app([])).ok).toBe(true);
+  test.concurrent("no webhooks, or no casuro.json field, passes", async () => {
+    expect((await run({}, { name: "Board", secrets: [] })).ok).toBe(true);
+    expect((await run({}, app([]))).ok).toBe(true);
   });
 
-  test("a declared path with no route fails and says where to put it", () => {
-    const r = run({ "app/api/other/route.ts": VERIFIES }, app(["/api/webhooks/ashby"]));
+  test.concurrent("a declared path with no route fails and says where to put it", async () => {
+    const r = await run({ "app/api/other/route.ts": VERIFIES }, app(["/api/webhooks/ashby"]));
     expect(r.ok).toBe(false);
     expect(r.out).toContain("add src/app/api/webhooks/ashby/route.ts");
   });
 
-  test("a route with no POST fails", () => {
-    const r = run({ "app/api/webhooks/ashby/route.ts": VERIFIES.replace("POST", "GET") }, app(["/api/webhooks/ashby"]));
+  test.concurrent("a route with no POST fails", async () => {
+    const r = await run({ "app/api/webhooks/ashby/route.ts": VERIFIES.replace("POST", "GET") }, app(["/api/webhooks/ashby"]));
     expect(r.ok).toBe(false);
     expect(r.out).toContain("does not export POST");
   });
 
-  test("a route that never reads a secret fails; one that reads only a routed key fails too", () => {
+  test.concurrent("a route that never reads a secret fails; one that reads only a routed key fails too", async () => {
     const open = `export async function POST() { return Response.json({ ok: true }); }`;
-    const r = run({ "app/api/webhooks/ashby/route.ts": open }, app(["/api/webhooks/ashby"]));
+    const r = await run({ "app/api/webhooks/ashby/route.ts": open }, app(["/api/webhooks/ashby"]));
     expect(r.ok).toBe(false);
     expect(r.out).toContain("never reads a secret");
     const platformOnly = `export async function POST() { return Response.json({ id: process.env.CASURO_APP_ID }); }`;
-    expect(run({ "app/api/webhooks/ashby/route.ts": platformOnly }, app(["/api/webhooks/ashby"])).ok).toBe(false);
+    expect((await run({ "app/api/webhooks/ashby/route.ts": platformOnly }, app(["/api/webhooks/ashby"]))).ok).toBe(false);
     const routed = `export async function POST() { return Response.json({ k: process.env.ASHBY_API_KEY }); }`;
-    const r2 = run({ "app/api/webhooks/ashby/route.ts": routed }, app(["/api/webhooks/ashby"], [ROUTED]));
+    const r2 = await run({ "app/api/webhooks/ashby/route.ts": routed }, app(["/api/webhooks/ashby"], [ROUTED]));
     expect(r2.ok).toBe(false);
     expect(r2.out).toContain("declared with a host");
   });
 
-  test("the secret may be read in a module the route imports, and exports by name count", () => {
+  test.concurrent("the secret may be read in a module the route imports, and exports by name count", async () => {
     const route = `import { verify } from "@/lib/hooks";\nasync function handle(r: Request) { return verify(await r.text()); }\nexport { handle as POST };`;
     const lib = `export function verify(body: string) { return Response.json({ ok: body === process.env.ASHBY_WEBHOOK_SECRET }); }`;
-    expect(run({ "app/api/webhooks/ashby/route.ts": route, "lib/hooks.ts": lib }, app(["/api/webhooks/ashby"])).ok).toBe(true);
+    expect((await run({ "app/api/webhooks/ashby/route.ts": route, "lib/hooks.ts": lib }, app(["/api/webhooks/ashby"]))).ok).toBe(true);
   });
 
-  test("route groups, dynamic segments and catch-alls are found as Next.js serves them", () => {
-    expect(run({ "app/(hooks)/api/webhooks/ashby/route.ts": VERIFIES }, app(["/api/webhooks/ashby"])).ok).toBe(true);
-    expect(run({ "app/api/webhooks/[provider]/route.ts": VERIFIES }, app(["/api/webhooks/ashby"])).ok).toBe(true);
-    expect(run({ "app/api/[...rest]/route.ts": VERIFIES }, app(["/api/webhooks/ashby"])).ok).toBe(true);
+  test.concurrent("route groups, dynamic segments and catch-alls are found as Next.js serves them", async () => {
+    expect((await run({ "app/(hooks)/api/webhooks/ashby/route.ts": VERIFIES }, app(["/api/webhooks/ashby"]))).ok).toBe(true);
+    expect((await run({ "app/api/webhooks/[provider]/route.ts": VERIFIES }, app(["/api/webhooks/ashby"]))).ok).toBe(true);
+    expect((await run({ "app/api/[...rest]/route.ts": VERIFIES }, app(["/api/webhooks/ashby"]))).ok).toBe(true);
     // A private folder is not part of the URL.
-    expect(run({ "app/api/_webhooks/ashby/route.ts": VERIFIES }, app(["/api/_webhooks/ashby"])).ok).toBe(false);
+    expect((await run({ "app/api/_webhooks/ashby/route.ts": VERIFIES }, app(["/api/_webhooks/ashby"]))).ok).toBe(false);
   });
 
-  test("a bad list fails", () => {
+  test.concurrent("a bad list fails", async () => {
     const route = { "app/api/webhooks/ashby/route.ts": VERIFIES };
-    expect(run(route, app("/api/webhooks/ashby")).ok).toBe(false);
-    expect(run(route, app(["/webhooks/ashby"])).ok).toBe(false);
-    expect(run(route, app(["/api/webhooks/ashby/"])).ok).toBe(false);
-    expect(run(route, app(["/api/webhooks/ashby", "/api/webhooks/ashby"])).ok).toBe(false);
-    expect(run(route, app(Array.from({ length: 11 }, (_, i) => `/api/h${i}`))).ok).toBe(false);
+    expect((await run(route, app("/api/webhooks/ashby"))).ok).toBe(false);
+    expect((await run(route, app(["/webhooks/ashby"]))).ok).toBe(false);
+    expect((await run(route, app(["/api/webhooks/ashby/"]))).ok).toBe(false);
+    expect((await run(route, app(["/api/webhooks/ashby", "/api/webhooks/ashby"]))).ok).toBe(false);
+    expect((await run(route, app(Array.from({ length: 11 }, (_, i) => `/api/h${i}`)))).ok).toBe(false);
   });
 
-  test("the starter itself passes, and bun run check runs it", async () => {
+  test.concurrent("the starter itself passes, and bun run check runs it", async () => {
     const hooks = await import(join(STARTER, "scripts/check-webhooks.mjs"));
     expect(hooks.checkWebhooks(STARTER)).toEqual([]);
     const pkg = JSON.parse(readFileSync(join(STARTER, "package.json"), "utf8"));

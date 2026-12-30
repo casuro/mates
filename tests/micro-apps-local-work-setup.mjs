@@ -49,7 +49,9 @@ export function localWork() {
     GIT_CONFIG_KEY_1: "core.fsync",
     GIT_CONFIG_VALUE_1: "none",
   };
-  const env = { ...process.env, ...QUICK, PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" };
+  // The same change on the same version is the same commit in every test, so what was made or checked of it once is known.
+  const DATES = { GIT_AUTHOR_DATE: "1800000000 +0000", GIT_COMMITTER_DATE: "1800000000 +0000" };
+  const env = { ...process.env, ...QUICK, ...DATES, PATH, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1", GIT_TERMINAL_PROMPT: "0" };
   const git = (cwd, ...args) =>
     execFileSync("git", ["-c", "user.name=Mac", "-c", "user.email=mac@example.com", ...args], { cwd, env, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] }).trim();
 
@@ -60,28 +62,38 @@ export function localWork() {
   // What the host's git says of an object named by its full id is the same in every repository that holds it, so it is asked once.
   const realHostGit = host.hostGit;
   const objects = new Map();
+  const bare = join(root, "bare.git");
   async function hostGit(args, options) {
     const key = args.join(" ");
     if (objects.has(key)) return objects.get(key);
+    if (/^init -q --bare -b main \S+$/.test(key)) {
+      // An empty repository, made once and copied.
+      if (!existsSync(bare)) {
+        const made = await realHostGit([...args.slice(0, -1), bare], { ...options, env: { ...QUICK, ...options.env } });
+        if (made.code !== 0) return made;
+      }
+      cpSync(bare, args.at(-1), { recursive: true });
+      return { code: 0, stdout: "", stderr: "" };
+    }
     const result = await realHostGit(args, { ...options, env: { ...QUICK, ...options.env } });
-    if (result.code === 0 && /^(cat-file blob [0-9a-f]{40}$|ls-tree .*\b[0-9a-f]{40}\b|show [0-9a-f]{40}:|rev-list --max-parents=0 [0-9a-f]{40}$)/.test(key)) objects.set(key, result);
+    if (result.code === 0 && /^(cat-file blob [0-9a-f]{40}$|ls-tree .*\b[0-9a-f]{40}\b|show [0-9a-f]{40}:|rev-list --max-parents=0 [0-9a-f]{40}$|diff --name-only -z [0-9a-f]{40} [0-9a-f]{40}$)/.test(key)) objects.set(key, result);
     return result;
   }
 
-  // Many tests begin with the same first version: Flue checks it once, and hands out the same answer and bundle after.
-  const firstSaves = new Map();
+  // Many tests save the same version on the same parent: Flue checks it once, and hands out the same answer and bundle after.
+  const saves = new Map();
   const keyOf = (url) => new URL(url).pathname.slice(1);
   async function flueSave(job) {
     const sent = cloud.objects.get(keyOf(job.bundleUrl));
-    if (job.parent !== null || !sent) return await saveVersion(job);
-    const key = `${job.commit} ${createHash("sha256").update(sent).digest("hex")}`;
-    const known = firstSaves.get(key);
+    if (job.kind !== "save" || !sent) return await saveVersion(job);
+    const key = `${job.parent} ${job.commit} ${createHash("sha256").update(sent).digest("hex")}`;
+    const known = saves.get(key);
     if (known) {
       cloud.objects.set(keyOf(job.putUrl), known.kept);
       return known.answer;
     }
     const answer = await saveVersion(job);
-    if (answer.ok) firstSaves.set(key, { answer, kept: cloud.objects.get(keyOf(job.putUrl)) });
+    if (answer.ok) saves.set(key, { answer, kept: cloud.objects.get(keyOf(job.putUrl)) });
     return answer;
   }
 
@@ -158,6 +170,7 @@ export function localWork() {
   // A new app's folder, made once and copied.
   const started = join(root, "started");
   function copyStarter(dir) {
+    if (dir !== started && existsSync(started)) return cpSync(started, dir, { recursive: true, filter: (path) => path !== join(started, ".git") });
     for (const path of git(STARTER, "ls-files", "-z").split("\0").filter(Boolean)) {
       if (!existsSync(join(STARTER, path))) continue;
       mkdirSync(dirname(join(dir, path)), { recursive: true });
@@ -165,26 +178,47 @@ export function localWork() {
     }
   }
 
+  // The .git folder after a commit on a clean folder, by what was committed on what.
+  const commits = new Map();
   // The bundle of a whole history, by its newest commit.
   const bundles = new Map();
+  // The folder a bundle was cloned to, by the bundle.
+  const clones = new Map();
 
   /** A Mac's folder of the app: from the starter, from a folder of another one, or from Casuro's saved history. */
   function mac(from = null) {
     const dir = join(root, `mac${++dirs}`);
     mkdirSync(dir, { recursive: true });
+    let touched = false;
     const it = {
       dir,
       // Always on main here, and its ref in a file of its own: read without starting git.
       head: () => readFileSync(join(dir, ".git/refs/heads/main"), "utf8").trim(),
       write: (path, text) => {
+        touched = true;
         mkdirSync(dirname(join(dir, path)), { recursive: true });
         writeFileSync(join(dir, path), text);
       },
       read: (path) => readFileSync(join(dir, path), "utf8"),
       commit: (path, text, message = `change ${path}`) => {
+        // Made before in another folder on the same version: its .git is copied.
+        const key = JSON.stringify([it.head(), path, String(text).length > 10_000 ? ++dirs : text, message]);
+        const clean = !touched;
+        const known = clean ? commits.get(key) : null;
         it.write(path, text);
-        git(dir, "add", "-A");
-        git(dir, "commit", "-q", "-m", message);
+        if (known) {
+          rmSync(join(dir, ".git"), { recursive: true });
+          cpSync(known, join(dir, ".git"), { recursive: true });
+        } else {
+          git(dir, "add", "-A");
+          git(dir, "commit", "-q", "-m", message);
+          if (clean) {
+            const kept = join(root, `commit${++dirs}`);
+            cpSync(join(dir, ".git"), kept, { recursive: true });
+            commits.set(key, kept);
+          }
+        }
+        touched = false;
         return it.head();
       },
       bundle: (...args) => {
@@ -216,18 +250,23 @@ export function localWork() {
     if (typeof from === "string") {
       cpSync(from, dir, { recursive: true });
     } else if (from) {
-      const file = join(root, `in${++dirs}.bundle`);
-      writeFileSync(file, from);
-      git(dir, "clone", "-q", "-b", "main", file, ".");
+      const key = createHash("sha256").update(from).digest("hex");
+      if (!clones.has(key)) {
+        const file = join(root, `in${++dirs}.bundle`);
+        const kept = join(root, `clone${dirs}`);
+        writeFileSync(file, from);
+        git(root, "clone", "-q", "-b", "main", file, kept);
+        clones.set(key, kept);
+      }
+      cpSync(clones.get(key), dir, { recursive: true });
     } else {
       if (!existsSync(started)) {
         mkdirSync(started);
         git(started, "init", "-q", "-b", "main");
         copyStarter(started);
-        git(started, "add", "-A");
+        // Files over the threshold go into one pack, not an object each: every copy is quicker to make and to delete.
+        git(started, "-c", "core.bigFileThreshold=1", "add", "-A");
         git(started, "commit", "-q", "-m", "Starter");
-        // One file of objects, not one each: every copy is quicker to make and to delete.
-        git(started, "repack", "-a", "-d", "-q");
       }
       cpSync(started, dir, { recursive: true });
     }

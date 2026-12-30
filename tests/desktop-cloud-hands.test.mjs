@@ -6,8 +6,10 @@ import { createCloud } from "../apps/desktop/electron/cloud/index.cjs";
 import { createHands } from "../apps/desktop/electron/cloud/hands.cjs";
 import { openStore } from "../apps/desktop/electron/store.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
 // What a mate of Mates Cloud does on this Mac: the real cloud place and store, with a server and a browser that are stand-ins.
+quickClock();
 setDefaultTimeout(30_000);
 const secrets = { encrypt: (t) => t, decrypt: (t) => t }, pause = (ms = 15) => new Promise((r) => setTimeout(r, ms));
 let dir, s, cloud, store, browser, sides, hosts, told;

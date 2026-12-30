@@ -7,7 +7,9 @@ import { weekOf } from "../apps/desktop/electron/cloud/usage.cjs";
 import { CLOUD, clerkUrl, serverFor } from "../apps/desktop/electron/cloud/servers.cjs";
 import { createSession } from "../apps/desktop/electron/cloud/session.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
 setDefaultTimeout(30_000); // a busy computer: everything here waits for what happens, and not for a time
 const secrets = { encrypt: (t) => `locked:${Buffer.from(t).toString("base64")}`, decrypt: (kept) => Buffer.from(kept.replace("locked:", ""), "base64").toString() };
 let dir, s, cloud, told, all;
@@ -324,6 +326,7 @@ test("what is sent while the mate works waits its turn, and Stop holds it", asyn
   expect(mate().since).toBeGreaterThanOrEqual(from); // not since the turn before
   await cloud.send("m1", "Two");
   await cloud.send("m1", "Three");
+  await new Promise((r) => setTimeout(r, 60)); // longer than one in line takes to go
   expect(await lines()).toEqual(["user: One", "user queued: Two", "user queued: Three"]);
   expect(s.chat.of("m1").sends.length).toBe(1);
   s.chat.answer("m1", "sub-1", "Done one");
