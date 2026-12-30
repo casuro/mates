@@ -1,5 +1,6 @@
 import { v } from "convex/values";
-import { mutation, query } from "../_generated/server";
+import { internal } from "../_generated/api";
+import { internalMutation, mutation, query } from "../_generated/server";
 import { requireServerSecret } from "../lib/serverSecret";
 
 // Backups of the Chrome profiles on a person's desktop (schema: mateProfiles),
@@ -62,5 +63,29 @@ export const get = query({
     const url = await ctx.storage.getUrl(row.storageId);
     if (!url) return null;
     return { hash: row.hash, bytes: row.bytes, chromeMajor: row.chromeMajor, at: row.at, url };
+  },
+});
+
+/** Rows deleted at once, each with its file. */
+const DROP_BATCH = 50;
+
+/**
+ * Deletes the backups of an account that is gone, archives included, or of
+ * one person in it, and which sites its mates held (mates/leaving.ts).
+ */
+export const drop = internalMutation({
+  args: { organizationId: v.id("organizations"), userId: v.optional(v.id("users")) },
+  handler: async (ctx, { organizationId, userId }): Promise<null> => {
+    // Every key of the account starts with "<account>:"; ";" is the character after ":".
+    const [from, to] = userId ? [`${organizationId}:${userId}`, `${organizationId}:${userId}`] : [`${organizationId}:`, `${organizationId};`];
+    const profiles = await ctx.db.query("mateProfiles").withIndex("by_workspace_display", (q) => q.gte("workspaceKey", from).lte("workspaceKey", to)).take(DROP_BATCH);
+    for (const { _id, storageId } of profiles) {
+      await ctx.storage.delete(storageId).catch(() => undefined);
+      await ctx.db.delete(_id);
+    }
+    const leases = await ctx.db.query("mateSiteLeases").withIndex("by_workspace_domain", (q) => q.gte("workspaceKey", from).lte("workspaceKey", to)).take(DROP_BATCH);
+    for (const { _id } of leases) await ctx.db.delete(_id);
+    if (profiles.length === DROP_BATCH || leases.length === DROP_BATCH) await ctx.scheduler.runAfter(0, internal.mates.mateProfiles.drop, { organizationId, userId });
+    return null;
   },
 });

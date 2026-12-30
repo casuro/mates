@@ -98,6 +98,11 @@ async function end(id: string, endedAt: string, durationMs: number | undefined, 
   );
 }
 
+/** Forgets the steps held in memory of one instance; those in Postgres go with the conversation (chat-delete.ts). */
+export function dropHeldSteps(instanceId: string): void {
+  for (const [id, step] of memory) if (step.instanceId === instanceId) memory.delete(id);
+}
+
 /** The steps one agent instance took, its sub-agents' included, oldest first. */
 export async function stepsFor(instanceId: string): Promise<Step[]> {
   if (!pool) {
