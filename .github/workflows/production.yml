@@ -1,0 +1,26 @@
+# The production branch takes changes from main only. GitHub has no setting for that, so this check says so, and the branch's rules require it.
+# It runs none of the pull request's code.
+name: Production
+
+on:
+  pull_request:
+    branches: [production]
+    types: [opened, reopened, synchronize, edited]
+
+permissions:
+  contents: read
+
+jobs:
+  from-main:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Only main goes into production
+        env:
+          FROM: ${{ github.event.pull_request.head.repo.full_name }}:${{ github.event.pull_request.head.ref }}
+          WANTED: ${{ github.repository }}:main
+        run: |
+          if [ "$FROM" != "$WANTED" ]; then
+            echo "::error::Open this pull request against main. Production takes changes from main only."
+            exit 1
+          fi
