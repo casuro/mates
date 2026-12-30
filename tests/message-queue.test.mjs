@@ -1,11 +1,16 @@
-import { expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import { messageQueue, onItsWay } from "../apps/web/src/lib/mate-chat/message-queue.ts";
 
 // What the owner types while a mate works waits, and goes out one message a
 // turn once the mate has finished.
 
 const SETTLE = 15;
-const wait = (ms = SETTLE * 3) => new Promise((done) => setTimeout(done, ms));
+beforeEach(() => jest.useFakeTimers());
+afterEach(() => jest.useRealTimers());
+/** The time passes a millisecond at a time, and what each began comes to rest. */
+async function wait(ms = SETTLE * 3) {
+  for (; ms > 0; ms--) { jest.advanceTimersByTime(1); await new Promise((r) => setImmediate(r)); }
+}
 const WORKING = { open: true, busy: true, held: false };
 const IDLE = { open: true, busy: false, held: false };
 

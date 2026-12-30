@@ -5,7 +5,9 @@ import { menuFor, whoOf } from "../apps/desktop/electron/menu-icon.cjs";
 import { createQuit, question } from "../apps/desktop/electron/quit.cjs";
 import { createTextSize } from "../apps/desktop/electron/text-size.cjs";
 import { createWindowPlace, placeFor } from "../apps/desktop/electron/window-place.cjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
 // What surrounds the mates in the Mac app: the right-click menu, the question before Quit, the window's place, the
 // text size, start at login and the menu bar's icon. Nothing here opens a window or touches this Mac's settings.
 
@@ -79,7 +81,7 @@ test("the place is kept once the window rests, and as it was before full screen"
   on.move(); on.close();
   expect(kept).toEqual({ x: 1, y: 2, width: 900, height: 600 });
   full = true; on.resize();
-  await Bun.sleep(450);
+  await new Promise((r) => setTimeout(r, 450));
   expect(kept).toEqual({ x: 5, y: 6, width: 1000, height: 700 });
 });
 

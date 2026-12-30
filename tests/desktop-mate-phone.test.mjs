@@ -1,18 +1,21 @@
 import { afterEach, beforeEach, expect, test } from "bun:test";
 import fs from "node:fs";
-import os from "node:os";
 import path from "node:path";
 import { createEngine } from "../apps/desktop/electron/engine.cjs";
 import { createPhoneTools } from "../apps/desktop/electron/phone-tools.cjs";
 import { openStore } from "../apps/desktop/electron/store.cjs";
 import { createTools } from "../apps/desktop/electron/tools.cjs";
+import { memoryDisk } from "./desktop-memory-disk.mjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
+const disk = memoryDisk();
 // A mate on this Mac that calls from its number. Casuro's phone is a stand-in: nothing here rings.
 const settle = () => new Promise((r) => setTimeout(r, 15));
 const LINE = { phoneNumber: "+14155550100", status: "active", ownerCallerNumber: "+14155550199" };
 const ME = { reason: "You asked me to call.", briefing: "Say hello.", initiative: "owner" }, SHOP = { ...ME, to: "+12125550123" };
 let dir, s;
-beforeEach(() => { dir = fs.mkdtempSync(path.join(os.tmpdir(), "mates-phone-")); s = setUp(); });
+beforeEach(() => { dir = disk.folder(); s = setUp(); });
 afterEach(async () => { await s.engine.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 function setUp() {

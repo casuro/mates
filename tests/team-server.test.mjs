@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, spyOn, test } from "bun:test";
 import { pbkdf2Sync } from "node:crypto";
 import * as ownerSession from "../apps/web/convex/ownerSession.ts";
 import { addPerson, endSessions } from "../apps/web/convex/lib/signInAccounts.ts";
@@ -14,11 +14,17 @@ import { backend } from "./events-reads-db.mjs";
 const NAMES = ["SERVER_PASSWORD_HASH", "ONE_TIME_PASSWORD_HASH", "SERVER_TOKEN_KEY", "FLUE_AGENT_SECRET", "NEXT_PUBLIC_BASE_APP_URL"];
 const ONE_TIME = "abcde-fghjk-mnpqr-23456";
 const secret = "server-secret";
-let saved, world;
-beforeEach(async () => {
+const { privateKey } = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
+const { kty, crv, x, y, d } = await crypto.subtle.exportKey("jwk", privateKey);
+let saved, world, fewer;
+beforeEach(() => {
+  // The app asks for the full rounds, or the 1000 of the one-time password's hash here; 1000 are done.
+  const { deriveBits } = crypto.subtle;
+  fewer = spyOn(crypto.subtle, "deriveBits").mockImplementation((how, ...rest) => {
+    expect([1000, 600_000]).toContain(how.iterations);
+    return deriveBits.call(crypto.subtle, { ...how, iterations: 1000 }, ...rest);
+  });
   saved = NAMES.map((name) => process.env[name]);
-  const { privateKey } = await crypto.subtle.generateKey({ name: "ECDSA", namedCurve: "P-256" }, true, ["sign", "verify"]);
-  const { kty, crv, x, y, d } = await crypto.subtle.exportKey("jwk", privateKey);
   Object.assign(process.env, {
     ONE_TIME_PASSWORD_HASH: `pbkdf2-sha256:1000:00ff:${pbkdf2Sync(ONE_TIME, Buffer.from("00ff", "hex"), 1000, 32, "sha256").toString("hex")}`,
     SERVER_TOKEN_KEY: JSON.stringify({ kty, crv, x, y, d, kid: "key-1" }),
@@ -28,7 +34,10 @@ beforeEach(async () => {
   delete process.env.SERVER_PASSWORD_HASH;
   world = backend();
 });
-afterEach(() => NAMES.forEach((name, i) => { if (saved[i] === undefined) delete process.env[name]; else process.env[name] = saved[i]; }));
+afterEach(() => {
+  fewer.mockRestore();
+  NAMES.forEach((name, i) => { if (saved[i] === undefined) delete process.env[name]; else process.env[name] = saved[i]; });
+});
 
 // Convex runs mutations as if one after another; the queue here does the same.
 let line = Promise.resolve();
@@ -51,7 +60,10 @@ test("the one-time password makes the first admin, and is over then", async () =
   expect(await check(" ABCDE fghjk mnpqr 23456 ")).toEqual({ ok: true });
   expect(await open(ONE_TIME)).toEqual({ refused: "wrong" }); // it opens no session
 
+  fewer.mockClear();
   const { session } = await create();
+  // The hash made for the new password is a full one.
+  expect(fewer.mock.calls.map(([{ iterations }]) => iterations)).toContain(600_000);
   expect(await token(session)).toMatchObject({ user: { id: "owner", firstName: "Nora", lastName: "Lind", email: "nora@acme.com" } });
   expect(await check(ONE_TIME)).toEqual({ refused: "done" });
   expect(await create({ email: "eve@evil.com" })).toEqual({ refused: "done" });

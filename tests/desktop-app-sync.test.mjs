@@ -3,14 +3,14 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { createRequire } from "node:module";
-import { able, gitKit } from "./desktop-app-tools.cjs";
+import { able, copied, gitKit } from "./desktop-app-tools.cjs";
 
 // Work on an app never gets lost between a Mac and Casuro. Real git and real bundles; the server is a stand-in with localWork.ts's rules.
 
 const require = createRequire(import.meta.url), electron = path.resolve(import.meta.dir, "../apps/desktop/electron/local-apps");
 const { createSync } = require(path.join(electron, "sync.cjs")), { createGit } = require(path.join(electron, "git.cjs"));
 const it = test.concurrent.skipIf(!able); // each has a server and Macs of its own
-const git = createGit({ kit: gitKit });
+const git = copied(createGit({ kit: gitKit }));
 const ADA = { server: "casuro", person: "ada" }, BEN = { server: "casuro", person: "ben" };
 const no = (code, text = code) => Object.assign(new Error(text), { code });
 const gate = () => { let open; const shut = new Promise((r) => { open = r; }); return { shut, open }; };

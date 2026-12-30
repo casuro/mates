@@ -2,6 +2,7 @@ import { afterAll, beforeAll, expect, setDefaultTimeout, test as one } from "bun
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { load, spawnInside } from "./desktop-inside.mjs";
 
 const electron = path.resolve(import.meta.dir, "../apps/desktop/electron");
 const test = one.concurrent; // each program has a folder of its own
@@ -18,16 +19,37 @@ let free = 6; // programs at a time
 const waiting = [];
 
 /**
- * One turn on a stand-in for the agent's program, `script`. In a process of its own, where `find` can only
- * ever answer with the stand-in: a test must never start the real one, which works on the person's plan.
+ * One turn on a stand-in for the agent's program, `script`. `find` can only ever answer with the stand-in: a test
+ * must never start the real one, which works on the person's plan. What is about processes themselves
+ * (`real`) runs in a process of its own on a real program, and the rest in this one (desktop-inside.mjs).
  */
-async function turn(agent, script, session, all = false) {
+async function turn(agent, script, session, all = false, real = false) {
   return start(agent, script, `.run({
       cwd: ${JSON.stringify(root)}, prompt: "Hi", system: "You are Ada.", session: ${JSON.stringify(session)}, tools: { url: "http://127.0.0.1:1", token: "t" },
       onEvent: (e) => { if (${all} || e.kind === "done") console.log(JSON.stringify(e)); },
-    });`);
+    });`, real);
 }
-async function start(...a) {
+async function start(agent, script, then, real = false) {
+  if (!real) return inside(agent, script, then);
+  return queued(agent, script, then);
+}
+/** The same call on the same script, with nothing started. */
+async function inside(agent, script, then) {
+  const home = fs.mkdtempSync(path.join(root, "home-")), bin = path.join(root, agent), out = [], log = [];
+  const env = { ...process.env, HOME: home, CODEX_HOME: home, CLAUDE_CONFIG_DIR: home };
+  const globals = { process: { ...process, env }, console: { log: (text) => out.push(text), error: (text) => log.push(text) } };
+  const its = load(path.join(electron, `agents/${agent}.cjs`), { also: ["./ended.cjs"], globals, modules: { "node:child_process": { spawn: spawnInside(() => script) }, "./find.cjs": { find: async () => bin } } });
+  let over;
+  const ends = new Promise((r) => { over = r; });
+  // A call prints its answer last; a turn, "done".
+  globals.console.log = (text) => { out.push(text); if (!/^\{"kind":"(?!done")/.test(text)) over(); };
+  new Function("its", "console", `return its${then}`)(its, globals.console);
+  await ends;
+  await new Promise((r) => setTimeout(r, 2)); // what would still be said after the last
+  const said = out.map((l) => JSON.parse(l));
+  return { end: said.at(-1), said, log: log.map((l) => `${l}\n`).join("") };
+}
+async function queued(...a) {
   if (free) free--; else await new Promise((r) => waiting.push(r));
   try { return await ran(...a); } finally { if (waiting.length) waiting.shift()(); else free++; }
 }
@@ -54,7 +76,7 @@ for (const [agent, name] of [["claude", "Claude"], ["codex", "Codex"]]) {
   });
 
   test(`${name}: one that ends without a word is said the same way`, async () => {
-    expect((await turn(agent, "process.exit(3)")).end.error).toBe(`${name} stopped unexpectedly. Send your message again.`);
+    expect((await turn(agent, "process.exit(3)", undefined, false, true)).end.error).toBe(`${name} stopped unexpectedly. Send your message again.`);
   });
 
   test(`${name}: a cause the person can act on keeps its own words`, async () => {
@@ -82,7 +104,7 @@ test("Claude: a conversation that is not there any more is known, from either pl
 
 // ---- what the plan has used
 
-const limits = async (agent, script, after = "undefined") => (await start(agent, script, `.limits(${after}).then((ok) => console.log(JSON.stringify({ ok })), (e) => console.log(JSON.stringify({ error: e.message })));`)).end;
+const limits = async (agent, script, after = "undefined", real = false) => (await start(agent, script, `.limits(${after}).then((ok) => console.log(JSON.stringify({ ok })), (e) => console.log(JSON.stringify({ error: e.message })));`, real)).end;
 /** Answers line by line, as both programs do. `answer` is code with the message as `m`. */
 const talks = (answer) => `
   const out = (o) => console.log(JSON.stringify(o));
@@ -111,7 +133,7 @@ test("a program too old, one that says nothing and one that hangs are said plain
   for (const [agent, name] of [["claude", "Claude"], ["codex", "Codex"]]) {
     expect((await limits(agent, prints(CRASH))).error).toBe(`${name} did not answer. Try again in a minute.`);
     const pid = path.join(root, `pid-${agent}`), hangs = `const c = new AbortController(), t = setInterval(() => { try { if (!require("node:fs").readFileSync(${JSON.stringify(pid)}, "utf8")) return; } catch { return; } clearInterval(t); c.abort(); }, 5); return c.signal;`;
-    expect((await limits(agent, `process.on("SIGTERM", () => {}); setInterval(() => {}, 1000); require("node:fs").writeFileSync(${JSON.stringify(pid)}, String(process.pid));`, `(() => { ${hangs} })()`)).error).toBe(`${name} did not answer. Try again in a minute.`);
+    expect((await limits(agent, `process.on("SIGTERM", () => {}); setInterval(() => {}, 1000); require("node:fs").writeFileSync(${JSON.stringify(pid)}, String(process.pid));`, `(() => { ${hangs} })()`, true)).error).toBe(`${name} did not answer. Try again in a minute.`);
     expect(() => process.kill(Number(fs.readFileSync(pid, "utf8")), 0)).toThrow();
   }
 });
@@ -206,7 +228,7 @@ test("Claude: what still comes out of a turn that was stopped for its tools does
   // Written by a program of its own, so that it arrives after the first message was read and the agent killed, which it waits for.
   const late = JSON.stringify({ type: "result", is_error: false });
   const { end, said } = await turn("claude", `require("node:child_process").spawn("/bin/sh", ["-c", "while kill -0 $PPID 2>/dev/null; do sleep 0.01; done; echo '" + ${JSON.stringify(late)} + "'"], { stdio: ["ignore", "inherit", "ignore"] }).on("spawn", () =>
-    console.log(JSON.stringify({ type: "system", subtype: "init", apiKeySource: "none", tools: ["Bash"], session_id: "s" }))); setTimeout(() => {}, 5000);`, undefined, true);
+    console.log(JSON.stringify({ type: "system", subtype: "init", apiKeySource: "none", tools: ["Bash"], session_id: "s" }))); setTimeout(() => {}, 5000);`, undefined, true, true);
   expect(end.error).toContain("tools a mate may not have (Bash)"); expect(said.length).toBe(1);
 });
 

@@ -28,7 +28,7 @@ const SHA = /^[0-9a-f]{40}$/;
 // As the builder in the cloud signs and leaves out (apps/agents/flue/src/sandboxes/app-project.ts; tests/desktop-local-git.test.mjs holds the two together).
 const { BUILDER_NAME: NAME, BUILDER_EMAIL: MAIL } = require("../instance.cjs");
 const EXCLUDED = [".env", ".env.*", "!.env.example", "node_modules/", ".next/", "*.tsbuildinfo", ".casuro-*", ".clerk/"];
-const SETTINGS = ["core.hooksPath=/dev/null", "core.fsmonitor=false", "core.quotePath=false", "core.autocrlf=false", "commit.gpgSign=false", "gc.auto=0", "merge.conflictStyle=merge", "transfer.fsckObjects=true", "protocol.allow=never", "protocol.file.allow=always"].flatMap((s) => ["-c", s]);
+const SETTINGS = ["core.hooksPath=/dev/null", "core.fsmonitor=false", "core.quotePath=false", "core.autocrlf=false", "commit.gpgSign=false", "gc.auto=0", "maintenance.auto=false", "merge.conflictStyle=merge", "transfer.fsckObjects=true", "protocol.allow=never", "protocol.file.allow=always"].flatMap((s) => ["-c", s]);
 const WHO = { GIT_AUTHOR_NAME: NAME, GIT_AUTHOR_EMAIL: MAIL, GIT_COMMITTER_NAME: NAME, GIT_COMMITTER_EMAIL: MAIL };
 const MARK = /^<<<<<<< /m;
 

@@ -1,5 +1,5 @@
 import { afterAll, expect, test } from "bun:test";
-import { execFile } from "node:child_process";
+import { execFile, execFileSync } from "node:child_process";
 import { cpSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -12,10 +12,17 @@ import { pushToGithub, scrub, startGithubPush } from "../apps/agents/flue/src/sa
 // fake ticket and record. Each test has its own, so they run side by side.
 
 const root = mkdtempSync(join(tmpdir(), "apps-github-test-"));
-afterAll(() => rmSync(root, { recursive: true, force: true }));
+// git itself: macOS's /usr/bin/git looks it up again at every call.
+const savedPath = process.env.PATH;
+process.env.PATH = `${execFileSync("git", ["--exec-path"], { encoding: "utf8" }).trim()}:${savedPath}`;
+afterAll(() => {
+  process.env.PATH = savedPath;
+  rmSync(root, { recursive: true, force: true });
+});
 
 const TOKEN = "ghs_testtoken1234567890abcdef";
-const env = { ...process.env, GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
+// Nothing here has to survive a power cut.
+const env = { ...process.env, GIT_CONFIG_COUNT: "1", GIT_CONFIG_KEY_0: "core.fsync", GIT_CONFIG_VALUE_0: "none", GIT_CONFIG_GLOBAL: "/dev/null", GIT_CONFIG_NOSYSTEM: "1" };
 const run = promisify(execFile);
 const git = async (cwd, ...args) =>
   (await run("git", ["-c", "user.name=Test", "-c", "user.email=t@example.com", ...args], { cwd, env, encoding: "utf8" })).stdout.trim();
@@ -26,7 +33,7 @@ mkdirSync(empty);
 await git(empty, "init", "-q", "--bare", "-b", "main", "--template=", "remote.git");
 await git(empty, "init", "-q", "-b", "main", "--template=", "work");
 for (const config of ["remote.git/config", "work/.git/config"]) {
-  writeFileSync(join(empty, config), "[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n[receive]\n\tautogc = false\n", { flag: "a" });
+  writeFileSync(join(empty, config), "[gc]\n\tauto = 0\n[maintenance]\n\tauto = false\n[receive]\n\tautogc = false\n[core]\n\tfsync = none\n", { flag: "a" });
 }
 
 let n = 0;
@@ -56,15 +63,15 @@ function world() {
     log: () => undefined,
     tmpRoot: tmp,
   });
-  const remoteHead = (ref = "refs/heads/main") => git(remote, "rev-parse", ref);
+  // A ref by its plain name is a file of its own here: read without starting git.
+  const remoteHead = async (ref = "refs/heads/main") => (ref.includes("^") ? await git(remote, "rev-parse", ref) : readFileSync(join(remote, ref), "utf8").trim());
   return { work, remote, tmp, commit, deps, recorded, remoteHead };
 }
 
 test.concurrent("the first push fills an empty repository, a later commit follows, and nothing is left behind", async () => {
   const w = world();
   const first = await w.commit("README.md", "hello\n");
-  await w.commit("app.ts", "export {}\n");
-  const head = await git(w.work, "rev-parse", "HEAD");
+  const head = await w.commit("app.ts", "export {}\n");
 
   expect(await pushToGithub("app1", w.deps())).toEqual({ ok: true, commit: head });
   expect(await w.remoteHead()).toBe(head);

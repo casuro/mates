@@ -1,7 +1,7 @@
 // The test route that answers one mate number on OpenAI's GPT-Live with no
 // LiveKit in the call (apps/agents/phone/src/openai-sip), against a stand-in for OpenAI, Convex and
 // the mate. The webhook is a real HTTP request with a real signature.
-import { afterEach, expect, test } from "bun:test";
+import { afterEach, beforeEach, expect, jest, test } from "bun:test";
 import { createHash, createHmac, generateKeyPairSync, sign as signBytes } from "node:crypto";
 import { decide, handleCall, notConnected, rungNumber, ROOM_PREFIX, TIMES } from "../apps/agents/phone/src/openai-sip/call.ts";
 import { logLine } from "../apps/agents/phone/src/openai-sip/log.ts";
@@ -34,6 +34,23 @@ const sign = (body, { id = "wh_1", at = Math.floor(Date.now() / 1000), secret = 
 });
 
 const incomingCall = (body) => readCall(body, SECRET);
+
+// One tick is a millisecond, and comes as soon as the work of the last is
+// done. A test that sends real requests runs on the real clock.
+let clockOn = false;
+function fastClock() {
+  jest.useFakeTimers();
+  clockOn = true;
+  // It stops at the 5 s a test may take, so what never comes still fails.
+  const end = Date.now() + 5_000;
+  const tick = () => { if (clockOn && Date.now() < end) { jest.advanceTimersByTime(1); setImmediate(tick); } };
+  setImmediate(tick);
+}
+function realClock() {
+  clockOn = false;
+  jest.useRealTimers();
+}
+beforeEach(fastClock);
 
 const until = async (what, ms = 1_500) => {
   const began = Date.now();
@@ -110,9 +127,11 @@ async function ringing(options, times = FAST) {
 
 const servers = [];
 afterEach(async () => {
+  realClock();
   for (const s of servers.splice(0)) await s.stop();
 });
 async function serve(w, more = {}, api) {
+  realClock();
   const running = sipTestServer({ numbers: [NUMBER], apiKey: "sk", webhookSecret: SECRET, agentSecret: "glue", trunks: { telnyx: { url: "sips:t", username: "u", password: "p" } }, ...more }, w, api);
   servers.push(running);
   await new Promise((resolve) => running.server.listen(0, "127.0.0.1", resolve));

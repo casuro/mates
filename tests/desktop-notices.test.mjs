@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, test } from "bun:test";
 import { createGiven } from "../apps/desktop/electron/cloud/given.cjs";
 import { createNotices } from "../apps/desktop/electron/notices.cjs";
+import { quickClock } from "./desktop-quick-clock.mjs";
 
+quickClock();
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 describe("the notifications of this Mac", () => {

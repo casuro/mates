@@ -3,10 +3,12 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import os from "node:os";
 import path from "node:path";
+import { load, spawnInside } from "./desktop-inside.mjs";
 
 // Stand-ins only: a test must never start the real programs, which work on the person's plan.
 const file = path.resolve(import.meta.dir, "../apps/desktop/electron/mac-plans.cjs");
 const { createMacPlans, read, clock } = createRequire(import.meta.url)(file);
+const inside = load(file, { modules: { "node:child_process": { spawn: spawnInside((bin) => (bin === program("claude") ? CLAUDE : CODEX)) } } }).createMacPlans; // the same scripts, without a process for each
 
 let root, plans, home, app, timers;
 beforeEach(() => {
@@ -97,8 +99,8 @@ const log = (is) => (fs.existsSync(path.join(root, "log")) ? fs.readFileSync(pat
 async function until(what, ms = 5000) { const end = Date.now() + ms; for (;;) { const v = what(); if (v) return v; if (Date.now() > end) throw new Error("It did not come."); await Bun.sleep(10); } }
 
 let to;
-async function open(on, model = "m") {
-  plans ??= createMacPlans({ claude: () => program("claude"), codex: async () => program("codex"), dir: path.join(root, "run") });
+async function open(on, model = "m", create = inside) {
+  plans ??= create({ claude: () => program("claude"), codex: async () => program("codex"), dir: path.join(root, "run") });
   return (to = await plans.open({ on, model }));
 }
 const ask = (text, { system = "RULES", stream = false, token = to.token, signal, content = text } = {}) => fetch(`${to.baseUrl}/chat/completions`, {
@@ -140,7 +142,7 @@ for (const [on, name, plan] of [["claude", "Claude Code", "Claude"], ["codex", "
   });
 
   test(`${name}: what goes wrong is one sentence, and the next request works`, async () => {
-    await open(on);
+    await open(on, "m", on === "codex" ? createMacPlans : inside);
     const at = resetsTonight();
     const said = async (text) => { const res = await ask(text, { stream: true }); return [res.status, (await res.json()).error.message]; };
     expect(await said("limit")).toEqual([403, `Your ${plan} plan has reached its limit until ${clock(at)}.`]);
@@ -153,7 +155,7 @@ for (const [on, name, plan] of [["claude", "Claude Code", "Claude"], ["codex", "
   });
 
   test(`${name}: everything ends with close, and with the app`, async () => {
-    await open(on);
+    await open(on, "m", createMacPlans);
     await ask("step");
     await plans.close();
     const alive = (pid) => { try { process.kill(pid, 0); return true; } catch { return false; } };
