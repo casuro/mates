@@ -56,6 +56,8 @@ type Session = {
   user: OwnerUser | null;
   getToken: (options?: TokenOptions) => Promise<string | null>;
   signIn: (password: string, email?: string) => Promise<string | null>;
+  /** Whether the password was typed on this very page: gone once it is loaded anew. */
+  typed: boolean;
   reload: () => Promise<unknown>;
   /** Whether one's own profile is open (components/team/account-dialog.tsx). */
   profile: boolean;
@@ -73,6 +75,7 @@ function useSession(): Session {
 export function ClerkProvider({ children }: { children: ReactNode; publishableKey?: string; appearance?: unknown }) {
   const [state, setState] = useState<{ isLoaded: boolean; user: OwnerUser | null }>({ isLoaded: false, user: null });
   const [profile, setProfile] = useState(false);
+  const [typed, setTyped] = useState(false);
   const answer = useRef<Answer | null>(null);
   const asking = useRef<Promise<Answer | null> | null>(null);
 
@@ -111,6 +114,8 @@ export function ClerkProvider({ children }: { children: ReactNode; publishableKe
     async (password: string, email?: string) => {
       const response = await fetch(ADDRESS, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: email || undefined, password }) });
       if (!response.ok) return ((await response.json().catch(() => null)) as { error?: string } | null)?.error ?? "Something went wrong. Try again.";
+      // Before the page behind the form is drawn, which may read it.
+      setTyped(true);
       await load();
       return null;
     },
@@ -122,7 +127,7 @@ export function ClerkProvider({ children }: { children: ReactNode; publishableKe
     window.location.assign(options?.redirectUrl ?? "/");
   }, []);
 
-  const session = useMemo(() => ({ ...state, getToken, signIn, signOut, reload: load, profile, setProfile }), [state, getToken, signIn, signOut, load, profile]);
+  const session = useMemo(() => ({ ...state, getToken, signIn, typed, signOut, reload: load, profile, setProfile }), [state, getToken, signIn, typed, signOut, load, profile]);
   return <SessionContext.Provider value={session}>{children}</SessionContext.Provider>;
 }
 
@@ -149,6 +154,9 @@ export function useProfile() {
 
 /** For the sign-in form: resolves to what went wrong, or null once signed in. */
 export const usePasswordSignIn = () => useSession().signIn;
+
+/** Whether whoever is signed in typed their password on this page just now. */
+export const useJustTyped = () => useSession().typed;
 
 /** Asks again who is signed in, after a sign-in that did not go through usePasswordSignIn. */
 export const useReloadSession = () => useSession().reload;

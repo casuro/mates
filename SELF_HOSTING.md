@@ -176,8 +176,8 @@ this server. It needs an `https://` address, for the app and for Convex: see
 2. In the web app on a computer, open Settings > iPhone app and point the phone's
    camera at the code. On the phone itself, the same page has a button. Or choose your
    own server in the app and type the address.
-3. The app opens your server's sign-in page. Sign in as you do on the web, and press
-   **Continue**.
+3. The app opens your server's sign-in page. Sign in as you do on the web. If you are
+   signed in there already, or come by your team's provider, press **Continue**.
 
 Whoever takes up an invitation is shown the same code at the end.
 
