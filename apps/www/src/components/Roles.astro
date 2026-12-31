@@ -1,0 +1,30 @@
+---
+// One canvas per role, each designed for its own work: what someone asks, the work, and what comes out. They are in roles/.
+import Assistants from "./roles/assistants.astro";
+import Chiefs from "./roles/chiefs.astro";
+import Creators from "./roles/creators.astro";
+import Marketing from "./roles/marketing.astro";
+import Operations from "./roles/operations.astro";
+import Owners from "./roles/owners.astro";
+import Recruitment from "./roles/recruitment.astro";
+import Venture from "./roles/venture.astro";
+const ROLES = [
+  { id: "recruitment", name: "Recruitment", Canvas: Recruitment },
+  { id: "operations", name: "Operations", Canvas: Operations },
+  { id: "marketing", name: "Marketing", Canvas: Marketing },
+  { id: "assistants", name: "Executive assistants", Canvas: Assistants },
+  { id: "chiefs", name: "Chiefs of staff", Canvas: Chiefs },
+  { id: "venture", name: "Venture capital", Canvas: Venture },
+  { id: "owners", name: "Business owners", Canvas: Owners },
+  { id: "creators", name: "Creators", Canvas: Creators },
+];
+---
+<section class="jobs col" data-tabs>
+  <h2>The whole job, handed over</h2>
+  <div class="row" role="tablist" aria-label="Roles">
+    {ROLES.map((r, i) => <button type="button" role="tab" id={`tab-${r.id}`} aria-controls={`view-${r.id}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>{r.name}</button>)}
+  </div>
+  <div class="views">
+    {ROLES.map(({ id, Canvas }, i) => <div role="tabpanel" id={`view-${id}`} aria-labelledby={`tab-${id}`} class={i === 0 ? "on" : ""}><Canvas /></div>)}
+  </div>
+</section>

@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../clock.js"></script>
+<script>if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.dataset.theme = "dark";</script>
+<style>html[data-theme="dark"] { background: #151515; color-scheme: dark; }</style>
+<meta name="viewport" content="width=device-width">
+<title>This week</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="week.css">
+</head>
+<body>
+<header>
+  <h1>This week</h1>
+  <nav><svg width="20" height="20" viewBox="0 0 20 20"><path d="M12 5.5 7.5 10l4.5 4.5"/></svg><b>January 2027</b><svg width="20" height="20" viewBox="0 0 20 20"><path d="M8 5.5 12.5 10 8 14.5"/></svg></nav>
+</header>
+<div id="days"></div>
+<div id="week"></div>
+<script type="module" src="week.js"></script>
+</body>
+</html>

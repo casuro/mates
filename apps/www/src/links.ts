@@ -5,3 +5,6 @@ export const IPHONE = "https://apps.apple.com/app/id6839016612";
 export const GITHUB = "https://github.com/casuro/mates";
 export const PRIVACY = "/privacy";
 export const TERMS = "/terms";
+export const CASURO = "https://casuro.ai";
+export const X = "https://x.com/casuroai";
+export const LINKEDIN = "https://www.linkedin.com/company/casuro-ai";

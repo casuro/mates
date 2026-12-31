@@ -5,45 +5,34 @@ import font from "@fontsource-variable/funnel-sans/files/funnel-sans-latin-wght-
 import Buttons from "../components/Buttons.astro";
 import Foot from "../components/Foot.astro";
 import Paint from "../components/Paint.astro";
+import Roles from "../components/Roles.astro";
 import Top from "../components/Top.astro";
 import { GITHUB, IPHONE } from "../links";
 
 const title = "Mates: AI teammates for small teams";
-const description = "Give a mate a job in a chat. It does the work, and asks before it sends. For Mac, the browser and iPhone.";
-const TABS = [
-  { id: "chat", name: "Chat", alt: "Otto has compared three flour suppliers for a bakery and is preparing the order. The other mates and the apps are in a list beside the chat." },
-  { id: "computer", name: "Its computer", alt: "June books a market pitch in her own browser, beside the chat." },
-  { id: "board", name: "Board", alt: "A board with cards for people and mates. One card waits for a yes." },
-  { id: "apps", name: "Apps", alt: "An order list for a bakery, made in a chat." },
-  { id: "call", name: "Calls", alt: "A call with Nora about a cake order, with the words on the screen." },
-];
+const description = "Mates do your team's work with the Claude, ChatGPT, Grok Bot and Muse subscriptions you already have. Free and open source.";
 const POINTS = [
-  { id: "pt-ask", name: "Ask in a chat", line: "Say what you need, as you would to a colleague.", alt: "Otto has compared flour suppliers and is preparing the first order." },
-  { id: "pt-yes", name: "Have the last word", line: "A mate shows you the email before it goes.", alt: "Mila has written an invoice reminder and asks before sending it." },
-  { id: "pt-routine", name: "Hand over the routine", line: "Every weekday at nine, or whenever you like.", alt: "The routines of a mate, each with its time." },
-];
-const JOBS = [
-  { id: "j-follow", small: "pt-yes", name: "Follow-ups", line: "It writes the reminder, attaches the invoice and waits for your yes.", ground: "sea", alt: "A reminder to a late customer, ready to send.", icon: "M4 6h16v12H4zM4 7l8 6 8-6" },
-  { id: "j-book", small: "t-computer-s", name: "Bookings", line: "It opens the website, picks a place and fills in the form.", ground: "sky", alt: "June books a market pitch in her own browser.", icon: "M5 6h14v14H5zM5 10h14M9 3v4M15 3v4" },
-  { id: "j-buy", small: "pt-ask", name: "Ordering", line: "It compares the suppliers and gets the order ready.", ground: "dawn", alt: "Otto compares three flour suppliers.", icon: "M6 8h12l1 12H5zM9 8a3 3 0 0 1 6 0" },
-  { id: "j-orders", small: "t-apps-s", name: "Small tools", line: "Describe a list or a form, and it builds one for the team.", ground: "meadow", alt: "An order list for a bakery, made in a chat.", icon: "M4 5h16v14H4zM4 10h16M10 10v9" },
-  { id: "j-routine", small: "pt-routine", name: "Daily checks", line: "It looks every morning and tells you what changed.", ground: "dusk", alt: "Mila's routines, each with its time.", icon: "M12 4a8 8 0 1 0 0 16 8 8 0 0 0 0-16M12 8v4l3 2" },
-  { id: "j-calendar", small: "f-wing", name: "On your screen", line: "Wingmate works in the app in front of you, while you talk.", ground: "sky", alt: "Wingmate adds an oven repair to a calendar.", icon: "M6 4l12 7-5 1.5-2 5.5z" },
+  { id: "pt-wingmate", ground: "field", name: "Free, open source Skydive alternative", line: "Say it, and Wingmate clicks and types on your Mac.", high: 1000, alt: "Someone says: Book Sam for Friday at ten, and send an email. The interview is in the calendar and the email is sent." },
+  { id: "pt-plans", ground: "highway", name: "All your subscriptions in one place", line: "Get more from the AI you already pay for. Your data stays yours.", high: 980, alt: "Claude and ChatGPT models in one list, with how much of each plan is used." },
+  { id: "pt-anywhere", ground: "away", name: "Your mates, wherever you are", line: "On your Mac, in the cloud, or both. They are there when you are.", high: 980, alt: "Choosing where a mate runs: Dynamic, this Mac or the cloud." },
 ] as const;
-const AIS = [["anthropic", "Claude"], ["openai", "ChatGPT"], ["google", "Gemini"], ["x-ai", "Grok"], ["meta", "Meta"], ["moonshotai", "Kimi"], ["qwen", "Qwen"], ["z-ai", "GLM"], ["grok-bot", "Grok Bot"], ["muse", "Muse"]];
-const MORE = [
-  { src: "/img/grid/board.webp", name: "Board", line: "Give a card to a person or to a mate." },
-  { src: "/img/grid/call.webp", name: "Calls", line: "Talk to a mate, and read along." },
-  { src: "/img/grid/split.webp", name: "Side by side", line: "Keep two mates open in one window." },
-  { src: "/img/grid/notes.webp", name: "Notes", line: "A mate remembers, and you can read what." },
-  { src: "/img/f-switch.webp", name: "Any AI, any time", line: "Change it in the middle of a chat." },
-  { src: "/img/f-usage.webp", name: "What is left", line: "See how much of your plan you have used." },
-  { src: "/img/grid/apps.webp", name: "Small apps", line: "A list or a form, made in a chat." },
-  { src: "/img/f-computer.webp", name: "Its own browser", line: "Watch it work, and take over when you want." },
+// The first five work today; the others are the README's "Coming soon".
+const AIS = [["claude.svg", "Claude"], ["openai.svg", "ChatGPT"], ["grok-bot.svg", "Grok Bot"], ["muse.webp", "Muse"], ["openai.svg", "Dots"], ["soon/grok.webp", "Grok"], ["soon/cursor.webp", "Cursor"], ["soon/github-copilot.webp", "GitHub Copilot"], ["soon/muse-code.webp", "Muse Code"], ["soon/deepseek-harness.webp", "DeepSeek Harness"], ["soon/zcode.webp", "ZCode"], ["soon/opencode.webp", "OpenCode"], ["soon/mimo-code.webp", "MiMo Code"], ["soon/minimax-code.webp", "MiniMax Code"], ["soon/amp.webp", "Amp"], ["soon/openclaude.webp", "OpenClaude"], ["soon/antigravity.webp", "Antigravity"], ["soon/pi.webp", "Pi"], ["soon/oh-my-pi.webp", "oh-my-pi"], ["soon/hermes-agent.webp", "Hermes Agent"], ["soon/devin.webp", "Devin"], ["soon/goose.webp", "Goose"], ["soon/auggie.webp", "Auggie"], ["soon/autohand-code.webp", "Autohand Code"], ["soon/crush.webp", "Crush"], ["soon/cline.webp", "Cline"], ["", "CodeBuddy"], ["soon/freebuff.webp", "Freebuff"], ["soon/command-code.webp", "Command Code"], ["soon/continue.webp", "Continue"], ["soon/droid.webp", "Droid"], ["soon/kilo-code.webp", "Kilo Code"], ["soon/kimi-code.webp", "Kimi Code"], ["soon/kiro.webp", "Kiro"], ["soon/mistral-vibe.webp", "Mistral Vibe"], ["soon/qoder.webp", "Qoder"], ["soon/qwen-code.webp", "Qwen Code"], ["soon/rovo-dev.webp", "Rovo Dev"], ["soon/prime-agent.webp", "Prime Agent"], ["soon/ante.webp", "Ante"], ["soon/aider.webp", "Aider"], ["soon/reasonix.webp", "Reasonix"], ["soon/openclaw.webp", "OpenClaw"], ["soon/trae.webp", "TRAE"]];
+// Read on each maker's own pages on 30 December 2026. true: yes. false: not found there. Words: yes, with that limit.
+const APPS = [["/icon.png", "Mates"], ["/ai/codex.svg", "Codex"], ["/ai/claude-code.svg", "Claude Code"], ["/ai/openclaw.svg", "OpenClaw"], ["/ai/manus.svg", "Manus"], ["/ai/grok-bot.svg", "Grok Bot"]];
+const COMPARE: [string, ...(boolean | string)[]][] = [
+  ["Hands work to Grok Bot, Muse and Dots", true, false, false, "Coding agents", false, false],
+  ["A board for people and AI", true, false, false, "If you turn it on", false, false],
+  ["Clicks and types on your Mac as you talk", true, "With Skydive", "Dictation", "If you set it up", "From your phone", false],
+  ["Uses the AI subscriptions you already pay for", "On your Mac", "ChatGPT only", "Claude only", true, false, "Grok only"],
+  ["Lets you choose between AI makers", true, "In a settings file", false, true, "Own key, beta", false],
+  ["Open source", true, "In part", false, true, false, false],
+  ["Runs on your own server", true, "In a terminal", "In a terminal", true, false, false],
+  ["Works while your computer is off", "Server or cloud", true, true, "On a server", true, true],
 ];
 const FAQ = [
   ["What is a mate?", "An AI teammate with its own chat, notes and browser. You say what you need, and it does the work."],
-  ["Do I need to buy an AI plan?", "On your Mac, mates use the Claude or ChatGPT plan you already have."],
+  ["Do I need a new AI subscription?", "On your Mac, mates use the Claude or ChatGPT subscription you already have."],
   ["Will it send things without asking?", "It asks first. You can let a mate ask less once you trust it."],
   ["Where are my chats and files?", "On your Mac, in a folder you can open. If you use your own server or our cloud, they are kept there."],
   ["Does it work on Windows?", "Yes, in the browser. The app is for Macs with Apple silicon, and for iPhone."],
@@ -67,6 +56,9 @@ const FAQ = [
     <meta property="og:title" content={title} />
     <meta property="og:description" content={description} />
     <meta property="og:image" content="https://getmates.co/og.jpg" />
+    <meta property="og:image:width" content="2400" />
+    <meta property="og:image:height" content="1260" />
+    <meta property="og:image:alt" content="Turn your AI subscriptions into teammates. The Mates app, where Otto has made a café's job page and asks to publish it." />
     <meta name="twitter:card" content="summary_large_image" />
   </head>
   <body>
@@ -74,66 +66,40 @@ const FAQ = [
 
     <main>
       <section class="hero col">
-        <h1>Hand it to a mate</h1>
-        <p class="lead">AI teammates for small teams. They do the work, and ask before they send.</p>
+        <h1>Turn your AI subscriptions into teammates</h1>
+        <p class="lead">Mates do your team's work with the <span class="plans" role="img" aria-label="Claude, ChatGPT, Grok Bot and Muse">{AIS.slice(0, 4).map(([logo]) => <img src={`/ai/${logo}`} alt="" width="20" height="20" />)}</span> you already pay for.</p>
         <Buttons />
         <p class="note">For Macs with Apple silicon. Also on <a href={IPHONE}>iPhone</a>.</p>
       </section>
 
-      <section class="stage" data-tabs data-auto aria-label="What Mates looks like">
-        <div class="bar" role="tablist" aria-label="Parts of the app">
-          {TABS.map((t, i) => <button type="button" role="tab" id={`tab-${t.id}`} aria-controls={`view-${t.id}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}>{t.name}</button>)}
-        </div>
-        <Paint name="dawn" first sizes="(max-width: 640px) 200vw, 100vw">
-          <img class="peek" src="/img/phone.webp" alt="" width="868" height="1824" />
-          <div class="window">
-            {TABS.map((t, i) => (
-              <picture role="tabpanel" id={`view-${t.id}`} aria-labelledby={`tab-${t.id}`} class={i === 0 ? "on" : ""}>
-                <source media="(max-width: 640px)" srcset={`/img/t-${t.id}-s.webp`} />
-                <img src={`/img/t-${t.id}.webp`} alt={t.alt} width="2620" height="1440" loading={i === 0 ? "eager" : "lazy"} />
-              </picture>
-            ))}
-          </div>
-        </Paint>
+      <section class="film" aria-label="A cafe owner's week with Mates">
+        <iframe src="/film/index.html" title="A cafe owner asks Wingmate what is on, her mate Otto hires a weekend barista, and she gets nine hours back."></iframe>
       </section>
 
-      <section class="team col">
-        <div class="crew" aria-hidden="true">{["elephant", "red-panda", "penguin", "koala"].map((id) => <img src={`/faces/${id}.webp`} alt="" width="384" height="384" loading="lazy" />)}</div>
-        <div class="panel" data-tabs>
-          <div class="say">
-            <h2>Mates,<br />your AI teammates</h2>
-            <p>Ask them in a chat, or put the job on a schedule.</p>
-            <div class="points" role="tablist" aria-orientation="vertical" aria-label="How mates work">
-              {POINTS.map((t, i) => <button type="button" role="tab" id={`tab-${t.id}`} aria-controls={`view-${t.id}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}><b>{t.name}</b><span>{t.line}</span></button>)}
-            </div>
+      <section class="core col" data-tabs data-auto>
+        <div class="say">
+          <h2>You already pay for AI.<br />Now put it to work.</h2>
+          <p class="lead">Free, open source, and yours to control.</p>
+          <div class="points" role="tablist" aria-orientation="vertical" aria-label="What Mates does">
+            {POINTS.map((t, i) => <button type="button" role="tab" id={`tab-${t.id}`} aria-controls={`view-${t.id}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}><b>{t.name}</b><span>{t.line}</span></button>)}
           </div>
-          <Paint name="meadow" sizes="(max-width: 860px) 100vw, 600px">
-            <div class="window">
-              {POINTS.map((t, i) => <img role="tabpanel" id={`view-${t.id}`} aria-labelledby={`tab-${t.id}`} class={i === 0 ? "on" : ""} src={`/img/${t.id}.webp`} alt={t.alt} width="960" height="980" loading="lazy" />)}
+          <Buttons />
+        </div>
+        <div class="views">
+          {POINTS.map((t, i) => (
+            <div role="tabpanel" id={`view-${t.id}`} aria-labelledby={`tab-${t.id}`} class={i === 0 ? "on" : ""}>
+              <Paint name={t.ground} sizes="(max-width: 860px) 100vw, 640px"><img class="shot" src={`/img/${t.id}.webp`} alt={t.alt} width="960" height={t.high} loading="lazy" /></Paint>
             </div>
-          </Paint>
+          ))}
         </div>
       </section>
 
-      <section class="jobs col" data-tabs>
-        <h2>The whole job, handed over</h2>
-        <div class="row" role="tablist" aria-label="Jobs for a mate">
-          {JOBS.map((t, i) => <button type="button" role="tab" id={`tab-${t.id}`} aria-controls={`view-${t.id}`} aria-selected={i === 0 ? "true" : "false"} tabindex={i === 0 ? 0 : -1}><svg viewBox="0 0 24 24" width="15" height="15" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d={t.icon} /></svg>{t.name}</button>)}
-        </div>
-        {JOBS.map((t, i) => (
-          <div class:list={["job", { on: i === 0 }]} role="tabpanel" id={`view-${t.id}`} aria-labelledby={`tab-${t.id}`}>
-            <div><h3>{t.name}</h3><p>{t.line}</p></div>
-            <Paint name={t.ground} class={t.id === "j-calendar" ? "full" : ""} sizes="(max-width: 860px) 100vw, 800px">
-              <picture><source media="(max-width: 640px)" srcset={`/img/${t.small}.webp`} /><img src={`/img/${t.id}.webp`} alt={t.alt} width="1920" height="1200" loading="lazy" /></picture>
-            </Paint>
-          </div>
-        ))}
-      </section>
+      <Roles />
 
       <section class="plan rule">
-        <h2>Use the plan you have</h2>
-        <p class="lead">On your Mac, mates run on your Claude or ChatGPT plan. In the browser, pick any of these.</p>
-        <ul>{AIS.map(([id, name]) => <li><img src={`/ai/${id}.svg`} alt="" width="16" height="16" loading="lazy" />{name}</li>)}</ul>
+        <h2>Bring your own subscriptions</h2>
+        <p class="lead">Run your mates on Claude or ChatGPT. Connect Grok Bot, Muse and Dots. Switch whenever you like.</p>
+        <ul>{AIS.map(([file, name]) => <li>{file && <img src={`/ai/${file}`} alt="" width="16" height="16" loading="lazy" />}{name}</li>)}</ul>
       </section>
 
       <section class="mobile rule">
@@ -145,29 +111,32 @@ const FAQ = [
         <Paint name="dusk" sizes="(max-width: 860px) 100vw, 600px"><img src="/img/phone.webp" alt="Mila asks on an iPhone whether to send the reminder." width="868" height="1824" loading="lazy" /></Paint>
       </section>
 
-      <section class="more col" id="features">
-        <h2>Everything in one app</h2>
-        <p class="lead">Chats, a board, calls, and the small tools your team asks for.</p>
-        <div class="grid">
-          <article>
-            <video src="/img/wingmate-s-light.mp4" poster="/img/f-wing.webp" muted loop playsinline preload="none" aria-label="Wingmate adds an oven repair to a calendar"></video>
-            <h3>Wingmate</h3>
-            <p>Say it, and it clicks and types on your Mac.</p>
-          </article>
-          {MORE.map((m) => <article><img src={m.src} alt="" width="1200" height="800" loading="lazy" /><h3>{m.name}</h3><p>{m.line}</p></article>)}
+      <section class="compare col" id="features">
+        <h2>How Mates compares</h2>
+        <table>
+          <thead><tr><td></td>{APPS.map(([file, name]) => <th scope="col"><img src={file} alt="" width="28" height="28" loading="lazy" />{name}</th>)}</tr></thead>
+          <tbody>
+            {COMPARE.map(([what, ...cells]) => (
+              <tr><th scope="row">{what}</th>{cells.map((c) => (
+                <td>{typeof c === "string" ? c : c ? <svg viewBox="0 0 24 24" role="img" aria-label="Yes"><path d="m5.5 12.5 4.3 4.3 8.7-9.3" /></svg> : <i role="img" aria-label="Not found" />}</td>
+              ))}</tr>
+            ))}
+          </tbody>
+        </table>
+      </section>
+      <section class="data">
+        <div class="col">
+          <h2>Your data,<br />where you want it</h2>
+          <p class="lead">Mates is <a href={GITHUB}>open source</a>. Pick the place that suits you, and change it later.</p>
+          <dl>
+            <div><dt>On your Mac</dt><dd>Chats, notes and files in a folder you can open.</dd></div>
+            <div><dt>On your own server</dt><dd>Run it yourself, with your own keys.</dd></div>
+            <div><dt>In our cloud</dt><dd>Nothing to set up. Open it in the browser.</dd></div>
+          </dl>
         </div>
       </section>
 
-      <section class="data col">
-        <div class="two"><h2>Your data,<br />where you want it</h2><p class="lead">Mates is <a href={GITHUB}>open source</a>. Pick the place that suits you, and change it later.</p></div>
-        <dl>
-          <div><dt>On your Mac</dt><dd>Chats, notes and files in a folder you can open.</dd></div>
-          <div><dt>On your own server</dt><dd>Run it yourself, with your own keys.</dd></div>
-          <div><dt>In our cloud</dt><dd>Nothing to set up. Open it in the browser.</dd></div>
-        </dl>
-      </section>
-
-      <section class="faq rule">
+      <section class="faq col">
         <h2>Questions</h2>
         <div>{FAQ.map(([q, a]) => <details name="faq"><summary>{q}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><p>{a}</p></details>)}</div>
       </section>
@@ -187,11 +156,17 @@ const FAQ = [
         const tabs = [...root.querySelectorAll<HTMLButtonElement>("[role=tab]")], views = tabs.map((t) => document.getElementById(t.getAttribute("aria-controls")!)!);
         let now = 0;
         const pick = (at: number) => {
+          const last = now;
           now = (at + tabs.length) % tabs.length;
+          if (now === last) return;
           tabs.forEach((t, i) => { t.setAttribute("aria-selected", String(i === now)); t.tabIndex = i === now ? 0 : -1; });
-          views.forEach((v, i) => v.classList.toggle("on", i === now));
-          const next = views[(now + 1) % views.length];
-          for (const v of [views[now], next]) (v instanceof HTMLImageElement ? v : v.querySelector("picture img") as HTMLImageElement).loading = "eager";
+          views.forEach((v, i) => { v.classList.remove("on"); v.classList.toggle("prev", i === last); });
+          views[now].parentElement!.classList.toggle("down", now > last);
+          void views[now].offsetWidth; // Start from hidden, also when going straight back to the last one.
+          views[now].classList.add("on");
+          for (const v of [views[now], views[(now + 1) % views.length]]) v.querySelectorAll("img").forEach((img) => { img.loading = "eager"; });
+          const row = tabs[now].parentElement!;
+          row.scrollTo({ left: tabs[now].offsetLeft - (row.clientWidth - tabs[now].offsetWidth) / 2, behavior: calm.matches ? "auto" : "smooth" });
         };
         const stop = () => root.classList.remove("auto");
         tabs.forEach((t, i) => {
@@ -202,15 +177,18 @@ const FAQ = [
             e.preventDefault(); stop(); pick(to); tabs[now].focus();
           });
         });
+        // What moves in a tab waits until it is on the screen.
+        new IntersectionObserver(([e]) => root.classList.toggle("seen", e.isIntersecting), { threshold: 0.4 }).observe("auto" in root.dataset ? root : views[0].parentElement!);
         // The tabs go on by themselves when the line under the open one is full. CSS holds the line under a pointer and off the screen.
         if (!("auto" in root.dataset) || calm.matches) continue;
         root.classList.add("auto");
         root.addEventListener("focusin", stop);
         root.addEventListener("animationend", (e) => { if (e.animationName === "fill" && root.classList.contains("auto")) pick(now + 1); });
-        new IntersectionObserver(([e]) => root.classList.toggle("seen", e.isIntersecting), { threshold: 0.4 }).observe(root);
       }
-      const video = document.querySelector("video")!;
-      new IntersectionObserver(([e]) => { if (e.isIntersecting && !calm.matches) video.play().catch(() => {}); else video.pause(); }, { threshold: 0.3 }).observe(video);
+      // The bar at the top goes dark while the dark section is under it.
+      const bar = document.querySelector("header")!, under = () => { const r = document.querySelector(".data")!.getBoundingClientRect(), y = bar.offsetHeight / 2; bar.classList.toggle("dark", r.top <= y && r.bottom > y); };
+      addEventListener("scroll", under, { passive: true });
+      under();
     </script>
   </body>
 </html>

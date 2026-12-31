@@ -1,0 +1,203 @@
+---
+// Creators: a mate takes a file and gives finished work back. Mila's chat in Mates on the web, whose message box takes pictures dropped on it
+// (accept="image/*"; no video). A photograph is dropped, the wish is typed, and the view goes up from the box to what came back.
+// Sizes, colours and words are the app's own (web/src: mate-chat-panel, ai-composer, thread.aui, markdown-text), in the app's pixels times --u.
+// The row that names Mila is the one the chat draws when "Show reasoning" is on (agent-thread, AgentBadge); "Worked for" is the Mac app's alone.
+// Left out of the empty chat: its three suggestions. On a phone, the thinking level.
+// Its last frame is what stands there without motion.
+import Paint from "../Paint.astro";
+const icon = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" } as const;
+const posts = [
+  ["Monday", "Evening round.", "The best half hour of my day happens out here."],
+  ["Tuesday", "Find the ripe one.", "I walked past it twice before I saw it."],
+  ["Wednesday", "Water at dawn, pick at dusk.", "Everything else I learned by getting it wrong."],
+  ["Thursday", "No garden?", "Start with one pot, one plant and your sunniest step."],
+  ["Friday", "What should I plant next?", "Tell me below, and I will show you how it goes."],
+];
+const claude = "M13.827 3.52h3.603L24 20h-3.603l-6.57-16.48zm-7.258 0h3.767L16.906 20h-3.674l-1.343-3.461H5.017l-1.344 3.46H0L6.57 3.522zm4.132 9.959L8.453 7.687 6.205 13.48H10.7z";
+const wave = [28, 96, 192, 96, 28];
+---
+<Paint name="away" class="cn-paint" sizes="(max-width: 860px) 900px, 1330px">
+  <div class="cn" role="img" aria-label="Mates on the web. A photograph is dropped into the message box with the words “Turn this into a week of posts.” Mila answers with five finished posts, Monday to Friday.">
+    <div class="cn-window" aria-hidden="true">
+      <div class="cn-head">
+        <svg viewBox="0 0 256 256" fill="currentColor"><path d="M216 40H40a16 16 0 0 0-16 16v144a16 16 0 0 0 16 16h176a16 16 0 0 0 16-16V56a16 16 0 0 0-16-16ZM40 56h40v144H40Zm176 144H96V56h120Z" /></svg>
+        <i class="cn-rule"></i>
+        <span class="cn-home">Home</span>
+        <svg {...icon} class="cn-next"><path d="m9 18 6-6-6-6" /></svg>
+        <span class="cn-face"><img src="/img/roles/creators-new-mila.webp" alt="" /><img class="cn-busy" src="/img/roles/creators-new-mila-works.webp" alt="" /></span>
+        <b>Mila</b>
+        <svg class="cn-dots" viewBox="0 0 256 256" fill="currentColor"><circle cx="128" cy="128" r="16" /><circle cx="60" cy="128" r="16" /><circle cx="196" cy="128" r="16" /></svg>
+        <svg class="cn-bell" viewBox="0 0 256 256" fill="currentColor"><path d="M221.8 175.94C216.25 166.38 208 139.33 208 104a80 80 0 1 0-160 0c0 35.34-8.26 62.38-13.81 71.94A16 16 0 0 0 48 200h40.81a40 40 0 0 0 78.38 0H208a16 16 0 0 0 13.8-24.06ZM128 216a24 24 0 0 1-22.62-16h45.24A24 24 0 0 1 128 216Zm-80-32c7.7-13.24 16-43.92 16-80a64 64 0 1 1 128 0c0 36.05 8.28 66.73 16 80Z" /></svg>
+      </div>
+
+      <div class="cn-thread">
+        <div class="cn-welcome">
+          <img src="/img/roles/creators-new-mila.webp" alt="" />
+          <p class="cn-tell">Tell Mila what to do</p>
+        </div>
+        <div class="cn-sent">
+          <p>Turn this into a week of posts.</p>
+          <img src="/img/roles/creators-new-photo.webp" alt="" />
+        </div>
+        <div class="cn-who">
+          <span class="cn-face"><img src="/img/roles/creators-new-mila.webp" alt="" /><img class="cn-busy" src="/img/roles/creators-new-mila-works.webp" alt="" /><i><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d={claude} /></svg></i></span>
+          <span><b>Mila</b><small>Assistant · Opus 5.5</small></span>
+        </div>
+        <ul class="cn-posts">
+          {posts.map(([day, a, b], i) => <li style={`--i:${i}`}><strong>{day}: {a}</strong><span> {b}</span></li>)}
+        </ul>
+      </div>
+
+      <div class="cn-box">
+        <div class="cn-chips"><span class="cn-chip"><img src="/img/roles/creators-new-photo-phone.webp" alt="" />evening-garden.jpg<svg {...icon}><path d="M18 6 6 18M6 6l12 12" /></svg></span></div>
+        <div class="cn-card">
+          <p class="cn-hint">Message Mila</p>
+          <p class="cn-typed">Turn this into a week of posts.</p>
+          <div class="cn-keys">
+            <span class="cn-ghost"><svg {...icon}><path d="M5 12h14M12 5v14" /></svg></span>
+            <span class="cn-ghost"><svg {...icon}><circle cx="12" cy="12" r="4" /><path d="M16 8v5a3 3 0 0 0 6 0v-1a10 10 0 1 0-4 8" /></svg></span>
+            <span class="cn-model"><svg viewBox="0 0 24 24" fill="currentColor" fill-rule="evenodd"><path d={claude} /></svg><b>Opus 5.5</b><svg {...icon}><path d="m6 9 6 6 6-6" /></svg></span>
+            <span class="cn-model"><span class="cn-bars">{[20, 40, 60, 80, 100].map((h) => <i style={`height:${h}%`}></i>)}</span>High</span>
+            <span class="cn-round cn-talk"><svg viewBox="0 0 256 256" fill="currentColor">{wave.map((h, i) => <rect x={30 + i * 44} y={128 - h / 2} width="20" height={h} rx="10" />)}</svg></span>
+            <span class="cn-round cn-send"><i></i><svg {...icon} stroke-width="2.25"><path d="m5 12 7-7 7 7M12 19V5" /></svg></span>
+          </div>
+          <div class="cn-drop">Drop files to attach</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="cn-hand" aria-hidden="true">
+      <picture><source media="(max-width: 860px)" srcset="/img/roles/creators-new-photo-phone.webp" /><img src="/img/roles/creators-new-photo.webp" alt="" /></picture>
+      <svg viewBox="0 0 28 40" fill="none"><path d="M3 2.6v27.2l6.5-6.1 4.2 10 4.9-2.1-4.2-9.7h8.8z" fill="#000" stroke="#fff" stroke-width="2" stroke-linejoin="round" /></svg>
+    </div>
+  </div>
+</Paint>
+
+<style>
+  /* --r is the app's rem: its root is 108%. --low is how far down the box lies under the last frame. */
+  .cn { --u: 1.22px; --r: calc(17.28 * var(--u)); --ink: #252525; --dark: #10121a; --top: 1.625rem; --thread: calc(406 * var(--u)); --low: calc(170 * var(--u)); --ease: cubic-bezier(.2, .7, .2, 1);
+    position: absolute; inset: 0; overflow: hidden; border-radius: inherit; color: var(--ink); font-size: calc(14 * var(--u)); line-height: calc(21 * var(--u)); font-weight: 400; letter-spacing: normal; text-align: left; }
+  .cn p, .cn ul { margin: 0; padding: 0; }
+  .cn svg, .cn img { display: block; flex: none; max-width: none; }
+
+  .cn-window { position: absolute; left: 50%; top: var(--top); width: calc(690 * var(--u)); margin-left: calc(-345 * var(--u)); border-radius: 14px; background: #fff; box-shadow: 0 0 0 .5px rgb(10 18 40 / .22), 0 4px 12px rgb(10 18 40 / .08), 0 28px 64px rgb(10 18 40 / .3); }
+
+  .cn-head { display: flex; align-items: center; height: calc(3 * var(--r)); padding-left: var(--r); color: #8e8e8e; }
+  .cn-head > svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); }
+  .cn-head > svg:first-child { margin-left: calc(2 * var(--u)); color: var(--ink); }
+  .cn-rule { width: 1px; height: var(--r); margin: 0 calc(14 * var(--u)) 0 calc(14 * var(--u)); background: #ebebeb; }
+  .cn-home, .cn-head b { font-size: calc(.875 * var(--r)); font-weight: 400; }
+  .cn-head > .cn-next { width: calc(14 * var(--u)); height: calc(14 * var(--u)); margin: 0 calc(9 * var(--u)); }
+  .cn-face { position: relative; width: calc(20 * var(--u)); height: calc(20 * var(--u)); margin-right: calc(8 * var(--u)); }
+  .cn-face img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain; object-position: bottom; }
+  .cn-busy { opacity: 0; }
+  .cn-head b { color: var(--dark); }
+  .cn-head > .cn-dots { width: calc(20 * var(--u)); height: calc(20 * var(--u)); margin-left: calc(10 * var(--u)); color: rgb(16 18 26 / .6); }
+
+  .cn-head > .cn-bell { width: calc(18 * var(--u)); height: calc(18 * var(--u)); margin: 0 calc(1.5 * var(--r)) 0 auto; color: var(--ink); }
+
+  .cn-thread { position: relative; height: var(--thread); padding: 20px calc(1.5 * var(--r)) 0; overflow: hidden; }
+  .cn-welcome { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding-bottom: calc(2 * var(--r)); visibility: hidden; }
+  .cn-welcome img { width: calc(64 * var(--u)); height: calc(64 * var(--u)); object-fit: contain; }
+  .cn .cn-tell { margin-top: var(--r); font-size: calc(1.25 * var(--r)); line-height: 1.4; font-weight: 500; color: var(--dark); }
+
+  .cn-sent { width: fit-content; margin-left: auto; padding: calc(.625 * var(--r)) var(--r); border-radius: calc(14.8 * var(--u)); background: #f0f4f9; color: var(--dark); }
+  .cn-sent img { width: calc(17 * var(--r)); height: auto; margin: calc(.25 * var(--r)) 0; border: 1px solid #ebebeb; border-radius: calc(10.8 * var(--u)); }
+
+  .cn-who { display: flex; align-items: center; gap: calc(.625 * var(--r)); margin: calc(2 * var(--r)) 0 calc(.5 * var(--r)) calc(.5 * var(--r)); }
+  .cn-who .cn-face { width: calc(32 * var(--u)); height: calc(32 * var(--u)); margin: 0; }
+  .cn-who .cn-face i { position: absolute; right: calc(-2 * var(--u)); bottom: calc(-2 * var(--u)); display: grid; place-items: center; width: calc(13 * var(--u)); height: calc(13 * var(--u)); border-radius: 50%; background: #f0f4f9; box-shadow: 0 0 0 calc(2 * var(--u)) #fff; color: var(--dark); }
+  .cn-who i svg { width: calc(8 * var(--u)); height: calc(8 * var(--u)); }
+  .cn-who b, .cn-who small { display: block; line-height: 1.25; }
+  .cn-who b { font-size: calc(.875 * var(--r)); font-weight: 600; color: var(--dark); }
+  .cn-who small { font-size: calc(11 * var(--u)); color: #8e8e8e; }
+  .cn-posts { padding-left: calc(4.25 * var(--r)) !important; list-style: disc; }
+  .cn-posts li + li { margin-top: calc(.25 * var(--r)); }
+  .cn-posts li::marker { color: #8e8e8e; }
+  .cn-posts strong { font-weight: 600; }
+
+  .cn-box { margin: 0 var(--r); padding: calc(.25 * var(--r)) 0 var(--r); position: relative; }
+  .cn-box::before { content: ""; position: absolute; inset: calc(.25 * var(--r)) 0 var(--r); border-radius: calc(22 * var(--u)); background: #f0f4f9; }
+  .cn-card { position: relative; margin: calc(.25 * var(--r)); border-radius: calc(18 * var(--u)); background: #fff; box-shadow: 0 0 0 1px rgb(16 18 26 / .2); font-size: calc(15 * var(--u)); line-height: calc(24.4 * var(--u)); }
+  .cn-hint, .cn-typed { padding: calc(.875 * var(--r)) var(--r) calc(.25 * var(--r)) !important; min-height: calc(56 * var(--u)); box-sizing: border-box; color: rgb(16 18 26 / .35); }
+  .cn-typed { position: absolute; left: 0; top: 0; color: var(--dark); visibility: hidden; white-space: nowrap; }
+  .cn-keys { display: flex; align-items: center; gap: calc(2 * var(--u)); padding: calc(.25 * var(--r)) calc(.5 * var(--r)) calc(.5 * var(--r)); color: rgb(16 18 26 / .55); }
+  .cn-ghost { display: grid; place-items: center; width: calc(2 * var(--r)); height: calc(2 * var(--r)); }
+  .cn-ghost svg { width: var(--r); height: var(--r); }
+  .cn-model { display: flex; align-items: center; gap: calc(.375 * var(--r)); height: calc(2 * var(--r)); padding: 0 calc(.625 * var(--r)); color: rgb(16 18 26 / .7); font-size: calc(.75 * var(--r)); white-space: nowrap; }
+  .cn-model b { font-weight: 500; }
+  .cn-model svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); color: var(--dark); }
+  .cn-model b + svg { width: calc(.75 * var(--r)); height: calc(.75 * var(--r)); opacity: .5; }
+  .cn-bars { display: flex; align-items: flex-end; gap: calc(2 * var(--u)); height: calc(.75 * var(--r)); }
+  .cn-bars i { width: calc(3 * var(--u)); border-radius: 1px; background: var(--dark); }
+  .cn-round { position: relative; flex: none; display: grid; place-items: center; width: calc(1.75 * var(--r)); height: calc(1.75 * var(--r)); border-radius: 50%; }
+  .cn-talk { margin: 0 calc(.375 * var(--r)) 0 auto; background: var(--dark); color: #fff; }
+  .cn-talk svg { width: calc(17 * var(--u)); height: calc(17 * var(--u)); }
+  .cn-send { background: #f0f4f9; color: rgb(16 18 26 / .35); }
+  .cn-send i { position: absolute; inset: 0; border-radius: 50%; background: var(--dark); opacity: 0; }
+  .cn-send svg { position: relative; width: var(--r); height: var(--r); }
+  .cn-drop { position: absolute; inset: 0; display: grid; place-items: center; border: 1px dashed rgb(16 18 26 / .3); border-radius: inherit; background: rgb(255 255 255 / .85); color: rgb(16 18 26 / .7); font-size: calc(.75 * var(--r)); opacity: 0; }
+
+  /* The box grows upwards when it is given something, as the app's does: the thread above gives way. */
+  .cn-chips { position: absolute; left: 0; right: 0; bottom: 100%; height: calc(4 * var(--r)); margin-bottom: calc(-1.75 * var(--r)); padding: calc(.625 * var(--r)) calc(.5 * var(--r)) 0; box-sizing: border-box; display: flex; align-items: flex-start; border-radius: calc(22 * var(--u)) calc(22 * var(--u)) 0 0; background: #f0f4f9; visibility: hidden; }
+  .cn-chip { display: flex; align-items: center; gap: calc(.375 * var(--r)); height: calc(1.75 * var(--r)); padding-left: calc(.5 * var(--r)); border-radius: calc(10.8 * var(--u)); background: #fff; color: rgb(16 18 26 / .75); font-size: calc(.75 * var(--r)); }
+  .cn-chip img { width: var(--r); height: var(--r); border-radius: calc(4 * var(--u)); object-fit: cover; }
+  .cn-chip svg { width: calc(.75 * var(--r)); height: calc(.75 * var(--r)); margin: 0 calc(.5 * var(--r)) 0 calc(.375 * var(--r)); color: rgb(16 18 26 / .35); }
+
+  .cn-hand { position: absolute; left: 50%; top: 50%; width: 0; height: 0; visibility: hidden; --from: -29rem, 6rem; --to: -13rem, 10.25rem; }
+  .cn-hand img { position: absolute; left: -6rem; top: -2.5rem; width: 9.5rem; border-radius: .375rem; opacity: .88; box-shadow: 0 .75rem 1.75rem rgb(20 16 4 / .35); }
+  .cn-hand svg { position: absolute; left: 0; top: 0; width: calc(18 * var(--u)); height: auto; filter: drop-shadow(0 1px 1.5px rgb(0 0 0 / .35)); }
+
+  .cn::after { content: ""; position: absolute; inset: 0; border-radius: inherit; box-shadow: inset 0 0 0 1px rgb(16 18 26 / .09); pointer-events: none; }
+
+  @media (max-width: 1080px) { .cn { --u: 1.1px; } }
+  @media (max-width: 860px) {
+    .cn { --u: 1.06px; --top: 1.5rem; --thread: calc(480 * var(--u)); --low: calc(192 * var(--u)); }
+    .cn-window { left: 1rem; right: 1rem; width: auto; margin: 0; }
+    .cn-thread { padding-inline: var(--r); }
+    .cn-head > .cn-bell { margin-right: calc(1.25 * var(--r)); }
+    .cn-model { padding-inline: calc(.375 * var(--r)); }
+    .cn-model b + svg { display: none; }
+    .cn-model + .cn-model { display: none; }
+    .cn-rule, .cn-home, .cn-head > .cn-next { display: none; }
+    .cn-face { margin-left: calc(12 * var(--u)); }
+    .cn-sent img { width: calc(12 * var(--r)); }
+    .cn-who { margin-top: calc(1.25 * var(--r)); }
+    .cn-posts li:not(:first-child) span { display: none; }
+    .cn-hand { --from: -8rem, 2rem; --to: -5.5rem, 9rem; }
+    .cn-hand img { width: 4.25rem; left: -2.5rem; top: -2.25rem; }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.on) .cn-window { animation: cn-view .6s 2.75s var(--ease) both; }
+    :global(.on) .cn-hand { animation: cn-carry 1.1s var(--ease) both, cn-shown 1.3s linear both; }
+    :global(.on) .cn-hand img { animation: cn-let .12s 1.1s linear both; }
+    :global(.on) .cn-drop { animation: cn-over .5s .65s linear both; }
+    :global(.on) .cn-chips { animation: cn-shown 1.55s 1.15s linear; }
+    :global(.on) .cn-chip { animation: cn-in .12s 1.2s var(--ease) both; }
+    :global(.on) .cn-hint { animation: cn-gone 1.2s 1.5s linear; }
+    :global(.on) .cn-typed { animation: cn-shown 1.2s 1.5s linear, cn-type .85s 1.5s steps(31) both; }
+    :global(.on) .cn-send i { animation: cn-lit 1.55s 1.15s linear; }
+    :global(.on) .cn-send { animation: cn-white 1.55s 1.15s linear; }
+    :global(.on) .cn-welcome { animation: cn-shown 2.7s linear both; }
+    :global(.on) .cn-sent { animation: cn-in .12s 2.7s var(--ease) both; }
+    :global(.on) .cn-busy { animation: cn-lit 2.5s 2.7s linear; }
+    :global(.on) .cn-who { animation: cn-gone 3.35s linear both; }
+    :global(.on) .cn-posts li { animation: cn-write .42s calc(3.6s + .32s * var(--i)) linear both; }
+  }
+  /* A phone's posts run over two lines: each comes whole. */
+  @media (max-width: 860px) and (prefers-reduced-motion: no-preference) { :global(.on) .cn-posts li { animation-name: cn-line; } }
+  @keyframes cn-line { 0%, 99% { visibility: hidden; } }
+  @keyframes cn-view { from { transform: translateY(calc(-1 * var(--low))); } }
+  @keyframes cn-carry { from { transform: translate(var(--from)); } to { transform: translate(var(--to)); } }
+  @keyframes cn-shown { 0%, 99.9% { visibility: visible; } }
+  @keyframes cn-gone { 0%, 99.9% { visibility: hidden; } }
+  @keyframes cn-lit { 0%, 99.9% { opacity: 1; } }
+  @keyframes cn-white { 0%, 99.9% { color: #fff; } }
+  @keyframes cn-let { to { opacity: 0; } }
+  @keyframes cn-over { 0% { opacity: 0; } 30%, 99.9% { opacity: 1; } 100% { opacity: 0; } }
+  @keyframes cn-in { from { opacity: 0; transform: translateY(4px); } }
+  @keyframes cn-type { from { clip-path: inset(0 100% 0 0); } to { clip-path: inset(0); } }
+  @keyframes cn-write { from { visibility: hidden; clip-path: inset(0 100% 0 -2rem); } to { clip-path: inset(0 0 0 -2rem); } }
+</style>

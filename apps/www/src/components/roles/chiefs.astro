@@ -1,0 +1,189 @@
+---
+// Chiefs of staff: a routine. On Friday Otto is asked once; the weekend goes by; on Monday at 8:00 he starts by himself, and the weekly meeting is there.
+// The window is Otto's chat in the Mates app for the Mac, every size, colour and word the app's own (desktop/src: Shell, Chat, Steps, Prose, Prompt; the
+// routine's step from electron/tools.cjs, its line from Chat.tsx), in the app's pixels times --u. What stands there without motion is the last frame.
+import Paint from "../Paint.astro";
+const icon = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" } as const;
+const days = ["Friday", "Saturday", "Sunday", "Monday"], hour = [4, 5, 6, 7, 8], tens = [1, 2, 3, 4, 5, 0, 1, 2, 3, 4, 5, 0], ones = [2, 3, 4, 5, 6, 7, 8, 9, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 0];
+const otto = "/img/roles/chiefs-new-otto.webp";
+---
+<Paint name="sea" class="chn-paint" sizes="(max-width: 860px) 900px, 1330px">
+  <div class="chn" role="img" aria-label="The Mates app. On Friday, Otto is asked to prepare the weekly meeting every Monday at 8. On Monday at 8:00 he does it by himself, and the page is ready.">
+    <div class="chn-night" aria-hidden="true"></div>
+    <div class="chn-clock" aria-hidden="true">
+      <div class="chn-day"><div>{days.map((d) => <span>{d}</span>)}</div></div>
+      <div class="chn-time">
+        <div class="chn-reel"><div>{hour.map((d) => <span>{d}</span>)}</div></div><b>:</b><div class="chn-reel"><div>{tens.map((d) => <span>{d}</span>)}</div></div><div class="chn-reel"><div>{ones.map((d) => <span>{d}</span>)}</div></div>
+        <span class="chn-half"><span class="chn-pm">PM</span><span class="chn-am">AM</span></span>
+      </div>
+    </div>
+
+    <div class="chn-window" aria-hidden="true">
+      <div class="chn-bar">
+        <i class="chn-light" style="--c:#ff5f57"></i><i class="chn-light" style="--c:#febc2e"></i><i class="chn-light" style="--c:#28c840"></i>
+        <b>Mates</b>
+        <svg {...{ ...icon, class: "chn-side" }}><rect x="2.25" y="5.25" width="19.5" height="13.5" rx="3.3" stroke-width="2.1" /><path d="M5.55 5.25H9V18.75H5.55A3.3 3.3 0 0 1 2.25 15.45V8.55A3.3 3.3 0 0 1 5.55 5.25Z" fill="currentColor" stroke="none" /></svg>
+        <div class="chn-tab"><i class="chn-spin"></i><span class="chn-who"><img src={otto} alt="" />Otto</span><svg {...icon}><path d="M18 6 6 18M6 6l12 12" /></svg></div>
+        <svg {...{ ...icon, class: "chn-plus" }}><path d="M5 12h14M12 5v14" /></svg>
+        <span class="chn-split">
+          <svg {...icon}><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" /></svg>
+          <svg {...icon}><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 12h18" /></svg>
+          <svg {...{ ...icon, class: "chn-more" }}><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>
+        </span>
+      </div>
+
+      <div class="chn-chat"><div class="chn-talk">
+        <p class="chn-at">4:12 PM</p>
+        <p class="chn-asked">Every Monday at 8, prepare our weekly meeting.</p>
+        <div class="chn-worked"><img src={otto} alt="" /><span>Worked for 6s</span><svg {...{ ...icon, class: "chn-chevron" }}><path d="m9 18 6-6-6-6" /></svg></div>
+        <div class="chn-steps chn-made"><div class="chn-step"><svg {...icon}><path d="M16 2v3M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935M3 9h9.873M8 2v3" /><circle cx="17" cy="17" r="5" /><path d="M17 15.5v1.7l1 .625" /></svg><span>Made a routine</span> <b>Weekly meeting</b> <span class="chn-cut">every Monday at 8:00 AM</span></div></div>
+        <p class="chn-yes">Done. Every Monday at 8, it will be here.</p>
+
+        <div class="chn-monday">
+          <p class="chn-at">8:00 AM</p>
+          <p class="chn-routine"><svg {...icon}><path d="M16 2v3M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935M3 9h9.873M8 2v3" /><circle cx="17" cy="17" r="5" /><path d="M17 15.5v1.7l1 .625" /></svg><b>Weekly meeting</b></p>
+          <div class="chn-worked"><img src={otto} alt="" /><span class="chn-swap"><span class="chn-w1">Working for 1s</span><span class="chn-w2">Working for 38s</span><span class="chn-w3">Worked for 52s</span></span><svg {...{ ...icon, class: "chn-chevron chn-more-steps" }}><path d="m9 18 6-6-6-6" /></svg></div>
+          <div class="chn-said">
+            <div class="chn-doing"><svg {...icon}><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg><span class="chn-swap"><span class="chn-d1">Looking at mail.google.com</span><span class="chn-d2">Writing a file</span></span></div>
+            <div class="chn-page">
+            <p>The weekly meeting is ready.</p>
+            <ul><li><b>To decide:</b> the second shop</li><li><b>Sales:</b> up 8% from last month</li><li><b>Hiring:</b> two offers are out</li></ul>
+            <div class="chn-acts">
+              <svg {...icon}><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>
+              <svg {...icon}><path d="M20 18v-2a4 4 0 0 0-4-4H4M9 17l-5-5 5-5" /></svg>
+              <svg {...icon}><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path d="M16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728" /></svg>
+              <span>8:00 AM</span>
+            </div>
+            </div>
+          </div>
+        </div>
+      </div></div>
+
+      <div class="chn-prompt"><p>Message Otto</p></div>
+    </div>
+  </div>
+</Paint>
+
+<style>
+  .chn { --u: .0817rem; --v: 387; --ink: #2d2e35; --faint: #5a6274; position: absolute; inset: 0; color: var(--ink); font-size: calc(13 * var(--u)); line-height: calc(20 * var(--u)); font-weight: 400; letter-spacing: normal; }
+  .chn p, .chn b, .chn ul { margin: 0; font-weight: 400; }
+  .chn svg, .chn img { display: block; flex: none; max-width: none; }
+  .chn i { display: block; flex: none; }
+
+  /* The night: only over the painting. */
+  .chn-night { position: absolute; inset: 0; background: linear-gradient(#0a1436, #13305c 55%, #1d2f52); mix-blend-mode: multiply; opacity: 0; }
+
+  .chn-clock { position: absolute; left: 2.8rem; top: 9.75rem; color: #fff; }
+  .chn-day { height: 2.5rem; overflow: hidden; font-size: 2rem; line-height: 2.5rem; font-weight: 500; letter-spacing: -.02em; text-indent: .06em; }
+  .chn-day span, .chn-reel span { display: block; }
+  .chn-day, .chn-reel { display: flex; flex-direction: column; justify-content: flex-end; }
+  .chn-time { display: flex; margin: -.03em 0 0 -.035em; font-size: 11rem; line-height: 1; font-weight: 500; font-variant-numeric: tabular-nums; }
+  .chn-reel { height: 1em; margin-right: -.045em; overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 13%, #000 87%, transparent); mask: linear-gradient(transparent, #000 13%, #000 87%, transparent); }
+  .chn-half { position: relative; align-self: flex-end; margin: 0 0 .75em .35em; font-size: 1.5rem; line-height: 1; font-weight: 500; letter-spacing: 0; }
+  .chn-pm { position: absolute; left: 0; visibility: hidden; }
+  .chn .chn-time b { font-weight: 500; margin-right: -.045em; translate: 0 -.07em; }
+
+  .chn-window { position: absolute; left: 27rem; right: -2rem; top: 1.5rem; bottom: -6rem; padding-right: 2rem; border-radius: 14px 0 0 0; background: #fff; box-shadow: 0 0 0 .5px rgb(10 18 40 / .22), 0 4px 12px rgb(10 18 40 / .08), 0 28px 64px rgb(10 18 40 / .3); }
+
+  .chn-bar { position: relative; display: flex; align-items: center; height: calc(36 * var(--u)); border-bottom: calc(1 * var(--u)) solid #e3e9f1; color: var(--faint); font-size: calc(12 * var(--u)); line-height: calc(16 * var(--u)); }
+  .chn-light { position: absolute; left: calc(13 * var(--u)); top: calc(12 * var(--u)); width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .14); }
+  .chn-light + .chn-light { left: calc(33 * var(--u)); } .chn-light + .chn-light + .chn-light { left: calc(53 * var(--u)); }
+  .chn .chn-bar > b { margin-left: calc(80 * var(--u)); color: #10121a; font-weight: 600; }
+  .chn-side { width: calc(16 * var(--u)); height: calc(16 * var(--u)); margin-left: calc(18 * var(--u)); overflow: visible; }
+  .chn-tab { position: relative; display: flex; align-items: center; width: calc(104 * var(--u)); height: calc(26 * var(--u)); margin-left: calc(14 * var(--u)); padding: 0 calc(11 * var(--u)) 0 calc(9 * var(--u)); border-radius: calc(8 * var(--u)); background: #e6edf5; color: #10121a; }
+  .chn-tab svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); margin-left: auto; color: var(--faint); }
+  .chn-tab img { width: calc(14 * var(--u)); height: calc(14 * var(--u)); border-radius: calc(3.92 * var(--u)); background: #dce6f1; }
+  .chn-who { display: flex; align-items: center; gap: calc(6 * var(--u)); }
+  .chn-spin { position: absolute; left: calc(9 * var(--u)); width: calc(12 * var(--u)); height: calc(12 * var(--u)); border: calc(1.75 * var(--u)) solid rgb(0 146 98 / .25); border-top-color: #009262; border-radius: 50%; visibility: hidden; }
+  .chn-plus { width: calc(14 * var(--u)); height: calc(14 * var(--u)); margin-left: calc(11 * var(--u)); }
+  .chn-split { display: flex; align-items: center; gap: calc(10 * var(--u)); margin-left: auto; padding-right: calc(8 * var(--u)); }
+  .chn-split svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); } .chn-split .chn-more { width: calc(16 * var(--u)); height: calc(16 * var(--u)); margin-left: calc(-1 * var(--u)); }
+
+  /* The conversation is kept at its end. Heights are the app's; --v is how much of it is in sight. */
+  .chn-chat { position: relative; height: calc(var(--v) * var(--u)); overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 calc(14 * var(--u)), #000 calc(100% - 12 * var(--u)), transparent); mask: linear-gradient(transparent, #000 calc(14 * var(--u)), #000 calc(100% - 12 * var(--u)), transparent); }
+  .chn-talk { position: absolute; inset: auto calc(16 * var(--u)) 0; padding: calc(16 * var(--u)) 0 calc(12 * var(--u)); }
+  .chn .chn-at { margin-bottom: calc(12 * var(--u)); text-align: center; font-size: calc(12 * var(--u)); line-height: calc(16 * var(--u)); color: var(--faint); }
+  .chn .chn-asked { width: fit-content; max-width: 80%; margin: 0 0 calc(16 * var(--u)) auto; padding: calc(10 * var(--u)) calc(14 * var(--u)); border: calc(1 * var(--u)) solid #e8edf4; border-radius: calc(14 * var(--u)); background: #f0f4f9; color: #15171f; }
+  .chn-worked { display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(24 * var(--u)); color: var(--faint); font-variant-numeric: tabular-nums; }
+  .chn-worked img { width: calc(24 * var(--u)); height: calc(24 * var(--u)); border-radius: calc(6.72 * var(--u)); background: #dce6f1; }
+  .chn-swap { display: grid; } .chn-swap > * { grid-area: 1/1; } .chn-w1, .chn-w2, .chn-d2 { position: absolute; white-space: nowrap; } .chn-w1, .chn-w2, .chn-d1, .chn-d2 { visibility: hidden; }
+  .chn-chevron { width: calc(12 * var(--u)); height: calc(12 * var(--u)); margin-left: calc(-4 * var(--u)); }
+  .chn-steps { position: relative; margin: calc(7 * var(--u)) 0; }
+  .chn-step { display: flex; align-items: center; gap: calc(6 * var(--u)); height: calc(26 * var(--u)); color: var(--faint); white-space: nowrap; }
+  .chn-step svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); margin: 0 calc(2.5 * var(--u)) 0 calc(.5 * var(--u)); }
+  .chn .chn-step b, .chn .chn-routine b, .chn .chn-said b { font-weight: 500; color: var(--ink); }
+  /* As in the app, the steps of a turn fold away once the next one begins. */
+  .chn-made { height: calc(10 * var(--u)); margin: 0; overflow: hidden; visibility: hidden; }
+  .chn-cut { overflow: hidden; text-overflow: ellipsis; }
+  .chn .chn-yes { margin-bottom: calc(20 * var(--u)); }
+
+  .chn .chn-routine { display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(28 * var(--u)); margin-bottom: calc(16 * var(--u)); }
+  .chn-routine svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); color: var(--faint); }
+  .chn-said { position: relative; margin-top: calc(10 * var(--u)); }
+  .chn-doing { position: absolute; left: 0; top: 0; display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(24 * var(--u)); visibility: hidden; }
+  .chn-doing svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); color: var(--faint); }
+  .chn .chn-said ul { margin-top: calc(8 * var(--u)); padding-left: calc(20 * var(--u)); list-style: disc; }
+  .chn-said li + li { margin-top: calc(4 * var(--u)); } .chn-said li::marker { color: rgb(16 18 26 / .45); }
+  .chn-acts { display: flex; align-items: center; gap: calc(14 * var(--u)); height: calc(20 * var(--u)); margin-top: calc(6 * var(--u)); color: #6b7385; }
+  .chn-acts svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); } .chn-acts span { margin-left: calc(-5 * var(--u)); color: var(--faint); font-size: calc(12 * var(--u)); }
+
+  .chn-prompt { height: calc(96 * var(--u)); margin: 0 calc(16 * var(--u)); padding: calc(11 * var(--u)) calc(15 * var(--u)); border: calc(1 * var(--u)) solid #dde4ed; border-radius: calc(14 * var(--u)); box-shadow: 0 calc(1 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / .05); color: #6b7385; }
+
+  .chn::after { content: ""; position: absolute; inset: 0; border-radius: .25rem; box-shadow: inset 0 0 0 1px rgb(16 18 26 / .08); pointer-events: none; }
+
+  @media (max-width: 1180px) { .chn-clock { left: 2.25rem; top: 11.6rem; } .chn-time { font-size: 7.5rem; } .chn-window { left: 19.5rem; } }
+  @media (max-width: 860px) {
+    .chn { --u: 1.115px; --v: 383; }
+    .chn-clock { left: 1rem; right: 1rem; top: .5rem; display: flex; align-items: center; justify-content: space-between; }
+    .chn-day { font-size: 1.75rem; } .chn-time { margin: 0; font-size: 3.5rem; } .chn-half { margin: 0 0 .22em .3em; font-size: 1.125rem; }
+    .chn-said li:last-child { display: none; }
+    .chn-window { left: 1.25rem; top: 4.875rem; border-radius: 12px 0 0 0; }
+    .chn-split { display: none; }
+    /* The sea itself stands behind the clock. */
+    :global(.chn-paint .ground) { top: -41%; height: 165%; }
+  }
+
+  /* 0 Friday, asked and answered; 1.5 the weekend goes by; 3.7 Monday, 8:00, he starts; 4.9 it is there. Rows are cut in; the chat slides once. */
+  @media (prefers-reduced-motion: no-preference) {
+    :global(.on) .chn-made { animation: chn-made 3.7s step-end both; }
+    :global(.on) .chn-chevron { animation: chn-cut .01s 3.7s linear both; }
+    :global(.on) .chn-more-steps { animation: chn-cut .01s 4.3s linear both; }
+    :global(.on) .chn-yes { animation: chn-cut .01s .75s linear both; }
+    :global(.on) .chn-day > div { animation: chn-days 3.7s both; }
+    :global(.on) .chn-reel > div { animation: chn-reel 2.2s 1.5s cubic-bezier(.5, 0, .2, 1) both; }
+    :global(.on) .chn-pm { animation: chn-while 2.05s step-end both; }
+    :global(.on) .chn-am { animation: chn-cut .01s 2.05s linear both; }
+    :global(.on) .chn-night { animation: chn-night 3.7s both; }
+    :global(.on) .chn-monday { animation: chn-cut .01s 3.7s linear both; }
+    :global(.on) .chn-w1, :global(.on) .chn-d1 { animation: chn-while .6s 3.7s step-end; }
+    :global(.on) .chn-w2, :global(.on) .chn-d2 { animation: chn-while .6s 4.3s step-end; }
+    :global(.on) .chn-w3, :global(.on) .chn-page { animation: chn-cut .01s 4.9s linear both; }
+    :global(.on) .chn-doing { animation: chn-while 1.2s 3.7s step-end; }
+    :global(.on) .chn-doing svg { animation: chn-turn 1s linear 3.7s 2; }
+    :global(.on) .chn-spin { animation: chn-while 1.2s 3.7s step-end, chn-turn 1s linear 3.7s 2; }
+    :global(.on) .chn-who { animation: chn-who 1.2s 3.7s step-end; }
+    :global(.on) .chn-talk { animation: chn-talk .6s 4.9s cubic-bezier(.2, .7, .2, 1) both; }
+  }
+  @keyframes chn-cut { from { visibility: hidden; } to { visibility: inherit; } }
+  @keyframes chn-while { from { visibility: visible; } to { visibility: hidden; } }
+  @keyframes chn-turn { to { transform: rotate(1turn); } }
+  @keyframes chn-who { from { transform: translateX(calc(18 * var(--u))); } to { transform: none; } }
+  @keyframes chn-reel { from { transform: translateY(calc(100% - 1em)); } }
+  /* While it is shorter than the window it stands at the top; the page makes it longer, and its end is brought in sight. */
+  @keyframes chn-talk { from { transform: translateY(calc(100% - var(--v) * var(--u))); } }
+  @keyframes chn-made {
+    from { visibility: hidden; height: calc(26 * var(--u)); margin: calc(7 * var(--u)) 0; }
+    10% { visibility: visible; height: calc(26 * var(--u)); margin: calc(7 * var(--u)) 0; }
+    to { visibility: hidden; height: calc(10 * var(--u)); margin: 0; }
+  }
+  /* The day turns at each midnight, when it is darkest: 2.05, 2.7, 3.3 s. */
+  @keyframes chn-days {
+    0%, 51% { transform: translateY(75%); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+    60%, 68.5% { transform: translateY(50%); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+    77.5%, 85% { transform: translateY(25%); animation-timing-function: cubic-bezier(.2, .7, .2, 1); }
+    95%, to { transform: none; }
+  }
+  @keyframes chn-night {
+    0%, 41% { opacity: 0; } 55.5% { opacity: .8; } 64% { opacity: .25; } 73% { opacity: .8; } 81% { opacity: .25; } 89% { opacity: .8; } to { opacity: 0; }
+  }
+</style>

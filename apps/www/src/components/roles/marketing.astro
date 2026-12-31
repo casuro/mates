@@ -1,0 +1,188 @@
+---
+// Marketing teams, the close view: Mila has given a task to Muse, another company's agent. Its card goes from waiting to done by itself,
+// and Mila opens what came back on her computer, beside the chat.
+// Every size, colour and word of the app is its own (desktop/src: PaneArea, Chat, Steps, JobCard, RightPanel, ComputerPanel), in the app's pixels times --u.
+// What stands without motion is the last frame. On a small screen the request and the card stand above her computer.
+import Paint from "../Paint.astro";
+const mila = "/img/roles/marketing-new-mila.webp";
+---
+<Paint name="dusk" class="mn-paint" sizes="(max-width: 860px) 900px, 1330px">
+  <div class="mn" role="img" aria-label="The Mates app. Mila has given the pictures for the spring launch to Muse. Muse finishes, and Mila opens the four pictures on her computer.">
+    <div class="mn-window" aria-hidden="true">
+      <div class="mn-left">
+        <div class="mn-bar">
+          <i style="--c:#ff5f57;--x:13"></i><i style="--c:#febc2e;--x:33"></i><i style="--c:#28c840;--x:53"></i>
+          <b>Mates</b>
+          <svg viewBox="0 0 24 24" class="mn-side"><rect x="2.25" y="5.25" width="19.5" height="13.5" rx="3.3" stroke-width="2.1" /><path d="M5.55 5.25H9V18.75H5.55A3.3 3.3 0 0 1 2.25 15.45V8.55A3.3 3.3 0 0 1 5.55 5.25Z" fill="currentColor" stroke="none" /></svg>
+          <div class="mn-tab"><span class="mn-spin"></span><span class="mn-who"><img src={mila} alt="" />Mila</span><svg viewBox="0 0 24 24"><path d="M18 6 6 18M6 6l12 12" /></svg></div>
+          <svg viewBox="0 0 24 24" class="mn-plus"><path d="M5 12h14M12 5v14" /></svg>
+          <span class="mn-split">
+            <svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M12 3v18" /></svg>
+            <svg viewBox="0 0 24 24"><rect width="18" height="18" x="3" y="3" rx="2" /><path d="M3 12h18" /></svg>
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="1" /><circle cx="19" cy="12" r="1" /><circle cx="5" cy="12" r="1" /></svg>
+          </span>
+        </div>
+
+        <div class="mn-chat"><div class="mn-talk">
+          <p class="mn-asked">Ask Muse for <span class="mn-wide">the spring </span>launch pictures.</p>
+          <div class="mn-worked"><img src={mila} alt="" />Worked for 6s<svg viewBox="0 0 24 24" class="mn-fold"><path d="m9 18 6-6-6-6" /></svg></div>
+          <div class="mn-first"><div class="mn-step"><svg viewBox="0 0 24 24"><path d="M12 8V4H8" /><rect width="16" height="12" x="4" y="8" rx="2" /><path d="M2 14h2M20 14h2M15 13v2M9 13v2" /></svg>Asked <b>Muse</b></div></div>
+          <p class="mn-said">Muse has it. I will tell you when the pictures are back.</p>
+          <div class="mn-job">
+            <span class="mn-mark"><img src="/ai/muse.svg" alt="" /></span>
+            <div><p class="mn-agent"><b>Muse</b><span class="mn-state"><em class="mn-waits">Waiting for Muse</em><em class="mn-works">Working<small>14m 20s</small></em><em class="mn-done">Done</em></span></p><p>Spring launch, four pictures</p></div>
+            <svg viewBox="0 0 24 24"><path d="m6 9 6 6 6-6" /></svg>
+          </div>
+          <div class="mn-acts mn-acts1"><svg viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg><svg viewBox="0 0 24 24"><path d="M20 18v-2a4 4 0 0 0-4-4H4M9 17l-5-5 5-5" /></svg><span>10:02 AM</span></div>
+
+          <div class="mn-news">
+            <p class="mn-time">1:20 PM</p>
+            <div class="mn-worked"><img src={mila} alt="" /><span class="mn-swap"><span class="mn-now">Working for 2s</span><span class="mn-then">Worked for 9s</span></span></div>
+            <div class="mn-step mn-opened"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20" /></svg>Opened <b>marucafe.example</b> /spring</div>
+            <div class="mn-end">
+              <div class="mn-doing"><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg>Looking at the pictures</div>
+              <div class="mn-reply"><p>Muse sent four. I would lead with the glasses.</p>
+                <div class="mn-acts"><svg viewBox="0 0 24 24"><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg><svg viewBox="0 0 24 24"><path d="M20 18v-2a4 4 0 0 0-4-4H4M9 17l-5-5 5-5" /></svg><span>1:20 PM</span></div>
+              </div>
+            </div>
+          </div>
+        </div></div>
+
+        <div class="mn-prompt">Message Mila</div>
+      </div>
+
+      <div class="mn-right">
+        <div class="mn-tabs">
+          <svg viewBox="0 0 24 24"><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" /><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /></svg>
+          <span><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="14" rx="2" /><path d="M8 21h8M12 17v4" /></svg>Computer</span>
+          <svg viewBox="0 0 24 24"><path d="M16 2v3M21 8.936V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h3.935M3 9h9.873M8 2v3" /><circle cx="17" cy="17" r="5" /><path d="M17 15.5v1.7l1 .625" /></svg>
+          <svg viewBox="0 0 24 24"><path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z" /></svg>
+          <svg viewBox="0 0 24 24" class="mn-hide"><rect x="2.25" y="5.25" width="19.5" height="13.5" rx="3.3" stroke-width="2.1" /><path d="M18.45 5.25H15V18.75H18.45A3.3 3.3 0 0 0 21.75 15.45V8.55A3.3 3.3 0 0 0 18.45 5.25Z" fill="currentColor" stroke="none" /></svg>
+        </div>
+        <div class="mn-address">
+          <svg viewBox="0 0 24 24"><path d="m12 19-7-7 7-7M19 12H5" /></svg><svg viewBox="0 0 24 24" class="mn-off"><path d="M5 12h14m-7-7 7 7-7 7" /></svg><svg viewBox="0 0 24 24"><path d="M21 12a9 9 0 1 1-9-9c2.52 0 4.93 1 6.74 2.74L21 8M21 3v5h-5" /></svg>
+          <span><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10" /><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20" /></svg><span class="mn-url">marucafe.example/spring</span></span>
+          <svg viewBox="0 0 24 24"><path d="M15 3h6v6m0-6-7 7M3 21l7-7M9 21H3v-6" /></svg>
+        </div>
+        <div class="mn-screen">
+          <div class="mn-asleep"><img src="/img/roles/marketing-new-asleep.webp" alt="" /><p>Asleep</p></div>
+          <div class="mn-page">
+            <p>Spring launch</p>
+            <div class="mn-pics">{["thu", "mon", "wed", "tue"].map((p, i) => <span class={`mn-${p}`}><img style={`--n:${i}`} src={`/img/roles/marketing-${p}.webp`} alt="" /></span>)}</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</Paint>
+
+<style>
+  .mn { --u: .0817rem; --top: 2.5rem; --high: 36rem; --ink: #2d2e35; --faint: #5a6274; --chat: calc(var(--high) - var(--top) - 36 * var(--u)); position: absolute; inset: 0; color: var(--ink); font-size: calc(13 * var(--u)); line-height: calc(20 * var(--u)); font-weight: 400; letter-spacing: normal; }
+  .mn :is(p, b, em, small) { margin: 0; color: inherit; font-size: inherit; line-height: inherit; font-weight: 400; font-style: normal; letter-spacing: inherit; }
+  .mn :is(svg, img) { display: block; flex: none; max-width: none; }
+  /* Lucide icons, as the app draws them. */
+  .mn svg { fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+  .mn-swap { display: grid; min-width: 0; } .mn-swap > * { grid-area: 1 / 1; white-space: nowrap; }
+
+  .mn-window { position: absolute; left: 3rem; top: var(--top); bottom: -4rem; width: max(calc(100% - 6rem), calc(717 * var(--u))); display: grid; grid-template-columns: minmax(calc(372 * var(--u)), 1.08fr) minmax(calc(345 * var(--u)), 1fr); border-radius: .875rem .875rem 0 0; overflow: hidden; background: #fff; box-shadow: 0 0 0 .5px rgb(10 18 40 / .22), 0 4px 12px rgb(10 18 40 / .08), 0 28px 64px rgb(10 18 40 / .30); }
+  .mn-left, .mn-right { min-width: 0; overflow: hidden; }
+
+  .mn-bar { position: relative; display: flex; align-items: center; height: calc(36 * var(--u)); border-bottom: calc(1 * var(--u)) solid #e3e9f1; color: var(--faint); font-size: calc(12 * var(--u)); line-height: calc(16 * var(--u)); }
+  .mn-bar > i { position: absolute; left: calc(var(--x) * var(--u)); top: calc(12 * var(--u)); width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; background: var(--c); box-shadow: inset 0 0 0 .5px rgb(0 0 0 / .14); }
+  .mn .mn-bar > b { margin-left: calc(80 * var(--u)); color: #10121a; font-weight: 600; }
+  .mn-side { width: calc(16 * var(--u)); height: calc(16 * var(--u)); margin-left: calc(18 * var(--u)); }
+  .mn-tab { position: relative; display: flex; align-items: center; width: calc(104 * var(--u)); height: calc(26 * var(--u)); margin-left: calc(14 * var(--u)); padding: 0 calc(9 * var(--u)); border-radius: calc(8 * var(--u)); background: #e6edf5; color: #10121a; }
+  .mn-tab > svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); margin-left: auto; color: var(--faint); }
+  .mn-tab img { width: calc(14 * var(--u)); height: calc(14 * var(--u)); border-radius: calc(3.92 * var(--u)); background: #dce6f1; }
+  .mn-who { display: flex; align-items: center; gap: calc(6 * var(--u)); }
+  .mn-spin { position: absolute; left: calc(9 * var(--u)); width: calc(12 * var(--u)); height: calc(12 * var(--u)); border: calc(1.75 * var(--u)) solid rgb(0 146 98 / .25); border-top-color: #009262; border-radius: 50%; opacity: 0; }
+  .mn-plus { width: calc(14 * var(--u)); height: calc(14 * var(--u)); margin-left: calc(12 * var(--u)); }
+  .mn-split { display: flex; gap: calc(10 * var(--u)); margin-left: auto; padding-right: calc(10 * var(--u)); } .mn-split svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+
+  /* All of the talk fits, so nothing scrolls; the prompt lies just under the edge of the picture. */
+  .mn-chat { height: var(--chat); overflow: hidden; }
+  .mn-talk { position: relative; padding: calc(16 * var(--u)); }
+  .mn .mn-asked { width: fit-content; max-width: 80%; box-sizing: border-box; margin: 0 0 calc(16 * var(--u)) auto; padding: calc(10 * var(--u)) calc(14 * var(--u)); border: calc(1 * var(--u)) solid #e8edf4; border-radius: calc(14 * var(--u)); background: #f0f4f9; color: #15171f; }
+  .mn-worked { display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(24 * var(--u)); color: var(--faint); font-variant-numeric: tabular-nums; }
+  .mn-worked img { width: calc(24 * var(--u)); height: calc(24 * var(--u)); border-radius: calc(6.72 * var(--u)); background: #dce6f1; }
+  .mn-worked .mn-fold { width: calc(12 * var(--u)); height: calc(12 * var(--u)); margin-left: calc(-4 * var(--u)); }
+  .mn-first { position: absolute; opacity: 0; }
+  .mn-step { display: flex; align-items: center; gap: calc(6 * var(--u)); height: calc(26 * var(--u)); margin: calc(7 * var(--u)) 0 calc(-3 * var(--u)); color: var(--faint); white-space: nowrap; }
+  .mn-step svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); margin: 0 calc(2.5 * var(--u)) 0 calc(.5 * var(--u)); }
+  .mn .mn-step b { font-weight: 500; color: var(--ink); }
+  .mn .mn-said { margin: calc(10 * var(--u)) 0; }
+  .mn-job { display: flex; align-items: flex-start; gap: calc(10 * var(--u)); max-width: calc(440 * var(--u)); padding: calc(10 * var(--u)) calc(12 * var(--u)); border-radius: calc(14 * var(--u)); background: rgb(107 151 196 / .06); }
+  .mn-mark { display: grid; place-items: center; flex: none; width: calc(20 * var(--u)); height: calc(20 * var(--u)); border-radius: calc(5.6 * var(--u)); background: rgb(107 151 196 / .14); } .mn-mark img { width: 72%; height: 72%; }
+  .mn-job > div { flex: 1; min-width: 0; } .mn-job div > p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+  .mn .mn-agent { display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(20 * var(--u)); } .mn .mn-agent b { color: #15171f; font-weight: 500; }
+  .mn-job > svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); margin-top: calc(3 * var(--u)); color: var(--faint); }
+  .mn-state { display: grid; justify-items: start; } .mn-state > * { grid-area: 1 / 1; }
+  .mn .mn-state em { position: relative; height: calc(18 * var(--u)); padding: 0 calc(6 * var(--u)); border-radius: calc(6 * var(--u)); background: rgb(0 146 98 / .14); color: #075842; font-size: calc(11 * var(--u)); line-height: calc(18 * var(--u)); font-weight: 500; }
+  .mn .mn-state .mn-waits { background: #f0f4f9; color: var(--faint); } .mn-waits, .mn-works { opacity: 0; }
+  .mn .mn-works small { position: absolute; left: calc(100% + 8 * var(--u)); color: var(--faint); font-size: calc(12 * var(--u)); font-variant-numeric: tabular-nums; }
+  .mn-acts { display: flex; align-items: center; gap: calc(14 * var(--u)); height: calc(20 * var(--u)); margin-top: calc(6 * var(--u)); color: #6b7385; }
+  .mn-acts1 { margin-bottom: calc(-26 * var(--u)); transform: translateY(calc(30 * var(--u))); opacity: 0; }
+  .mn-acts svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); } .mn-acts span { margin-left: calc(-5 * var(--u)); color: var(--faint); font-size: calc(12 * var(--u)); }
+  .mn-news { margin-top: calc(20 * var(--u)); }
+  .mn .mn-time { height: calc(28 * var(--u)); color: var(--faint); font-size: calc(12 * var(--u)); line-height: calc(16 * var(--u)); text-align: center; }
+  .mn-end { display: grid; margin-top: calc(10 * var(--u)); } .mn-end > * { grid-area: 1 / 1; }
+  .mn-now { opacity: 0; }
+  .mn-doing { display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(24 * var(--u)); opacity: 0; } .mn-doing svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); color: var(--faint); }
+
+  .mn-prompt { box-sizing: border-box; height: calc(96 * var(--u)); margin: 0 calc(16 * var(--u)); padding: calc(10 * var(--u)) calc(14 * var(--u)); border: calc(1 * var(--u)) solid #dde4ed; border-radius: calc(14 * var(--u)); box-shadow: 0 calc(1 * var(--u)) calc(2 * var(--u)) rgb(0 0 0 / .05); color: #6b7385; }
+
+  .mn-right { border-left: calc(1 * var(--u)) solid #e3e9f1; color: var(--faint); }
+  .mn-tabs { display: flex; align-items: center; height: calc(36 * var(--u)); padding: 0 calc(8 * var(--u)) 0 calc(15 * var(--u)); border-bottom: calc(1 * var(--u)) solid #e3e9f1; background: #f0f4f9; font-size: calc(12 * var(--u)); font-weight: 500; }
+  .mn-right svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+  .mn-tabs > span { display: flex; align-items: center; gap: calc(6 * var(--u)); height: calc(28 * var(--u)); margin: 0 calc(9 * var(--u)); padding: 0 calc(8 * var(--u)); border-radius: calc(8 * var(--u)); background: rgb(107 151 196 / .07); color: #10121a; }
+  .mn-tabs > svg + svg { margin-left: calc(16 * var(--u)); } .mn-tabs > .mn-hide.mn-hide { width: calc(16 * var(--u)); height: calc(16 * var(--u)); margin: 0 calc(8 * var(--u)) 0 auto; }
+  .mn-address { display: flex; align-items: center; gap: calc(16 * var(--u)); height: calc(44 * var(--u)); padding: 0 calc(15 * var(--u)); } .mn-off { opacity: .4; }
+  .mn-address > span { display: flex; align-items: center; flex: 1; min-width: 0; gap: calc(6 * var(--u)); height: calc(28 * var(--u)); margin: 0 calc(-7 * var(--u)) 0 calc(-7 * var(--u)); padding: 0 calc(8 * var(--u)); border-radius: calc(10 * var(--u)); background: #e9eff6; color: #10121a; }
+  .mn-url { overflow: hidden; text-overflow: ellipsis; }
+  .mn-screen { position: relative; height: calc(100% - 116 * var(--u)); margin: 0 calc(8 * var(--u)); overflow: hidden; border-radius: calc(10 * var(--u)); background: #f0f4f9; box-shadow: 0 0 0 calc(1 * var(--u)) #e8edf4; }
+  .mn-asleep { position: absolute; inset: 0 0 5rem; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: calc(16 * var(--u)); opacity: 0; } .mn-asleep img { width: calc(160 * var(--u)); height: calc(160 * var(--u)); border-radius: calc(44.8 * var(--u)); background: #dce6f1; }
+  /* The page itself is a website, not the app: its own letters. */
+  .mn-page { position: absolute; inset: 0; padding: 0 calc(12 * var(--u)); background: #fff; color: #2a2024; }
+  .mn .mn-page p { padding: calc(10 * var(--u)) 0 calc(9 * var(--u)); font-family: "Helvetica Neue", Helvetica, Arial, sans-serif; font-size: calc(15 * var(--u)); line-height: calc(20 * var(--u)); font-weight: 700; letter-spacing: -.01em; }
+  .mn-pics { display: grid; height: calc(var(--high) - var(--top) - 131 * var(--u)); grid-template: 1.15fr 1fr / repeat(3, 1fr); gap: calc(5 * var(--u)); }
+  .mn-pics span { min-height: 0; overflow: hidden; background: #f4eeee; } .mn-pics .mn-thu { grid-column: 1 / -1; }
+  .mn-pics img { width: 100%; height: 100%; object-fit: cover; } .mn-pics img { object-position: 50% 22%; } .mn-pics .mn-thu img { object-position: 50% 48%; }
+
+  @media (max-width: 860px) {
+    .mn { --u: 1.154px; --top: 1.5rem; --high: 34rem; }
+    .mn-window { left: 1rem; right: 0; width: auto; grid-template: auto 1fr / minmax(0, 1fr); border-radius: .75rem 0 0; }
+    .mn :is(.mn-wide, .mn-split, .mn-first, .mn-fold, .mn-said, .mn-acts1, .mn-news, .mn-prompt, .mn-tabs, .mn-address, .mn-page > p) { display: none; }
+    .mn-chat { height: auto; } .mn-job { margin-top: calc(10 * var(--u)); }
+    .mn-right { border: 0; border-top: calc(1 * var(--u)) solid #e3e9f1; }
+    .mn-screen { height: 100%; margin-top: calc(8 * var(--u)); } .mn-page { padding: calc(8 * var(--u)); }
+    .mn-asleep { bottom: 5rem; }
+    /* What the title bar, the talk and the margins leave. */
+    .mn-pics { height: calc(var(--high) - var(--top) - 249 * var(--u)); }
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    /* Gone: seen until its time. Come: seen from its time. Both are cuts, as in the app; only the talk closing up moves. */
+    :global(.on) .mn-waits { animation: mn-gone 1s; }
+    :global(.on) .mn-works { animation: mn-gone .95s 1s; }
+    :global(.on) .mn-done { animation: mn-come .01s 1.95s backwards; }
+    :global(.on) :is(.mn-first, .mn-acts1) { animation: mn-gone 2.2s; }
+    :global(.on) .mn-fold { animation: mn-come .01s 2.2s backwards; }
+    :global(.on) :is(.mn-said, .mn-job) { animation: mn-close .6s cubic-bezier(.2, .7, .2, 1) 2.2s backwards; }
+    :global(.on) .mn-news { animation: mn-close .6s cubic-bezier(.2, .7, .2, 1) 2.2s backwards, mn-come .01s 2.2s backwards; }
+    :global(.on) .mn-who { animation: mn-who 2.2s 2.2s; }
+    :global(.on) .mn-spin { animation: mn-gone 2.2s 2.2s, mn-turn 1s linear 2.2s 3; }
+    :global(.on) .mn-now { animation: mn-gone 2.2s 2.2s; }
+    :global(.on) :is(.mn-then, .mn-reply) { animation: mn-come .01s 4.4s backwards; }
+    :global(.on) :is(.mn-opened, .mn-url, .mn-page) { animation: mn-come .01s 2.8s backwards; }
+    :global(.on) .mn-doing { animation: mn-gone 1.6s 2.8s; } :global(.on) .mn-doing svg { animation: mn-turn 1s linear 2.8s 2; }
+    :global(.on) .mn-asleep { animation: mn-gone 2.8s; }
+    :global(.on) .mn-pics img { animation: mn-load .6s cubic-bezier(.2, .7, .2, 1) calc(3s + var(--n) * .16s) backwards; }
+  }
+  @media (prefers-reduced-motion: no-preference) and (max-width: 860px) { :global(.on) .mn-job { animation: none; } }
+  @keyframes mn-gone { from, to { opacity: 1; } }
+  @keyframes mn-come { from { opacity: 0; } }
+  @keyframes mn-turn { to { transform: rotate(1turn); } }
+  @keyframes mn-close { from { transform: translateY(calc(30 * var(--u))); } }
+  @keyframes mn-who { from, to { transform: translateX(calc(18 * var(--u))); } }
+  @keyframes mn-load { from { clip-path: inset(0 0 100%); } to { clip-path: inset(0); } }
+</style>

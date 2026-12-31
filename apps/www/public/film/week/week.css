@@ -1,0 +1,32 @@
+@font-face { font-family: "Funnel Sans Variable"; src: url(funnel.woff2) format("woff2"); font-weight: 300 800; }
+/* The Mates app's own light tokens (apps/desktop/src/styles.css); the blue is Wingmate's. */
+:root { --ink: #10121a; --quiet: #5a6274; --fill: #f0f4f9; --line: #e8edf4; --blue: #1676d8; --page: #fff; --bare: #dfe6ee; }
+/* The app's own dark tokens. */
+:root[data-theme="dark"] { --ink: #f0f0f0; --quiet: #acacac; --fill: #262626; --line: rgb(255 255 255 / .09); --blue: #3a8fe6; --page: #151515; --bare: #353535; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html, body { width: 100%; height: 100%; overflow: hidden; background: var(--page); color: var(--ink); font-family: "Funnel Sans Variable", system-ui, sans-serif; -webkit-font-smoothing: antialiased; cursor: default; user-select: none; }
+header { position: absolute; left: 32px; right: 32px; top: 0; height: 80px; display: flex; align-items: center; justify-content: space-between; }
+h1 { font-size: 26px; font-weight: 600; letter-spacing: -.4px; }
+nav { display: flex; align-items: center; gap: 12px; }
+nav b { font-size: 18px; font-weight: 500; letter-spacing: -.1px; }
+nav svg { fill: none; stroke: var(--quiet); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+#days, #week { position: absolute; left: 24px; width: 1232px; display: grid; grid-template-columns: repeat(5, 184px) 1fr 1fr; }
+#days { top: 80px; height: 44px; }
+#days span { display: flex; align-items: center; gap: 7px; height: 32px; padding-left: 10px; font-size: 16px; color: var(--quiet); }
+#days b { font-weight: 500; }
+#days .now { color: var(--ink); }
+#days .now b { display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%; background: var(--ink); color: var(--page); }
+#week { top: 124px; height: 652px; border: 1px solid var(--line); border-radius: 16px; }
+.day { position: relative; border-left: 1px solid var(--line); }
+.day:first-child { border-left: 0; }
+.card { position: absolute; left: 6px; right: 6px; }
+.in { position: absolute; inset: 0; overflow: hidden; border-radius: 10px; background: var(--fill); display: flex; flex-direction: column; }
+.pic { flex: 1; min-height: 0; background: var(--bare) center / cover; }
+.txt { padding: 8px 9px 8px 10px; }
+.card b { display: block; font-size: 17px; line-height: 21px; font-weight: 500; letter-spacing: -.15px; white-space: nowrap; }
+.card small { display: block; font-size: 14px; line-height: 18px; color: var(--quiet); }
+.ring { position: absolute; inset: -3px; border-radius: 13px; border: 3px solid var(--blue); opacity: 0; }
+/* A meeting laid over another one has a white edge, as calendars do it. */
+#interviews .in { box-shadow: 0 0 0 2px var(--page); }
+#sam .txt { display: flex; align-items: center; gap: 9px; height: 100%; }
+#sam i { flex: none; width: 38px; height: 38px; border-radius: 50%; background: var(--bare) center / cover; }

@@ -1,9 +1,18 @@
 ---
-import { GITHUB, PRIVACY, TERMS } from "../links";
+import { APP, CASURO, DOWNLOAD, GITHUB, IPHONE, LINKEDIN, PRIVACY, TERMS, X } from "../links";
+
+const GROUPS = [
+  { name: "Product", links: [["Download for Mac", DOWNLOAD], ["Mates for iPhone", IPHONE], ["Sign in", APP], ["Compare", "/#features"], ["Changelog", `${GITHUB}/releases`]] },
+  { name: "Community", links: [["GitHub", GITHUB], ["Run your own server", `${GITHUB}/blob/main/SELF_HOSTING.md`], ["X", X], ["LinkedIn", LINKEDIN]] },
+  { name: "Company", links: [["Casuro", CASURO], ["Privacy", PRIVACY], ["Terms", TERMS]] },
+];
 ---
 <footer>
+  <img class="peek" src="/faces/elephant.webp" alt="" width="384" height="384" loading="lazy" />
+  <img class="peek" src="/faces/red-panda.webp" alt="" width="384" height="384" loading="lazy" />
   <div class="col">
-    <a class="name" href="/"><img src="/icon.png" alt="" width="22" height="22" />Mates</a>
-    <div><a href={GITHUB}>GitHub</a><a href={PRIVACY}>Privacy</a><a href={TERMS}>Terms</a><span>Made by Casuro</span></div>
+    <div class="who"><a class="name" href="/"><img src="/icon.png" alt="" width="28" height="28" />Mates</a><p>AI teammates for small teams. Free and open source.</p></div>
+    {GROUPS.map((g) => <div><h3>{g.name}</h3><ul>{g.links.map(([text, to]) => <li><a href={to}>{text}</a></li>)}</ul></div>)}
+    <p class="end"><span>© 2026 Casuro</span><span>Own your data, own your harness.</span></p>
   </div>
 </footer>

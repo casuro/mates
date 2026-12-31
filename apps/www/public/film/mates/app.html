@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en" data-theme="light" data-full>
+  <head>
+    <script src="../clock.js"></script>
+    <meta charset="UTF-8" />
+    <title>Mates</title>
+    <style>html[data-theme=dark]{--lightningcss-light: ;--lightningcss-dark:initial;color-scheme:dark;background:#0a0a0a}</style>
+    <script>
+      // The day in the film, over whatever clock there is; what the app remembers stays out of the website's storage; and nothing here takes the keyboard from the page around it.
+      (() => { const D = Date; let skip = 0; class Now extends D { constructor(...a) { if (a.length) super(...a); else super(Now.now()); } static now() { return D.now() + skip; } } window.Date = Now; window.reelClock = (to) => { skip = to - D.now(); };
+        window.reelClock(new D(2027, 0, 11, 8, 31).getTime());
+        const kept = new Map(), store = { getItem: (k) => kept.get(k) ?? null, setItem: (k, v) => { kept.set(k, String(v)); }, removeItem: (k) => { kept.delete(k); }, clear: () => kept.clear(), key: (i) => [...kept.keys()][i] ?? null, get length() { return kept.size; } };
+        Object.defineProperty(window, "localStorage", { value: store }); const theme = new URLSearchParams(location.search).get("theme") === "dark" ? "dark" : "light"; document.documentElement.dataset.theme = theme; store.setItem("theme", theme); store.setItem("width:sidebar", "220"); HTMLElement.prototype.focus = function () {}; })();
+    </script>
+    <script type="module" crossorigin src="./assets/app-9O-SYeP1.js"></script>
+    <link rel="modulepreload" crossorigin href="./assets/rolldown-runtime-BLXQ4ufn.js">
+    <link rel="modulepreload" crossorigin href="./assets/is-svg-component-CoeoRwvJ.js">
+    <link rel="modulepreload" crossorigin href="./assets/Avatar-CoerGGoa.js">
+    <link rel="modulepreload" crossorigin href="./assets/first-run-Dl4VP1Fe.js">
+    <link rel="modulepreload" crossorigin href="./assets/reduced-motion-2fDGfAC9.js">
+    <link rel="stylesheet" crossorigin href="./assets/app-EpTnPlp8.css">
+  </head>
+  <body>
+    <div id="root"></div>
+  </body>
+</html>
