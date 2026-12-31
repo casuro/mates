@@ -123,6 +123,15 @@ const marks = ["M10 8h10a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H10a2 2 0 0 1-2-2V10a2 2 
     .oa-says { left: 1.25rem; top: .95rem; width: 11em; font-size: 1.75rem; line-height: 1.1; }
   }
 
+  /* A phone: the window whole, one margin on both sides. */
+  @media (max-width: 640px) {
+    .oa-window { --u: clamp(1px, (100cqw - 2rem) / 305, 1.108px); left: 1rem; right: 1rem; width: auto; padding-right: 0; border-radius: 12px 12px 0 0; }
+    .oa .oa-plus { display: none; }
+    .oa-says { left: 1rem; top: 1rem; font-size: 1.625rem; }
+    /* Its tip on the button's edge, off the words. */
+    .oa .oa-pointer { right: calc(20 * var(--u)); }
+  }
+
   /* .2 her words land; .4 Mila works; 1.75 the letter arrives; 2.5 the pointer goes to the button and stays. */
   @media (prefers-reduced-motion: no-preference) {
     :global(.on) .oa-log { animation: oa-up .5s 1.75s cubic-bezier(.2, .7, .2, 1) both; }

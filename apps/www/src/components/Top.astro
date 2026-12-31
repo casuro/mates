@@ -1,11 +1,11 @@
 ---
 import Arrow from "./Arrow.astro";
-import { APP, DOWNLOAD, GITHUB } from "../links";
+import { APP, CLOUD, DOWNLOAD, GITHUB, PRICING } from "../links";
 ---
 <header>
   <div class="col">
     <a class="name" href="/"><img src="/icon.png" alt="" width="28" height="28" />Mates</a>
-    <nav class="links"><a href="/#features">Features</a><a href="/#get">Download</a><a href={GITHUB}>GitHub</a></nav>
+    <nav class="links"><a href="/#features">Features</a><a href={CLOUD}>Cloud</a><a href={PRICING}>Pricing</a><a href="/#get">Download</a><a href={GITHUB}>GitHub</a></nav>
     <nav class="acts"><a class="in" href={APP}>Sign in</a><a class="small" href={DOWNLOAD}><Arrow size={15} />Download</a></nav>
   </div>
 </header>

@@ -141,6 +141,13 @@ const YOU = "Can we fly back a day earlier?".split(" "), NORA = "Yes. Thursday a
     .an-tool { width: calc(28 * var(--u)); }
   }
 
+  /* A phone: the window whole, one margin on both sides. */
+  @media (max-width: 640px) {
+    .an { --u: clamp(1px, (100vw - 4rem) / 304, 1.07px); }
+    .an-window { left: 1rem; right: 1rem; }
+    .an-pane { padding-inline: calc(12 * var(--u)); }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     :global(.on) .an-pointer { animation: an-pointer 2.1s both; }
     :global(.on) .an-talk { animation: an-gone .86s linear both; }

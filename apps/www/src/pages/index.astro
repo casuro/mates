@@ -3,12 +3,13 @@ import "@fontsource-variable/funnel-sans/wght.css";
 import "../styles/page.css";
 import font from "@fontsource-variable/funnel-sans/files/funnel-sans-latin-wght-normal.woff2?url";
 import Buttons from "../components/Buttons.astro";
+import Compare from "../components/Compare.astro";
 import Foot from "../components/Foot.astro";
 import Paint from "../components/Paint.astro";
 import Roles from "../components/Roles.astro";
 import Top from "../components/Top.astro";
 import { DATA, DESCRIPTION, FAQ, TITLE } from "../about";
-import { GITHUB, IPHONE } from "../links";
+import { CLOUD, GITHUB, IPHONE } from "../links";
 
 const POINTS = [
   { id: "pt-wingmate", ground: "field", name: "Free, open source Skydive alternative", line: "Say it, and Wingmate clicks and types on your Mac.", high: 1000, alt: "Someone says: Book Sam for Friday at ten, and send an email. The interview is in the calendar and the email is sent." },
@@ -17,18 +18,6 @@ const POINTS = [
 ] as const;
 // The first five work today; the others are the README's "Coming soon".
 const AIS = [["claude.svg", "Claude"], ["openai.svg", "ChatGPT"], ["grok-bot.svg", "Grok Bot"], ["muse.webp", "Muse"], ["openai.svg", "Dots"], ["soon/grok.webp", "Grok"], ["soon/cursor.webp", "Cursor"], ["soon/github-copilot.webp", "GitHub Copilot"], ["soon/muse-code.webp", "Muse Code"], ["soon/deepseek-harness.webp", "DeepSeek Harness"], ["soon/zcode.webp", "ZCode"], ["soon/opencode.webp", "OpenCode"], ["soon/mimo-code.webp", "MiMo Code"], ["soon/minimax-code.webp", "MiniMax Code"], ["soon/amp.webp", "Amp"], ["soon/openclaude.webp", "OpenClaude"], ["soon/antigravity.webp", "Antigravity"], ["soon/pi.webp", "Pi"], ["soon/oh-my-pi.webp", "oh-my-pi"], ["soon/hermes-agent.webp", "Hermes Agent"], ["soon/devin.webp", "Devin"], ["soon/goose.webp", "Goose"], ["soon/auggie.webp", "Auggie"], ["soon/autohand-code.webp", "Autohand Code"], ["soon/crush.webp", "Crush"], ["soon/cline.webp", "Cline"], ["", "CodeBuddy"], ["soon/freebuff.webp", "Freebuff"], ["soon/command-code.webp", "Command Code"], ["soon/continue.webp", "Continue"], ["soon/droid.webp", "Droid"], ["soon/kilo-code.webp", "Kilo Code"], ["soon/kimi-code.webp", "Kimi Code"], ["soon/kiro.webp", "Kiro"], ["soon/mistral-vibe.webp", "Mistral Vibe"], ["soon/qoder.webp", "Qoder"], ["soon/qwen-code.webp", "Qwen Code"], ["soon/rovo-dev.webp", "Rovo Dev"], ["soon/prime-agent.webp", "Prime Agent"], ["soon/ante.webp", "Ante"], ["soon/aider.webp", "Aider"], ["soon/reasonix.webp", "Reasonix"], ["soon/openclaw.webp", "OpenClaw"], ["soon/trae.webp", "TRAE"]];
-// Read on each maker's own pages on 30 December 2026. true: yes. false: not found there. Words: yes, with that limit.
-const APPS = [["/icon.png", "Mates"], ["/ai/codex.svg", "Codex"], ["/ai/claude-code.svg", "Claude Code"], ["/ai/openclaw.svg", "OpenClaw"], ["/ai/manus.svg", "Manus"], ["/ai/grok-bot.svg", "Grok Bot"]];
-const COMPARE: [string, ...(boolean | string)[]][] = [
-  ["Hands work to Grok Bot, Muse and Dots", true, false, false, "Coding agents", false, false],
-  ["A board for people and AI", true, false, false, "If you turn it on", false, false],
-  ["Clicks and types on your Mac as you talk", true, "With Skydive", "Dictation", "If you set it up", "From your phone", false],
-  ["Uses the AI subscriptions you already pay for", "On your Mac", "ChatGPT only", "Claude only", true, false, "Grok only"],
-  ["Lets you choose between AI makers", true, "In a settings file", false, true, "Own key, beta", false],
-  ["Open source", true, "In part", false, true, false, false],
-  ["Runs on your own server", true, "In a terminal", "In a terminal", true, false, false],
-  ["Works while your computer is off", "Server or cloud", true, true, "On a server", true, true],
-];
 ---
 <!doctype html>
 <html lang="en">
@@ -105,19 +94,7 @@ const COMPARE: [string, ...(boolean | string)[]][] = [
         <Paint name="dusk" sizes="(max-width: 860px) 100vw, 600px"><img src="/img/phone.webp" alt="Mila asks on an iPhone whether to send the reminder." width="868" height="1824" loading="lazy" /></Paint>
       </section>
 
-      <section class="compare col" id="features">
-        <h2>How Mates compares</h2>
-        <table>
-          <thead><tr><td></td>{APPS.map(([file, name]) => <th scope="col"><img src={file} alt="" width="28" height="28" loading="lazy" />{name}</th>)}</tr></thead>
-          <tbody>
-            {COMPARE.map(([what, ...cells]) => (
-              <tr><th scope="row">{what}</th>{cells.map((c) => (
-                <td>{typeof c === "string" ? c : c ? <svg viewBox="0 0 24 24" role="img" aria-label="Yes"><path d="m5.5 12.5 4.3 4.3 8.7-9.3" /></svg> : <i role="img" aria-label="Not found" />}</td>
-              ))}</tr>
-            ))}
-          </tbody>
-        </table>
-      </section>
+      <Compare />
       <section class="data">
         <div class="col">
           <h2>Your data,<br />where you want it</h2>
@@ -125,7 +102,7 @@ const COMPARE: [string, ...(boolean | string)[]][] = [
           <dl>
             <div><dt>On your Mac</dt><dd>Chats, notes and files in a folder you can open.</dd></div>
             <div><dt>On your own server</dt><dd>Run it yourself, with your own keys.</dd></div>
-            <div><dt>In our cloud</dt><dd>Nothing to set up. Open it in the browser.</dd></div>
+            <div><dt><a href={CLOUD}>In our cloud</a></dt><dd>Nothing to set up. Open it in the browser.</dd></div>
           </dl>
         </div>
       </section>

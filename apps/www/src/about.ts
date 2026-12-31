@@ -1,4 +1,4 @@
-import { APP, CASURO, DOWNLOAD, GITHUB, IPHONE, LINKEDIN, X } from "./links";
+import { APP, CASURO, CLOUD, DOWNLOAD, GITHUB, IPHONE, LINKEDIN, PRICING, X } from "./links";
 
 // What search engines and AI assistants are told about Mates: the page's head, its questions, its search data and llms.txt all read this.
 export const SITE = "https://getmates.co";
@@ -64,7 +64,9 @@ ${FAQ.map(([q, a]) => `### ${q}\n\n${a}`).join("\n\n")}
 - [Website](${SITE}/)
 - [Download for Mac](${DOWNLOAD})
 - [Mates for iPhone](${IPHONE})
-- [Mates Cloud](${APP})
+- [Mates Cloud: what it adds](${SITE}${CLOUD})
+- [Pricing: plans, credits and what is free](${SITE}${PRICING})
+- [Open Mates Cloud](${APP})
 - [Source code](${GITHUB})
 - [Run your own server](${GITHUB}/blob/main/SELF_HOSTING.md)
 - [Releases](${GITHUB}/releases)

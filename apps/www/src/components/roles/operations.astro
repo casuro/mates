@@ -192,8 +192,9 @@ const shops = ["halden.example", "northbank.example", "corta.example"];
     .on-left { display: none; }
   }
   @container (max-width: 34rem) {
-    .on-window { --u: 1.14px; inset: 6.25rem 1rem -4rem -1px; border-radius: 0 12px 0 0; }
-    .on-scene .on-wish { left: 1rem; right: 1rem; top: 1.125rem; font-size: 1.375rem; line-height: 1.625rem; text-wrap: balance; }
+    .on-window { --u: min(1.14px, (100vw - 4rem) / 285); inset: 6.25rem 1rem -4rem; border-radius: 12px 12px 0 0; }
+    .on-scene .on-wish { left: 1rem; right: 1rem; top: 1rem; font-size: 1.625rem; line-height: 1.1; letter-spacing: -.04em; text-wrap: balance; }
+    .on-go { gap: calc(11 * var(--u)); } .on-top { gap: calc(12 * var(--u)); }
     .on-shop { grid-template: calc(40 * var(--u)) calc(76 * var(--u)) 1fr / 1fr; }
     .on-top, .on-buy, .on-drawer { padding-inline: calc(14 * var(--u)); }
     .on-photo img { object-position: 50% 44%; }
