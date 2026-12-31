@@ -1,16 +1,22 @@
 import { useEffect, useState } from "react";
-import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from "react-native";
+import { ActivityIndicator, Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from "react-native";
 import { ArrowUpIcon } from "phosphor-react-native/src/icons/ArrowUp";
+import { CaretDownIcon } from "phosphor-react-native/src/icons/CaretDown";
+import { PlusIcon } from "phosphor-react-native/src/icons/Plus";
 import { StopIcon } from "phosphor-react-native/src/icons/Stop";
-import type { PhoneMate } from "../../../web/src/lib/phone-link/protocol";
+import { XIcon } from "phosphor-react-native/src/icons/X";
+import { MAX_PHOTOS, type PhoneMate } from "../../../web/src/lib/phone-link/protocol";
 import { MateMascot } from "@/components/mate-mascot";
+import { ProviderLogo } from "@/components/provider-logo";
+import type { PickedImage } from "@/lib/attachments";
 import { font, space, useTheme } from "@/lib/theme";
 import { elapsed } from "./chats";
 import { faceOf } from "./face";
 
 // The message box of a chat on the Mac: the look of the cloud's
 // (components/chat/composer.tsx) with what a Mac can be asked from here,
-// which is text, and to stop. What it runs on is chosen at the Mac.
+// which is text, photos, the model, and to stop. A Mac with an older version
+// offers neither photos nor the model, and then neither is drawn.
 
 /** The time, each second while something runs. */
 function useNow(running: boolean): number {
@@ -27,6 +33,11 @@ export function MacComposer({
   mate,
   text,
   onText,
+  photos,
+  attaching,
+  onAttach,
+  onRemovePhoto,
+  onPickModel,
   working,
   sending,
   disabled,
@@ -36,6 +47,12 @@ export function MacComposer({
   mate: PhoneMate;
   text: string;
   onText(text: string): void;
+  photos: readonly PickedImage[];
+  /** Photos are being picked or made ready. */
+  attaching: boolean;
+  onAttach(): void;
+  onRemovePhoto(uri: string): void;
+  onPickModel(): void;
   /** Whether it works right now, as far as the phone can know. */
   working: boolean;
   /** The Mac has not said yet that it has the message, which stays in the box until then. */
@@ -48,7 +65,8 @@ export function MacComposer({
   const theme = useTheme();
   const [focused, setFocused] = useState(false);
   const now = useNow(working);
-  const ready = !disabled && !sending && text.trim().length > 0;
+  const ready = !disabled && !sending && !attaching && (text.trim().length > 0 || photos.length > 0);
+  const full = attaching || sending || photos.length >= MAX_PHOTOS;
   return (
     <View style={working && [styles.frame, { backgroundColor: theme.muted }]}>
       {working ? (
@@ -70,6 +88,24 @@ export function MacComposer({
         </View>
       ) : null}
       <View style={[styles.box, { backgroundColor: theme.background, borderColor: focused ? theme.ringFocus : theme.ring }]}>
+        {photos.length > 0 ? (
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} keyboardShouldPersistTaps="handled" contentContainerStyle={styles.photos}>
+            {photos.map((photo, i) => (
+              <View key={photo.uri}>
+                <Image accessible accessibilityLabel={`Photo ${i + 1}`} source={{ uri: photo.uri }} style={[styles.photo, { backgroundColor: theme.muted }]} />
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`Remove photo ${i + 1}`}
+                  disabled={sending}
+                  hitSlop={12}
+                  onPress={() => onRemovePhoto(photo.uri)}
+                  style={[styles.remove, { backgroundColor: theme.ink }]}>
+                  <XIcon size={10} color={theme.onInk} weight="bold" />
+                </Pressable>
+              </View>
+            ))}
+          </ScrollView>
+        ) : null}
         <TextInput
           accessibilityLabel={`Message ${mate.name}`}
           multiline
@@ -83,6 +119,36 @@ export function MacComposer({
           style={[styles.input, { color: theme.ink }, text === "" && styles.inputEmpty]}
         />
         <View style={styles.bar}>
+          {mate.photos ? (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Attach photos"
+              accessibilityState={{ disabled: disabled || full, busy: attaching }}
+              disabled={disabled || full}
+              hitSlop={6}
+              onPress={onAttach}
+              style={({ pressed }) => [styles.attach, { borderColor: theme.ring, backgroundColor: pressed ? theme.muted : "transparent" }, (disabled || full) && styles.dim]}>
+              {attaching ? <ActivityIndicator size="small" color={theme.inkFaint} /> : <PlusIcon size={16} color={theme.inkSoft} weight="bold" />}
+            </Pressable>
+          ) : null}
+          <View style={styles.fill}>
+            {mate.model ? (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Model: ${mate.model.name}. Change`}
+                accessibilityState={{ disabled }}
+                disabled={disabled}
+                hitSlop={6}
+                onPress={onPickModel}
+                style={({ pressed }) => [styles.model, pressed && { backgroundColor: theme.muted }, disabled && styles.dim]}>
+                <ProviderLogo provider={mate.model.provider} size={15} />
+                <Text numberOfLines={1} style={[styles.modelName, { color: theme.ink }]}>
+                  {mate.model.name}
+                </Text>
+                <CaretDownIcon size={11} color={theme.inkFaint} weight="bold" />
+              </Pressable>
+            ) : null}
+          </View>
           <Pressable
             accessibilityRole="button"
             accessibilityLabel="Send message"
@@ -118,6 +184,14 @@ const styles = StyleSheet.create({
     paddingBottom: space.xs,
   },
   inputEmpty: { height: 0 },
-  bar: { flexDirection: "row", justifyContent: "flex-end", paddingHorizontal: 10, paddingTop: space.xs, paddingBottom: 10 },
+  photos: { gap: space.sm, paddingHorizontal: space.md, paddingTop: space.md },
+  photo: { width: 64, height: 64, borderRadius: 12 },
+  remove: { position: "absolute", top: -5, right: -5, width: 20, height: 20, borderRadius: 10, alignItems: "center", justifyContent: "center" },
+  attach: { width: 32, height: 32, borderRadius: 16, borderWidth: 1, alignItems: "center", justifyContent: "center" },
+  dim: { opacity: 0.4 },
+  fill: { flex: 1 },
+  model: { alignSelf: "flex-start", maxWidth: "100%", flexDirection: "row", alignItems: "center", gap: 6, minHeight: 32, paddingHorizontal: space.sm, borderRadius: 8 },
+  modelName: { flexShrink: 1, fontFamily: font.medium, fontSize: 13 },
+  bar: { flexDirection: "row", alignItems: "center", gap: space.xs, paddingHorizontal: 10, paddingTop: space.xs, paddingBottom: 10 },
   send: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
 });

@@ -45,7 +45,7 @@ export async function startMac(more = {}) {
   const secrets = { available: () => locked.open, encrypt: (t) => `locked:${Buffer.from(t).toString("base64")}`, decrypt: (k) => { if (!k.startsWith("locked:")) throw new Error("no"); return Buffer.from(k.slice(7), "base64").toString(); } };
   const world = { mates: MATES(), needs: NEEDS(), chats: CHATS() }, did = [], pushes = [], views = [], front = new Set(), changes = { n: 0 };
   const expo = { answer: (all) => ({ data: all.map((_, i) => ({ status: "ok", id: `t${i}` })) }) };
-  const state = () => ({ mates: world.mates, needs: world.needs, agents: { claude: { installed: true, ok: true }, codex: { installed: true, ok: true } }, cloud: { account: { email: "me@example.com" } } });
+  const state = () => ({ mates: world.mates, needs: world.needs, agents: { claude: { installed: true, ok: true }, codex: { installed: true, ok: true } }, cloud: { account: { email: "me@example.com" } }, ...world.more });
   let n = 0;
   const mac = {
     dir, file, world, did, pushes, views, front, expo, changes, locked,
@@ -60,7 +60,7 @@ export async function startMac(more = {}) {
   const handlers = {
     chat: async (id) => { did.push(["chat", id]); return [...world.chats[id]]; },
     older: async (id) => { did.push(["older", id]); return false; },
-    send: async (id, text) => { did.push(["send", id, text]); mac.say(id, { kind: "user", text }); },
+    update: async (id, patch) => { did.push(["update", id, patch]); }, send: async (id, text) => { if (world.refuses) throw new Error(world.refuses); did.push(["send", id, text]); mac.say(id, { kind: "user", text }); },
     stop: async (id) => { did.push(["stop", id]); }, seen: async (id) => { did.push(["seen", id]); world.mates = world.mates.map((m) => (m.id === id ? { ...m, unread: false } : m)); mac.tell(); },
     answer: async (id, reply) => { did.push(["answer", id, reply]); world.needs = world.needs.filter((x) => x.id !== id); mac.tell(); },
     remove: async (id) => { did.push(["remove", id]); }, "apps.remove": async () => { did.push(["apps.remove"]); },

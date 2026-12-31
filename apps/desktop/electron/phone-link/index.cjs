@@ -8,6 +8,7 @@
 //   hosts     () => where it can be found (hosts.cjs)
 //   state     () => the window's `State`, now
 //   handlers  () => backends.cjs's, by channel
+//   filesOf   (mate id) => its own folder on this Mac, or null; left out, no phone may send photos
 //   chatOf    (mate) => what is known of its chat, asking nobody: only for the last thing said
 //   viewed    (mate ids) => the chats in front of somebody on a phone
 //   seen      (mate id) => whether its chat is in front of the person on this Mac
@@ -19,6 +20,7 @@ const { createCalls } = require("./calls.cjs");
 const { createKept } = require("./kept.cjs");
 const { createLine } = require("./line.cjs");
 const { createPush } = require("./push.cjs");
+const { createTray } = require("./photos.cjs");
 const { isHere, itemOf, saidIn, stateOf } = require("./trim.cjs");
 
 const NEWS = 60, STATE = 200; // what happens in a busy turn is told together
@@ -27,7 +29,7 @@ const LATE = 60_000; // what ended longer ago than this ended while the Mac was 
 const ALIVE = 5000;
 const digest = (text) => createHash("sha256").update(String(text)).digest();
 
-function createPhoneLink({ file, secrets, name, hosts, state, handlers, chatOf = () => [], viewed = () => {}, seen = () => false, changed = () => {}, told, parts, fetch, host, limits, page, alive = ALIVE, codeMs, receiptsAfter, now = Date.now }) {
+function createPhoneLink({ file, secrets, name, hosts, state, handlers, filesOf, photosFor, chatOf = () => [], viewed = () => {}, seen = () => false, changed = () => {}, told, parts, fetch, host, limits, page, alive = ALIVE, codeMs, receiptsAfter, now = Date.now }) {
   const rules = () => (parts ??= require("./parts.cjs"));
   let kept = null, line = null, answer = null;
   const live = new Map(); // a phone's id -> its connection
@@ -86,13 +88,14 @@ function createPhoneLink({ file, secrets, name, hosts, state, handlers, chatOf =
     const { phone, hello } = conn, old = live.get(phone);
     live.set(phone, conn);
     old?.drop();
-    Object.assign(conn, { begins: new Map(), view: null, told: "", left: BURST, filled: now(), open: 0 });
+    Object.assign(conn, { photos: createTray(rules().MAX_PHOTOS ?? 0, photosFor), begins: new Map(), view: null, told: "", left: BURST, filled: now(), open: 0 });
     conn.letIn();
     if (conn.greeted === "waiting") conn.write({ t: "allowed" });
     note(phone, { seenAt: now(), name: hello.name, port: line.port() });
     changed();
   }
   function gone(conn) {
+    conn.photos?.clear();
     if (asking?.conn === conn) { asking.conn = null; return; } // it may come back while the person is asked
     if (live.get(conn.phone) !== conn) return;
     live.delete(conn.phone);
@@ -117,7 +120,7 @@ function createPhoneLink({ file, secrets, name, hosts, state, handlers, chatOf =
     if (conn.open >= AT_ONCE) return conn.write({ t: "answer", id: message.id, error: "Your Mac is still busy with the last things you asked. Try again in a moment." });
     conn.open++;
     answer ??= createCalls({
-      parts: rules(), state, page, told, flush, handlers: new Proxy({}, { get: (_none, channel) => handlers()[channel] }),
+      parts: rules(), filesOf, state, page, told, flush, handlers: new Proxy({}, { get: (_none, channel) => handlers()[channel] }),
       stateFor: (c) => { take(state()); const value = stateNow(); c.told = JSON.stringify(value); return value; },
       inView: (c, id) => { c.view = id; look(); }, news: (c, news) => c.write({ t: "news", news }),
       notify(c, token, words) {
@@ -144,7 +147,7 @@ function createPhoneLink({ file, secrets, name, hosts, state, handlers, chatOf =
     here = new Map(next.mates.filter(isHere).map((m) => [m.id, m]));
     for (const id of last.keys()) if (!here.has(id)) last.delete(id);
   }
-  const stateNow = () => stateOf(latest, name(), (id) => lastOf(here.get(id)));
+  const stateNow = () => stateOf(latest, name(), (id) => lastOf(here.get(id)), Boolean(filesOf));
 
   const waiting = new Map(); // what is told next, in order: the newest of each item
   let newsTimer = null, stateTimer = null;

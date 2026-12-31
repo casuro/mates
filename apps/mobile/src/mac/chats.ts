@@ -1,4 +1,4 @@
-import type { PhoneItem, PhoneMate, PhoneNeed, PhoneState } from "../../../web/src/lib/phone-link/protocol";
+import { readPhotos, type PhoneItem, type PhoneMate, type PhoneNeed, type PhoneState } from "../../../web/src/lib/phone-link/protocol";
 
 // What the phone holds of the Mac's chats, and how they are drawn as rows.
 // Pure; tests/phone-on-mac-chats.test.mjs.
@@ -62,11 +62,15 @@ export const openNeeds = (state: PhoneState): { need: PhoneNeed; mate: PhoneMate
     });
 
 /**
- * Whether a message whose sending was cut off arrived after all: one with its words that was not there `before`. The box is emptied
+ * Whether a message whose sending was cut off arrived after all: one with its words and as many photos that was not there `before`. The box is emptied
  * then, so that nobody sends it twice.
  */
-export const arrived = (items: readonly PhoneItem[], text: string, before: ReadonlySet<string>): boolean =>
-  items.some((item) => item.kind === "user" && !item.routine && !before.has(item.id) && item.text.trim() === text.trim());
+export const arrived = (items: readonly PhoneItem[], text: string, before: ReadonlySet<string>, photos = 0): boolean =>
+  items.some((item) => {
+    if (item.kind !== "user" || item.routine || before.has(item.id)) return false;
+    const { words, names } = readPhotos(item.text);
+    return names.length === photos && words.trim() === text.trim();
+  });
 
 export type Row =
   | { kind: "time"; id: string; at: number }

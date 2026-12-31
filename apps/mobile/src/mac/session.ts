@@ -1,4 +1,4 @@
-import type { Calls, News, PhoneItem, PhoneState } from "../../../web/src/lib/phone-link/protocol";
+import type { Calls, News, PhoneItem, PhoneModels, PhoneState } from "../../../web/src/lib/phone-link/protocol";
 import { NO_CHAT, readAgain, restState, toKeep, withItem, type Chat } from "./chats";
 import { AskError, realClock, type Clock, type Link, type LinkState } from "./link";
 
@@ -42,7 +42,13 @@ export type Session = {
   /** False: that was the beginning. */
   older(mateId: string): Promise<boolean>;
   /** This and `answer` are refused before the person agreed: both give a mate something to work with. */
-  send(mateId: string, text: string): Promise<null>;
+  /** `photos`: each a JPEG in Base64, for a mate whose Mac takes them (`PhoneMate.photos`). They go first, one after the other. */
+  send(mateId: string, text: string, photos?: readonly string[]): Promise<null>;
+  /** A photo of a message, in Base64. */
+  photoOf(mateId: string, name: string): Promise<string>;
+  /** For a mate with `PhoneMate.model`. */
+  models(mateId: string): Promise<PhoneModels>;
+  setModel(mateId: string, pick: Parameters<Calls["setModel"]>[1]): Promise<null>;
   stop(mateId: string): Promise<null>;
   answer(needId: string, reply: Parameters<Calls["answer"]>[1]): Promise<null>;
   /** The mate whose chat is on the screen, or null. The Mac is told again whenever it is found again. */
@@ -97,6 +103,7 @@ export function macSession({
   let drawing: unknown = null;
   /** Grows with every connection: an answer from an earlier one is not of this one. */
   let connections = 0;
+  let photosSent = 0;
 
   const set = (next: Partial<Snapshot>) => {
     if (closed) return;
@@ -296,7 +303,20 @@ export function macSession({
       if (chat && !more) set({ chats: { ...now.chats, [mateId]: { ...chat, hasOlder: false } } });
       return more;
     },
-    send: (mateId, text) => ifAgreed(() => link.ask("send", mateId, text)),
+    send: (mateId, text, photos = []) =>
+      ifAgreed(async () => {
+        if (!photos.length) return link.ask("send", mateId, text);
+        const keys: string[] = [];
+        for (const photo of photos) {
+          const key = `photo-${clock.now().toString(36)}-${++photosSent}`;
+          await link.ask("photo", key, photo);
+          keys.push(key);
+        }
+        return link.ask("send", mateId, text, keys);
+      }),
+    photoOf: (mateId, name) => link.ask("photoOf", mateId, name),
+    models: (mateId) => link.ask("models", mateId),
+    setModel: (mateId, pick) => link.ask("setModel", mateId, pick),
     stop: (mateId) => link.ask("stop", mateId),
     answer: (needId, reply) => ifAgreed(() => link.ask("answer", needId, reply)),
     inView(mateId) {

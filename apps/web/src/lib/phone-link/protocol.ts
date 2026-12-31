@@ -11,6 +11,10 @@ export const DEFAULT_PORT = 47_821;
 export const MAX_FRAME = 8_000_000;
 /** The first frame, before anybody is known. */
 export const MAX_FIRST_FRAME = 4_000;
+/** Photos of one message. */
+export const MAX_PHOTOS = 4;
+/** One photo, a JPEG. In Base64 it is a third of what a frame may hold, so each goes in a frame of its own. */
+export const MAX_PHOTO_BYTES = 1_500_000;
 /** How long a QR code is good for. */
 export const CODE_MS = 5 * 60_000;
 /** The phone writes a `ping` this often; either end takes the other for gone after PATIENCE_MS without a word. */
@@ -55,7 +59,16 @@ export type Calls = {
   chat(mateId: string): PhoneItem[];
   /** Reads what was said before the first item, which arrives as news. False: that was the beginning. */
   older(mateId: string): boolean;
-  send(mateId: string, text: string): null;
+  /** `photos`: the keys of `photo`, for a mate with `photos`. With one, the text may be empty. */
+  send(mateId: string, text: string, photos?: string[]): null;
+  /** One photo ahead of the message it goes with, a JPEG in Base64. `key`: a word of the phone's own. The Mac forgets it after two minutes. */
+  photo(key: string, data: string): null;
+  /** A photo of a message, by its name in `readPhotos`, in Base64. */
+  photoOf(mateId: string, name: string): string;
+  /** What this mate may run on now. Only for a mate with `model`. */
+  models(mateId: string): PhoneModels;
+  /** One of `models`. Without `effort` it keeps the one it has, where the model knows it. */
+  setModel(mateId: string, pick: { on: string; id: string; effort?: string }): null;
   stop(mateId: string): null;
   seen(mateId: string): null;
   /** A need that is gone was answered already, and is no error. */
@@ -68,7 +81,7 @@ export type Calls = {
   leave(): null;
 };
 export type Call = keyof Calls;
-export const CALLS: readonly Call[] = ["state", "chat", "older", "send", "stop", "seen", "answer", "inView", "notify", "leave"];
+export const CALLS: readonly Call[] = ["state", "chat", "older", "send", "stop", "seen", "answer", "inView", "notify", "leave", "photo", "photoOf", "models", "setModel"];
 
 /** Parts of the Mac's `State`, `Mate`, `Item` and `Need` (apps/desktop/src/types.ts) that a phone draws. */
 export type PhoneMate = {
@@ -85,7 +98,14 @@ export type PhoneMate = {
   problem: string | null;
   /** The last thing it or its owner said, in one line, or null. */
   last: { text: string; at: number } | null;
+  /** It can be sent photos now. Missing: it cannot, or its Mac has an older version. */
+  photos?: true;
+  /** What it runs on. Missing: it cannot be chosen from here, or its Mac has an older version. */
+  model?: { name: string; provider: string };
 };
+/** By what runs them: "cloud", or a tool on the Mac. The chosen model has `effort`, how hard it thinks, where that is known. */
+export type PhoneModel = { id: string; name: string; provider: string; older?: true; chosen?: true; efforts?: { id: string; name: string }[]; effort?: string };
+export type PhoneModels = { on: string; name: string; models: PhoneModel[] }[];
 export type PhoneItem = {
   id: string;
   at: number;
@@ -113,6 +133,18 @@ export type PhoneNeed = {
   choices?: string[];
 };
 export type PhoneState = { mac: string; mates: PhoneMate[]; needs: PhoneNeed[] };
+
+// ---- photos in a message ----
+
+const PHOTOS = /(?:^|\n\n)Photos? in your folder: (Photos\/[\w-]+\.jpg(?:, Photos\/[\w-]+\.jpg)*)$/;
+/** The message as the mate reads it. It is its text that says where the photos are, so an older phone shows that. `files`: in the mate's folder. */
+export const withPhotos = (words: string, files: readonly string[]): string =>
+  `${words}${words ? "\n\n" : ""}${files.length > 1 ? "Photos" : "Photo"} in your folder: ${files.join(", ")}`;
+/** The words of a message, and the names its photos have for `photoOf`. */
+export function readPhotos(text: string): { words: string; names: string[] } {
+  const found = PHOTOS.exec(text);
+  return found ? { words: text.slice(0, found.index), names: found[1].split(", ").slice(0, MAX_PHOTOS).map((file) => file.slice("Photos/".length)) } : { words: text, names: [] };
+}
 
 // ---- the QR code ----
 

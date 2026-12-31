@@ -114,6 +114,8 @@ const GOOD_MS = 10_000;
 /** After the phone slept its connection may be dead without a word: this long for a sign of life. */
 const WAKE_MS = 4_000;
 const ASK_MS = 20_000;
+/** A photo is far more than words, either way. Less than either end waits for a word of the other. */
+const PHOTO_MS = 45_000;
 /** How long answers are waited for once the app is put away: iOS stops it soon after. */
 const REST_MS = 3_000;
 
@@ -416,7 +418,7 @@ export function macLink(options: LinkOptions): Link {
         fail(new AskError("said", SAID.long));
         return;
       }
-      const timer = clock.after(ASK_MS, () => {
+      const timer = clock.after(call === "photo" || call === "photoOf" ? PHOTO_MS : ASK_MS, () => {
         waiting.delete(id);
         fail(new AskError("slow", call === "send" ? SAID.slowSend : SAID.slow));
       });

@@ -3,9 +3,12 @@
 //
 //   state     () => the window's `State`, now
 //   handlers  backends.cjs's, by channel
+//   filesOf   (mate id) => its folder on this Mac, or null
 //   told      (error) => its sentence as the window would have it, with the server's own name in it
 
-const { isHere, itemOf, pageOf } = require("./trim.cjs");
+const { isHere, itemOf, pageOf, takesPhotos } = require("./trim.cjs");
+const { KEY, drop, load, readPhoto, save } = require("./photos.cjs");
+const { changeFor, modelsFor } = require("./runs.cjs");
 const { isToken } = require("./push.cjs");
 
 const MOST_TEXT = 50_000, MOST_ANSWER = 20_000;
@@ -22,11 +25,25 @@ function sentenceOf(e, told = (x) => x?.message) {
   return words.length <= 300 && /^\p{Lu}[^\n]*[.?!]$/u.test(words) && !/(^|[\s"'(])(~|\.{0,2})\/\S|[\\{}<>]|:\/\//.test(words) ? words : GENERAL;
 }
 
-function createCalls({ parts, state, handlers, stateFor, inView, notify, leave, flush, news, told, page }) {
+function createCalls({ filesOf, parts, state, handlers, stateFor, inView, notify, leave, flush, news, told, page }) {
   const mateHere = (id) => { if (typeof id !== "string" || id.length > 128 || !isHere(state().mates.find((m) => m.id === id))) throw new Said(NO_MATE); return id; };
   const text = (v, most) => { if (typeof v !== "string") throw new Said(UNKNOWN); if (v.length > most) throw new Said("This is too long. Shorten it first."); return v; };
   /** A chat as the window opens it, without what is the mate's alone. One too long for an answer begins later, and `older` brings the rest. */
   const chat = async (id) => (await handlers.chat(id)).map(itemOf).filter(Boolean);
+
+  const mateOf = (id) => state().mates.find((m) => m.id === mateHere(id));
+  /** The folder its photos go to. It may have moved to the cloud since the phone was told. */
+  const roomOf = (id) => { const mate = mateOf(id), root = filesOf && takesPhotos(mate) ? filesOf(id) : null; if (!root) throw new Said("This mate cannot get photos now. It has to run on your Mac for that."); return root; };
+  async function sendPhotos(conn, id, words, keys) {
+    if (!Array.isArray(keys) || keys.length > parts.MAX_PHOTOS || new Set(keys).size !== keys.length || !keys.every((k) => typeof k === "string" && KEY.test(k))) throw new Said(UNKNOWN);
+    const root = roomOf(id);
+    text(words, MOST_TEXT - 500); // room for where they are
+    const photos = conn.photos.take(keys);
+    if (!photos) throw new Said("The photos did not arrive. Send them again.");
+    const names = save(root, photos);
+    if (!names) throw new Said("This mate's folder is full. Take something out of it on your Mac.");
+    try { await handlers.send(id, parts.withPhotos(words.trim(), names)); } catch (e) { drop(root, names); throw e; }
+  }
 
   const calls = {
     state: (conn) => stateFor(conn),
@@ -50,7 +67,32 @@ function createCalls({ parts, state, handlers, stateFor, inView, notify, leave, 
       flush(); // what it brought comes before the answer
       return Boolean(more);
     },
-    async send(_conn, id, words) { mateHere(id); if (text(words, MOST_TEXT).trim()) await handlers.send(id, words); },
+    async send(conn, id, words, photos = []) {
+      mateHere(id);
+      if (!Array.isArray(photos) || photos.length) return sendPhotos(conn, id, text(words, MOST_TEXT), photos);
+      if (text(words, MOST_TEXT).trim()) await handlers.send(id, words);
+    },
+    /** One photo of a message to come, by a word of the phone's own. */
+    photo(conn, key, data) {
+      if (typeof key !== "string" || !KEY.test(key)) throw new Said(UNKNOWN);
+      const bytes = filesOf && readPhoto(data, parts.MAX_PHOTO_BYTES);
+      if (!bytes) throw new Said("This photo cannot be sent. Try another.");
+      conn.photos.put(key, bytes);
+    },
+    /** One a phone sent before, by the name it has in the message. */
+    photoOf(_conn, id, name) {
+      const root = filesOf?.(mateHere(id)), bytes = root && load(root, name, parts.MAX_PHOTO_BYTES);
+      if (!bytes) throw new Said("This photo is not on your Mac any more.");
+      return bytes.toString("base64");
+    },
+    models: (_conn, id) => modelsFor(mateOf(id), state()),
+    async setModel(_conn, id, pick) {
+      const mate = mateOf(id);
+      if (!pick || typeof pick !== "object" || typeof pick.id !== "string" || (pick.effort !== undefined && typeof pick.effort !== "string")) throw new Said(UNKNOWN);
+      const change = changeFor(mate, state(), pick);
+      if (!change) throw new Said("This model cannot be chosen now. Pick another.");
+      if (Object.keys(change).length) await handlers.update(id, change);
+    },
     async stop(_conn, id) { await handlers.stop(mateHere(id)); },
     async seen(_conn, id) { await handlers.seen(mateHere(id)); },
     async answer(_conn, needId, reply) {
@@ -67,7 +109,7 @@ function createCalls({ parts, state, handlers, stateFor, inView, notify, leave, 
     leave: (conn) => leave(conn),
   };
   const known = new Map(parts.CALLS.map((name) => [name, calls[name]]));
-  const SAYS = new Set(["state", "chat", "older"]); // those that answer with something
+  const SAYS = new Set(["state", "chat", "older", "photoOf", "models"]); // those that answer with something
 
   /** Writes the answer, or its error. */
   return async function answer(conn, { id, call, args }) {

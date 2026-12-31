@@ -116,8 +116,12 @@ which both apps read; `electron/phone-link/` is the Mac's end.
   there or here; that closes its connection at once.
 - **Everything in the connection is encrypted** (Noise IK), and only a phone that was let in can ask for anything. The Mac's key pair and the
   phones it knows are in one file, `phones`, encrypted by a key in the Keychain. Without the Keychain it cannot be turned on.
-- **What a phone can do**: read the chats, write, stop, and answer a yes or no, for mates with a side on this Mac (`calls.cjs`). It gets the fields it
+- **What a phone can do**: read the chats, write, send photos, stop, answer a yes or no, and pick the model, for mates with a side on this Mac (`calls.cjs`). It gets the fields it
   draws and no others (`trim.cjs`). A mate of the server alone is not told of. Taking over the computer can only be done at the Mac.
+- **Photos** wait in memory until their message: four for each phone at most, JPEGs of 1.5 MB, forgotten after two minutes or when the phone is gone.
+  What they are is read from their bytes, and their names are made here (`photos.cjs`). They are kept in the mate's own folder, under `Photos`, and
+  the message says where, so its `read_file` opens them. Only a mate that is answered on this Mac gets them.
+- **The model** is picked from what the window's own picker has ready for that mate, and looked up again before it is changed (`runs.cjs`).
 - **Anybody on the network can knock.** So there are limits on the size of a frame, the time to begin, how many knock at once and how often an address
   is wrong (`line.cjs`). Web pages are refused by their `Origin`. A recorded first frame, sent again, shows nobody anything. What is left: somebody on
   the same network can see that the Mac listens, and can keep new connections from coming through by knocking without end.

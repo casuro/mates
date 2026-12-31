@@ -15,5 +15,14 @@ in this folder; each app hands in its own cryptography (`Primitives` in `noise.t
 4. From then on each frame is one encrypted JSON message. The phone's first one is `{ t: "ready" }`. Before that arrived the Mac does nothing for
    it and shows nobody anything: a first frame can be recorded and sent again by somebody else, who then cannot write a second.
 
+## Newer and older
+
+`VERSION` stays as it is while either end can do without what is new. A mate in the Mac's state says what can be done with it there (`photos`,
+`model`), and a phone offers nothing that is not said. An older phone does not look at these, and an older Mac does not say them.
+
+A photo is one frame of its own (`photo`), before the `send` that names its key. The text of the message says where it was put (`withPhotos`).
+
+## Who is let in
+
 A phone is known by its public key. A new one has to bring the code of the QR code that is on the Mac's screen, which works once and for a few
 minutes, and then waits (`"waiting"`) until the person allows it on the Mac (`{ t: "allowed" }`).

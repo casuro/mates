@@ -13,7 +13,7 @@ import { useMac } from "./provider";
 // mate nothing (session.ts), and the only other way is out.
 
 const SENT = [
-  "The messages and answers you write to a mate.",
+  "The messages, answers and photos you send a mate.",
   "What a mate reads for you while it works, such as the pages it opens and the files you let it use on your Mac.",
 ];
 
@@ -57,7 +57,7 @@ export function MacAiNotice() {
           ))}
         </View>
         <Text style={[styles.body, { color: theme.inkSoft }]}>
-          They process it to produce the reply, under the terms of your plan. You choose each mate&apos;s plan on your Mac.
+          They process it to produce the reply, under the terms of your plan. You choose which plan each mate uses.
         </Text>
         <Text style={[styles.body, { color: theme.inkSoft }]}>
           A mate that you also have in Mates Cloud may work there instead. The same then goes to Mates Cloud, and from there to the company that makes

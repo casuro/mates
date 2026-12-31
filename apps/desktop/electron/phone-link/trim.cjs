@@ -1,6 +1,8 @@
 // What a phone gets of a mate, a chat and a need: the fields of protocol.ts and nothing beside them, so that a field added to the window's own
 // `State` one day does not leave the Mac by itself. Pure.
 
+const { modelOf } = require("./runs.cjs");
+
 const LINE = 200, TEXT = 500_000, REPLY = 2000, FIELD = 50_000, NEEDS = 100;
 /** What of a chat goes in one answer, in characters: at three bytes each it is still under MAX_FRAME. */
 const PAGE = 2_000_000;
@@ -26,9 +28,12 @@ function problemOf(m, agents) {
   const agent = m.home === "mac" ? agents?.[m.agent] : null;
   return agent && !agent.ok ? str(agent.reason || "This mate's plan on your Mac needs a look.", LINE) : null;
 }
-const mateOf = (m, { agents, last } = {}) => ({
+/** Its folder, where photos go, is on this Mac: one that is answered elsewhere now cannot see them. */
+const takesPhotos = (m) => m.home === "mac" && !m.problem && !m.held;
+/** `photos` and `model` say what this Mac can do for it, beyond what the first phones knew: a phone offers neither without them. */
+const mateOf = (m, { agents, last, photos, model } = {}) => ({
   id: m.id, name: str(m.name, LINE), job: str(m.job, 4000), face: str(m.face, 80), status: m.status, doing: m.doing ? str(m.doing, LINE) : null, since: orNull(m.since),
-  unread: Boolean(m.unread), problem: problemOf(m, agents), last: last ?? null,
+  unread: Boolean(m.unread), problem: problemOf(m, agents), last: last ?? null, ...(photos ? { photos: true } : {}), ...(model ? { model } : {}),
 });
 
 const KINDS = ["user", "mate", "step", "error", "note", "job"];
@@ -56,12 +61,16 @@ const needOf = (n) => ({
 });
 
 /** `now`: the window's `State`. `lastOf`: (mate id) => { text, at } or null. */
-function stateOf(now, mac, lastOf = () => null) {
+function stateOf(now, mac, lastOf = () => null, photos = false) {
   const here = now.mates.filter(isHere), ids = new Set(here.map((m) => m.id));
-  return { mac: str(mac, 60), mates: here.map((m) => mateOf(m, { agents: now.agents, last: lastOf(m.id) })), needs: now.needs.filter((n) => ids.has(n.mateId)).slice(0, NEEDS).map(needOf) };
+  return { mac: str(mac, 60), mates: here.map((m) => mateOf(m, { agents: now.agents, last: lastOf(m.id), photos: photos && takesPhotos(m), model: modelOf(m, now) })), needs: now.needs.filter((n) => ids.has(n.mateId)).slice(0, NEEDS).map(needOf) };
 }
 
-/** The last thing said, as `last` has it; null for an item that nobody said. A routine's task was not said just now. */
-const saidIn = (i) => (i && !i.event && !i.routine && (i.kind === "user" || i.kind === "mate") && String(i.text).trim() ? { text: preview(i.text), at: Number(i.at) } : null);
+/** A message with photos (`withPhotos` of protocol.ts) in one line, without their names. */
+const PHOTOS = /(?:^|\n\n)Photos? in your folder: (Photos\/[\w-]+\.jpg(?:, Photos\/[\w-]+\.jpg)*)$/;
+const lineOf = (i) => { const found = i.kind === "user" && PHOTOS.exec(i.text); return found ? preview(i.text.slice(0, found.index)) || (found[1].includes(",") ? "Photos" : "Photo") : preview(i.text); };
 
-module.exports = { isHere, itemOf, needOf, pageOf, preview, saidIn, stateOf };
+/** The last thing said, as `last` has it; null for an item that nobody said. A routine's task was not said just now. */
+const saidIn = (i) => (i && !i.event && !i.routine && (i.kind === "user" || i.kind === "mate") && String(i.text).trim() ? { text: lineOf(i), at: Number(i.at) } : null);
+
+module.exports = { isHere, itemOf, needOf, pageOf, preview, saidIn, stateOf, takesPhotos };

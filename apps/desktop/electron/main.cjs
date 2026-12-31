@@ -467,7 +467,8 @@ void app.whenReady().then(() => {
   backends = createBackends({ ...homes, avatars, apps, preview, send, changed, pairs: { read: store.pairs, write: store.savePairs }, summaries });
   phoneLink = createPhoneLink({
     file: path.join(app.getPath("userData"), "phones"), secrets, name: () => macName, hosts: () => hostsOf(localName, os.networkInterfaces()),
-    state: () => ({ ...backends.state(), agents: agentStatus }), handlers: () => backends.handlers, told: (e) => cloud.naming(e?.message),
+    state: () => ({ ...backends.state(), agents: agentStatus, agentModels: models.state() }), handlers: () => backends.handlers, told: (e) => cloud.naming(e?.message),
+    filesOf(id) { const mine = engine.has(id) ? id : engine.mates().find((m) => inWindow(m.id) === id)?.id; return mine ? store.files(mine) : null; },
     /** Its chat on both sides, as far as it is known here. */
     chatOf(mate) {
       const mine = engine.has(mate.id) ? mate.id : engine.mates().find((m) => inWindow(m.id) === mate.id)?.id, there = mine && mate.sides.includes("cloud") ? backends.cloudOf(mine) : null;

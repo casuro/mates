@@ -8,6 +8,7 @@ import { Glass } from "@/components/glass";
 import { HeaderFade } from "@/components/header-fade";
 import { MateMascot } from "@/components/mate-mascot";
 import { setChatInView } from "@/lib/chat-in-view";
+import type { PickedImage } from "@/lib/attachments";
 import { font, space, useTheme } from "@/lib/theme";
 import { useThrottledValue } from "@/lib/use-throttled-value";
 import { arrived, NO_CHAT, openNeeds, rowsOf } from "@/mac/chats";
@@ -15,7 +16,9 @@ import { MacComposer } from "@/mac/composer";
 import { draftOf, keepDraft } from "@/mac/drafts";
 import { faceOf } from "@/mac/face";
 import { AskError } from "@/mac/link";
+import { MacModelSheet } from "@/mac/model-sheet";
 import { NeedCard } from "@/mac/need-card";
+import { pickPhotos } from "@/mac/photos";
 import { useMac, useMacPart } from "@/mac/provider";
 import { MacStatus } from "@/mac/status";
 import { MacThread } from "@/mac/thread";
@@ -92,36 +95,53 @@ function Chat({ mate }: { mate: PhoneMate }) {
     },
     [mateId],
   );
+  const [photos, setPhotos] = useState<readonly PickedImage[]>([]);
+  const [attaching, setAttaching] = useState(false);
+  const [choosing, setChoosing] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [sends, setSends] = useState(0);
   const [sending, setSending] = useState(false);
   // One whose sending was cut off: it stays in the box, unless it turns up in the chat after all.
-  const [unsure, setUnsure] = useState<{ text: string; before: ReadonlySet<string> } | null>(null);
-  if (unsure && chat.fresh && arrived(chat.items, unsure.text, unsure.before)) {
+  const [unsure, setUnsure] = useState<{ text: string; photos: readonly PickedImage[]; before: ReadonlySet<string> } | null>(null);
+  if (unsure && chat.fresh && arrived(chat.items, unsure.text, unsure.before, unsure.photos.length)) {
     setUnsure(null);
     setError(null);
     if (text.trim() === unsure.text) setText("");
+    setPhotos((now) => now.filter((photo) => !unsure.photos.includes(photo)));
   }
   // The box is written down as it is, also when it was emptied just now.
   useEffect(() => keepDraft(mateId, text), [mateId, text]);
 
   const send = async () => {
     const words = text.trim();
-    if (!words || sending) return;
+    if ((!words && !photos.length) || sending || attaching) return;
     const before = new Set(chat.items.map((item) => item.id));
     setSending(true);
     setError(null);
     setUnsure(null);
     setSends((count) => count + 1);
     try {
-      await mac.send(mateId, words);
+      await mac.send(mateId, words, photos.map((photo) => photo.data));
       // What was typed since stays.
       setText((now) => (now.trim() === words ? "" : now));
+      setPhotos((now) => now.filter((photo) => !photos.includes(photo)));
     } catch (failure) {
       setError(wordsOf(failure));
-      if (failure instanceof AskError && (failure.why === "lost" || failure.why === "slow")) setUnsure({ text: words, before });
+      if (failure instanceof AskError && (failure.why === "lost" || failure.why === "slow")) setUnsure({ text: words, photos, before });
     } finally {
       setSending(false);
+    }
+  };
+  const attach = async () => {
+    setError(null);
+    setAttaching(true);
+    try {
+      const picked = await pickPhotos(photos.length);
+      setPhotos((now) => [...now, ...picked]);
+    } catch {
+      setError("That photo could not be attached. Try another.");
+    } finally {
+      setAttaching(false);
     }
   };
   const stop = () => {
@@ -153,6 +173,7 @@ function Chat({ mate }: { mate: PhoneMate }) {
         {rows.length ? (
           <MacThread
             rows={rows}
+            mateId={mateId}
             mateName={mate.name}
             sends={sends}
             hasOlder={here && chat.fresh && chat.hasOlder}
@@ -185,6 +206,14 @@ function Chat({ mate }: { mate: PhoneMate }) {
             mate={mate}
             text={text}
             onText={type}
+            photos={photos}
+            attaching={attaching}
+            onAttach={() => void attach()}
+            onRemovePhoto={(uri) => setPhotos((now) => now.filter((photo) => photo.uri !== uri))}
+            onPickModel={() => {
+              Keyboard.dismiss();
+              setChoosing(true);
+            }}
             working={working}
             sending={sending}
             disabled={!here || mate.problem !== null}
@@ -192,6 +221,7 @@ function Chat({ mate }: { mate: PhoneMate }) {
             onStop={stop}
           />
         </View>
+        <MacModelSheet mate={mate} open={choosing} onClose={() => setChoosing(false)} />
         <HeaderFade />
       </KeyboardAvoidingView>
     </View>

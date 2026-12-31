@@ -6,13 +6,14 @@ import { CaretRightIcon } from "phosphor-react-native/src/icons/CaretRight";
 import { CursorClickIcon } from "phosphor-react-native/src/icons/CursorClick";
 import { PaperPlaneTiltIcon } from "phosphor-react-native/src/icons/PaperPlaneTilt";
 import { WarningIcon } from "phosphor-react-native/src/icons/Warning";
-import type { PhoneItem } from "../../../web/src/lib/phone-link/protocol";
+import { readPhotos, type PhoneItem } from "../../../web/src/lib/phone-link/protocol";
 import { Markdown } from "@/components/chat/markdown";
 import { SUPPORT_EMAIL } from "@/lib/links";
 import { font, space, useTheme } from "@/lib/theme";
 import { useEndPinned } from "@/lib/use-end-pinned";
 import { threadWhen } from "@/lib/when";
 import type { Row } from "./chats";
+import { SentPhoto } from "./sent-photo";
 
 // A chat on the Mac, drawn as the cloud's are (components/chat/thread.tsx
 // and thread-row.tsx, whose rows come from another kind of conversation and
@@ -63,8 +64,9 @@ function Steps({ steps }: { steps: PhoneItem[] }) {
   );
 }
 
-function Item({ item, mateName }: { item: PhoneItem; mateName: string }) {
+function Item({ item, mateId, mateName }: { item: PhoneItem; mateId: string; mateName: string }) {
   const theme = useTheme();
+  const { words, names } = readPhotos(item.kind === "user" ? item.text : "");
   switch (item.kind) {
     case "user":
       // Nobody wrote a routine's message: its name says what started the turn.
@@ -82,14 +84,21 @@ function Item({ item, mateName }: { item: PhoneItem; mateName: string }) {
         <View style={styles.userSide}>
           {item.reply ? (
             <Text numberOfLines={2} style={[styles.reply, { color: theme.inkFaint }]}>
-              {item.reply.kind === "user" ? "You" : mateName}: {item.reply.text.replace(/\s+/g, " ")}
+              {item.reply.kind === "user" ? "You" : mateName}: {readPhotos(item.reply.text).words.replace(/\s+/g, " ") || "Photo"}
             </Text>
           ) : null}
-          <View style={[styles.bubble, { backgroundColor: theme.muted }]}>
+          {names.length ? (
+            <View style={styles.photos}>
+              {names.map((name) => (
+                <SentPhoto key={name} mateId={mateId} name={name} />
+              ))}
+            </View>
+          ) : null}
+          {words ? <View style={[styles.bubble, { backgroundColor: theme.muted }]}>
             <Text selectable style={[styles.userText, { color: item.queued ? theme.inkFaint : theme.ink }]}>
-              {item.text}
+              {words}
             </Text>
-          </View>
+          </View> : null}
           {item.queued ? <Text style={[styles.count, { color: theme.inkFaint }]}>Waits until {mateName} is done</Text> : null}
         </View>
       );
@@ -146,17 +155,18 @@ const same = (a: Row, b: Row): boolean =>
 
 /** A long chat is not drawn again for every word that comes in at its end. */
 const RowView = memo(
-  function RowView({ row, mateName }: { row: Row; mateName: string }) {
+  function RowView({ row, mateId, mateName }: { row: Row; mateId: string; mateName: string }) {
     const theme = useTheme();
     if (row.kind === "time") return <Text style={[styles.time, { color: theme.inkFaint }]}>{threadWhen(row.at)}</Text>;
     if (row.kind === "steps") return <Steps steps={row.steps} />;
-    return <Item item={row.item} mateName={mateName} />;
+    return <Item item={row.item} mateId={mateId} mateName={mateName} />;
   },
   (a, b) => a.mateName === b.mateName && same(a.row, b.row),
 );
 
 export function MacThread({
   rows,
+  mateId,
   mateName,
   sends,
   hasOlder,
@@ -164,6 +174,7 @@ export function MacThread({
   loadOlder,
 }: {
   rows: Row[];
+  mateId: string;
   mateName: string;
   /** How many messages were sent from this screen: a change scrolls to the end. */
   sends: number;
@@ -185,7 +196,7 @@ export function MacThread({
       ref={list}
       data={rows}
       keyExtractor={(row) => row.id}
-      renderItem={({ item }) => <RowView row={item} mateName={mateName} />}
+      renderItem={({ item }) => <RowView row={item} mateId={mateId} mateName={mateName} />}
       style={placed ? undefined : styles.unplaced}
       contentContainerStyle={styles.thread}
       contentInsetAdjustmentBehavior="automatic"
@@ -220,6 +231,7 @@ const styles = StyleSheet.create({
   time: { fontFamily: font.regular, fontSize: 13, textAlign: "center", paddingTop: space.sm },
   userSide: { alignItems: "flex-end", gap: space.xs },
   reply: { maxWidth: "84%", fontFamily: font.regular, fontSize: 13, lineHeight: 18 },
+  photos: { maxWidth: "84%", flexDirection: "row", flexWrap: "wrap", justifyContent: "flex-end", gap: space.xs },
   bubble: { maxWidth: "84%", borderRadius: 12, paddingHorizontal: space.lg, paddingVertical: 10 },
   userText: { fontFamily: font.regular, fontSize: 16, lineHeight: 23 },
   head: { flexDirection: "row", alignItems: "center", gap: space.sm, minHeight: 28 },
