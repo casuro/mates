@@ -1,0 +1,3 @@
+# The film's pages hold made-up people and businesses. They belong to the homepage and are not search results of their own.
+/film/*
+  X-Robots-Tag: noindex

@@ -33,6 +33,7 @@ build, `bunx wrangler deploy` puts `dist/` there (`wrangler.jsonc`).
 | Path | What it is |
 |---|---|
 | `src/pages/index.astro` | The page and all its text |
+| `src/about.ts` | What search engines and AI assistants are told: title, description, questions, search data and `llms.txt` |
 | `src/links.ts` | The addresses of the app, the download and the other links |
 | `src/styles/page.css` | The styles |
 | `public/img` | Pictures of the app. The people, businesses and messages in them are made up |
