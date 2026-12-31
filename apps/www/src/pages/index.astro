@@ -7,10 +7,9 @@ import Foot from "../components/Foot.astro";
 import Paint from "../components/Paint.astro";
 import Roles from "../components/Roles.astro";
 import Top from "../components/Top.astro";
+import { DATA, DESCRIPTION, FAQ, TITLE } from "../about";
 import { GITHUB, IPHONE } from "../links";
 
-const title = "Mates: AI teammates for small teams";
-const description = "Mates do your team's work with the Claude, ChatGPT, Grok Bot and Muse subscriptions you already have. Free and open source.";
 const POINTS = [
   { id: "pt-wingmate", ground: "field", name: "Free, open source Skydive alternative", line: "Say it, and Wingmate clicks and types on your Mac.", high: 1000, alt: "Someone says: Book Sam for Friday at ten, and send an email. The interview is in the calendar and the email is sent." },
   { id: "pt-plans", ground: "highway", name: "All your subscriptions in one place", line: "Get more from the AI you already pay for. Your data stays yours.", high: 980, alt: "Claude and ChatGPT models in one list, with how much of each plan is used." },
@@ -30,21 +29,14 @@ const COMPARE: [string, ...(boolean | string)[]][] = [
   ["Runs on your own server", true, "In a terminal", "In a terminal", true, false, false],
   ["Works while your computer is off", "Server or cloud", true, true, "On a server", true, true],
 ];
-const FAQ = [
-  ["What is a mate?", "An AI teammate with its own chat, notes and browser. You say what you need, and it does the work."],
-  ["Do I need a new AI subscription?", "On your Mac, mates use the Claude or ChatGPT subscription you already have."],
-  ["Will it send things without asking?", "It asks first. You can let a mate ask less once you trust it."],
-  ["Where are my chats and files?", "On your Mac, in a folder you can open. If you use your own server or our cloud, they are kept there."],
-  ["Does it work on Windows?", "Yes, in the browser. The app is for Macs with Apple silicon, and for iPhone."],
-];
 ---
 <!doctype html>
 <html lang="en">
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>{title}</title>
-    <meta name="description" content={description} />
+    <title>{TITLE}</title>
+    <meta name="description" content={DESCRIPTION} />
     <link rel="canonical" href="https://getmates.co/" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
@@ -52,14 +44,16 @@ const FAQ = [
     <meta name="color-scheme" content="light" />
     <meta name="theme-color" content="#fbfcfe" />
     <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mates" />
     <meta property="og:url" content="https://getmates.co/" />
-    <meta property="og:title" content={title} />
-    <meta property="og:description" content={description} />
+    <meta property="og:title" content={TITLE} />
+    <meta property="og:description" content={DESCRIPTION} />
     <meta property="og:image" content="https://getmates.co/og.jpg" />
     <meta property="og:image:width" content="2400" />
     <meta property="og:image:height" content="1260" />
     <meta property="og:image:alt" content="Turn your AI subscriptions into teammates. The Mates app, where Otto has made a café's job page and asks to publish it." />
     <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(DATA)} />
   </head>
   <body>
     <Top />
@@ -67,7 +61,7 @@ const FAQ = [
     <main>
       <section class="hero col">
         <h1>Turn your AI subscriptions into teammates</h1>
-        <p class="lead">Mates do your team's work with the <span class="plans" role="img" aria-label="Claude, ChatGPT, Grok Bot and Muse">{AIS.slice(0, 4).map(([logo]) => <img src={`/ai/${logo}`} alt="" width="20" height="20" />)}</span> you already pay for.</p>
+        <p class="lead">Mates do your team's work with the <span class="plans">{AIS.slice(0, 4).map(([logo, name]) => <img src={`/ai/${logo}`} alt={name} width="20" height="20" />)}</span> you already pay for.</p>
         <Buttons />
         <p class="note">For Macs with Apple silicon. Also on <a href={IPHONE}>iPhone</a>.</p>
       </section>

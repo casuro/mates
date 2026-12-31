@@ -15,6 +15,12 @@ const { title, description, path, updated } = Astro.props;
     <title>{`${title} - Mates`}</title>
     <meta name="description" content={description} />
     <link rel="canonical" href={`https://getmates.co${path}`} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mates" />
+    <meta property="og:url" content={`https://getmates.co${path}`} />
+    <meta property="og:title" content={`${title} - Mates`} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content="https://getmates.co/og.jpg" />
     <link rel="icon" type="image/png" href="/favicon.png" />
     <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
     <meta name="color-scheme" content="light" />
