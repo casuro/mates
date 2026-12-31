@@ -109,7 +109,8 @@ header.dark .small:hover { background: #fff; }
 .row :focus-visible::before { content: ""; position: absolute; inset: 0.4375rem -0.5rem; border: 2px solid #1676d8; border-radius: 0.5rem; }
 .jobs .views > div > * { height: 36rem; }
 .jobs:not(.seen) :is(*, ::before, ::after) { animation-play-state: paused !important; }
-@media (max-width: 1020px) { .row { overflow-x: auto; scrollbar-width: none; } }
+/* A row too long for the page runs off both edges and fades there, so it is plain that it moves. */
+@media (max-width: 1020px) { .row { overflow-x: auto; scrollbar-width: none; margin-inline: -1rem; padding-inline: 1rem 2.5rem; mask-image: linear-gradient(90deg, transparent, #000 1rem calc(100% - 2.5rem), transparent); } }
 .plan { padding-block: 5rem; }
 .plan .lead { max-width: 46rem; margin-inline: auto; text-wrap: balance; }
 .plan ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 0.5rem; max-width: 63rem; margin: 3rem auto 0; padding: 0; list-style: none; }
@@ -180,40 +181,88 @@ footer .end { grid-column: 1 / -1; display: flex; flex-wrap: wrap; justify-conte
 @media (min-width: 1400px) { .peek { display: block; } }
 @media (prefers-reduced-motion: no-preference) { @supports (animation-timeline: view()) { .peek { animation: peek both cubic-bezier(0.2, 0.7, 0.2, 1); animation-timeline: --foot; animation-range: entry 45% entry 100%; } footer { view-timeline: --foot; } } }
 @keyframes peek { from { transform: translateY(100%); } }
-@media (max-width: 760px) { footer .col { grid-template-columns: 1fr 1fr; gap: 2.5rem 1.5rem; padding-top: 3.5rem; } footer .who { grid-column: 1 / -1; } footer .end { padding-bottom: 2rem; } }
+@media (max-width: 760px) { footer .col { grid-template-columns: 1fr 1fr; gap: 2.5rem 1.5rem; padding-top: 3.5rem; } footer .who { grid-column: 1 / -1; } /* Product on the left, the two short lists under each other on the right. */ footer .who + div { grid-row: span 2; } footer .end { padding-bottom: 2rem; } }
 
+/* Below this the bar's links would come too close to "Sign in". */
+@media (max-width: 760px) { .links { display: none; } }
 @media (max-width: 860px) {
   .say { display: contents; }
   .core .views { margin-top: 2rem; }
   .core .buttons { order: 1; }
-  .core .paint { height: auto; aspect-ratio: 1; }
+  .core .paint { height: auto; aspect-ratio: 5/4; }
+  .shot { width: 60%; }
   .core, .mobile { grid-template-columns: minmax(0, 1fr); gap: 2rem; }
   .core { gap: 0; }
   .jobs .views { margin-top: 1.5rem; }
   .jobs .views > div > * { height: 34rem; aspect-ratio: auto; }
-  .row { margin-inline: -1rem; padding-inline: 1rem; }
+  .points span { max-width: none; }
+  .data .lead { text-wrap: balance; }
+  dt { font-size: 1.375rem; }
+  dl div { padding-inline: 1.25rem; }
 }
+/* Phones: one margin (1rem), one gap between sections (--gap), one size for each kind of text, everything from the left edge except the two ends of the page. */
 @media (max-width: 640px) {
-  .col, .rule { width: calc(100% - 2rem); }
-  .rule::before { inset-inline: 0; }
-  .links { display: none; }
-  .film { width: calc(100% - 2rem); margin-top: 3rem; }
-  /* The window as wide as it can be, with the row of steps above it. */
-  .film iframe { aspect-ratio: auto; height: max(20rem, calc((100vw - 5rem) * .625 + 6.125rem)); }
-  .shot { width: 84%; border-radius: 1rem; }
-  dl { grid-template-columns: minmax(0, 1fr); }
-  dl div, dl div:first-child { padding: 1.5rem 0; }
-  dl div + div { border: 0; border-top: 1px solid var(--line); }
+  :root { --gap: 5rem; }
+  .col, .rule, .film { width: calc(100% - 2rem); }
+  h2, .core h2, .data h2 { font-size: 2.125rem; line-height: 1.06; letter-spacing: -0.04em; }
+  .lead, .data .lead { margin-top: 1rem; font-size: 1.0625rem; }
+  .points b, dt { font-size: min(1.375rem, 5.55vw); line-height: 1.2; letter-spacing: -0.025em; }
+  .core, .jobs, .plan, .mobile, .compare, .faq, .get { padding-block: var(--gap) 0; }
+  .rule::before { display: none; }
+  .jobs h2, .plan, .compare h2, .faq h2 { text-align: left; }
   .buttons { flex-direction: column; align-self: stretch; }
-  .mobile .button { width: 100%; }
-  /* Each row's name goes above its five answers. */
-  table, thead, tbody { display: block; }
-  tr { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); }
-  thead td { display: none; }
-  tr > :nth-child(2)::before { display: none; }
-  thead th { padding: 1rem 0 0.75rem; font-size: 0.75rem; letter-spacing: -0.01em; }
-  tbody th { grid-column: 1/-1; display: flex; align-items: flex-end; height: auto; padding: 1rem 0 0.375rem; font-weight: 500; }
-  tbody td { display: grid; place-items: center; height: auto; min-height: 2.75rem; padding: 0.25rem 0.125rem 0.75rem; border: 0; font-size: 0.6875rem; }
+  .button, .mobile .button { width: 100%; height: 3rem; font-size: 1rem; }
+
+  header, header.dark { background: var(--page); backdrop-filter: none; }
+  header.dark { --page: #0d0f15; }
+  .name { min-height: 2.75rem; }
+  .acts { gap: 0.625rem; }
+  .in { padding: 0.75rem 0.5rem; }
+  nav .small { position: relative; height: 2.25rem; }
+  nav .small::after { content: ""; position: absolute; inset: -0.25rem 0; }
+  .hero { padding-top: 3rem; }
+  .hero .lead { margin-top: 1.25rem; line-height: 1.7; }
+  .note a { padding-block: 0.75rem; }
+
+  .film { margin-top: 2.5rem; }
+  /* Taller than wide, so the film uses its phone layout: the part of the window that matters, large enough to read. */
+  .film iframe { aspect-ratio: auto; height: min(40rem, calc((100vw - 4rem) * 1.2 + 5.625rem)); }
+
+  /* Only the open line shows its words, so the list and its picture are on the screen together. */
+  .points { margin-top: 2rem; }
+  .points button { padding-block: 1rem; }
+  .points span { max-width: none; max-height: 0; margin: 0; overflow: hidden; opacity: 0; text-wrap: pretty; transition: max-height 0.4s var(--ease), margin 0.4s var(--ease), opacity 0.3s; }
+  .points [aria-selected="true"] span { height: 3rem; max-height: 3rem; margin-top: 0.375rem; opacity: 1; }
+  .core .views { margin-top: 1.5rem; }
+  .core .buttons { margin-top: 1.5rem; }
+  .core .paint { aspect-ratio: 1; }
+  .shot { width: 86%; border-radius: 1rem; }
+
+  .row { margin-block: 1.5rem 0; }
+  .plan h2, .plan .lead { text-wrap: pretty; }
+  .plan ul { justify-content: flex-start; gap: 0.375rem; margin-top: 2rem; }
+  .plan li { padding-inline: 0.625rem; }
+  .mobile { gap: 2rem; }
+  .mobile .button { margin-top: 1.5rem; }
+  .mobile .paint { padding-block: 2rem; }
+  .mobile .paint > :last-child { width: 16rem; }
+
+  .data { margin-top: var(--gap); padding-block: var(--gap); }
+  dl { grid-template-columns: minmax(0, 1fr); margin-top: 2rem; }
+  dl div, dl div:first-child { padding: 1.5rem 0; }
+  dl div:last-child { padding-bottom: 0; }
+  dl div + div { border: 0; border-top: 1px solid var(--line); }
+  dt a { padding-block: 0.625rem; }
+  dd { max-width: none; margin-top: 0.375rem; }
+  .faq > div { margin-top: 1rem; }
+  .get .paint { padding: 2.5rem 1.25rem; }
+  .card { padding: 2.25rem 1.25rem 1.25rem; }
+  .card .buttons { margin-top: 1.5rem; }
+
+  footer { margin-top: var(--gap); }
+  footer .who p { margin-top: 0.75rem; }
+  footer li a { min-width: 2.75rem; padding-block: 0.75rem; }
+  footer ul { margin-top: 0.25rem; }
 }
 @media (pointer: coarse) and (hover: none) { .buttons .web { order: -1; border-color: var(--ink); background: var(--ink); color: #fff; } .buttons .mac { border-color: #d5dde8; background: var(--card); color: var(--ink); } }
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } *, ::after { transition: none !important; } .jobs *, .jobs ::before, .jobs ::after { animation: none !important; } }

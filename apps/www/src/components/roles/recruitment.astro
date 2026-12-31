@@ -83,8 +83,8 @@ const at = (d: number, h: number, n: number) => `--d:${d};--h:${h};--n:${n}`;
   .rn-hears :global(.wbar p) { overflow: hidden; mask: linear-gradient(#000 0 0) no-repeat 0 0 / 100% 100%; }
   .rn-does :global(.wbar b) { margin-inline: 0.21875rem; }
 
-  :global(.on) .rn-hears { animation: rn-drop 0.4s var(--ease) 0.1s both, rn-heard 1.95s step-end both; }
-  :global(.on) .rn-does { animation: rn-works 1.95s step-end both; }
+  :global(.on) .rn-hears { animation: rn-drop 0.4s var(--ease) 0.1s both, rn-heard 1.95s linear both; }
+  :global(.on) .rn-does { animation: rn-works 1.95s linear both; }
   :global(.on) .rn-hears :global(.wbar p) { animation: rn-room 1.3s 0.45s both, rn-words 1.3s step-end 0.45s both; }
   :global(.on) .rn-hears :global(.wbar i) { animation: rn-wave 0.38s ease-in-out 0.4s 3 alternate; }
   :global(.on) .rn-hears :global(.wbar i:nth-child(even)) { animation-delay: 0.32s; animation-duration: 0.29s; animation-iteration-count: 5; }
@@ -96,8 +96,9 @@ const at = (d: number, h: number, n: number) => `--d:${d};--h:${h};--n:${n}`;
   :global(.on) .rn-ines strong { animation: rn-type 0.62s steps(14) 3.45s backwards; }
 
   @keyframes rn-drop { from { transform: translateY(-3.5rem); } }
-  @keyframes rn-heard { from { visibility: visible; } to { visibility: hidden; } }
-  @keyframes rn-works { from { visibility: hidden; } to { visibility: visible; } }
+  /* Linear, held to the last moment: Safari leaves a step-end that fills on its first frame. */
+  @keyframes rn-heard { 0%, 99% { visibility: visible; } 100% { visibility: hidden; } }
+  @keyframes rn-works { 0%, 99% { visibility: hidden; } 100% { visibility: visible; } }
   /* The bar makes room, then the word is there, whole. */
   @keyframes rn-room {
     0%, 8% { max-width: 2.4em; } 18%, 28% { max-width: 4.55em; } 38%, 44% { max-width: 6.1em; }

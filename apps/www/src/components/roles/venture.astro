@@ -149,6 +149,14 @@ const table = [
     .vn-chat { height: calc(334.5 * var(--u)); }
     .vn-row:nth-child(3) { display: none; } .vn-row { white-space: nowrap; }
   }
+
+  /* A phone: the window whole, one margin on both sides. */
+  @media (max-width: 640px) {
+    .vn { --u: min(1.11px, (100vw - 4rem) / 293); }
+    .vn .vn-says { top: 1rem; }
+    .vn-window { right: 1rem; padding-right: 0; border-radius: 12px 12px 0 0; }
+    .vn .vn-plus { display: none; }
+  }
   @media (max-width: 1100px) { .vn .vn-long { display: none; } .vn .vn-short { display: inline; } }
 
   /* The message lands, her steps come and go one by one, the answer comes and the chat moves up to it. Things are there or not: only the message and the chat move. */

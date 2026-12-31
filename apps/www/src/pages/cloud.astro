@@ -1,0 +1,148 @@
+---
+import "@fontsource-variable/funnel-sans/wght.css";
+import "../styles/page.css";
+import font from "@fontsource-variable/funnel-sans/files/funnel-sans-latin-wght-normal.woff2?url";
+import ComparePlans from "../components/ComparePlans.astro";
+import Enterprise from "../components/Enterprise.astro";
+import Foot from "../components/Foot.astro";
+import Paint from "../components/Paint.astro";
+import PaySwitch from "../components/PaySwitch.astro";
+import Plans from "../components/Plans.astro";
+import Top from "../components/Top.astro";
+import CloudBoard from "../components/CloudBoard.astro";
+import { SITE } from "../about";
+import { DATA, DESCRIPTION, FAQ, TITLE, URL } from "../cloud";
+import { APP } from "../links";
+import { TRIAL_NOTE } from "../pricing";
+
+const POINTS = [
+  { ground: "meadow", kind: "side", img: "cloud-computer", wide: 876, high: 1000, name: "Close your laptop", line: "Your mates keep working on a computer in the cloud.", alt: "Maru Café's job page, open in the mate's own browser." },
+  { ground: "dusk", kind: "phone", img: "phone", wide: 868, high: 1824, name: "Say yes from anywhere", line: "The iPhone app comes with Mates Cloud.", alt: "On an iPhone, Mila shows an invoice reminder and asks whether to send it." },
+  { ground: "sky", kind: "side c-near", img: "cloud-agents", wide: 912, high: 776, name: "Bring in more help", line: "Mates hand work to Grok Bot, Muse and Dots.", alt: "Grok Bot, Muse and Dots each have a part of the work." },
+] as const;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{TITLE}</title>
+    <meta name="description" content={DESCRIPTION} />
+    <link rel="canonical" href={URL} />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#fbfcfe" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mates" />
+    <meta property="og:url" content={URL} />
+    <meta property="og:title" content={TITLE} />
+    <meta property="og:description" content={DESCRIPTION} />
+    <meta property="og:image" content={`${SITE}/og.jpg`} />
+    <meta property="og:image:width" content="2400" />
+    <meta property="og:image:height" content="1260" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(DATA)} />
+  </head>
+  <body>
+    <Top />
+
+    <main>
+      <section class="hero col">
+        <h1>Your mates,<br />always on</h1>
+        <p class="lead">Mates Cloud runs your mates for you and your team. Nothing to set up: open your browser and start.</p>
+        <div class="buttons"><a class="button" href={APP}>Try Mates</a></div>
+        <p class="note">Free for 60 days, with 10,000 credits.</p>
+      </section>
+
+      <Paint name="sea" class="c-stage" first sizes="(max-width: 640px) 200vw, 1700px"><CloudBoard /></Paint>
+
+      <section class="c-points col">
+        <h2>What the cloud adds</h2>
+        <ul>
+          {POINTS.map((p) => (
+            <li>
+              <Paint name={p.ground} class={`c-${p.kind}`} sizes="(max-width: 860px) 200vw, 900px"><img src={`/img/${p.img}.webp`} alt={p.alt} width={p.wide} height={p.high} loading="lazy" /></Paint>
+              <h3>{p.name}</h3>
+              <p>{p.line}</p>
+            </li>
+          ))}
+        </ul>
+      </section>
+
+      <section class="c-plans col" id="plans">
+        <h2>Plans and prices</h2>
+        <p class="lead">Your first 60 days are free and come with 10,000 credits, once.</p>
+        <PaySwitch />
+        <Plans />
+        <p class="c-fair">Work in the cloud uses credits, not your Claude or ChatGPT subscription. To use the subscription you have, <a href="/#get">get Mates for Mac</a>. It is free.</p>
+        <p class="note">{TRIAL_NOTE} Prices are in US dollars.</p>
+      </section>
+
+      <Enterprise />
+      <ComparePlans />
+
+      <section class="faq col">
+        <h2>Questions</h2>
+        <div>{FAQ.map(([q, a]) => <details name="faq"><summary>{q}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><p>{a}</p></details>)}</div>
+      </section>
+
+      <section class="get col">
+        <Paint name="dawn" sizes="(max-width: 640px) 200vw, 1200px">
+          <div class="card"><img src="/icon.png" alt="" width="72" height="72" /><h2>Start in your browser</h2><div class="buttons"><a class="button" href={APP}>Try Mates</a></div></div>
+        </Paint>
+      </section>
+    </main>
+
+    <Foot />
+  </body>
+</html>
+
+<style>
+  ul { padding: 0; list-style: none; }
+
+  /* The app's window, cut off by the lower edge of the painting. */
+  :global(.c-stage) { width: min(100% - 3rem, 88rem); margin: 4rem auto 0; padding: clamp(2rem, 5vw, 5rem) clamp(1.5rem, 5.5vw, 5.5rem) 0; }
+
+  .c-points { padding-top: clamp(5.5rem, 9vw, 8rem); }
+  h2 { text-align: center; }
+  .c-points ul { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.5rem; margin-top: 3.5rem; }
+  .c-points li :global(.paint) { aspect-ratio: 4/5; }
+  .c-points h3 { margin-top: 1.5rem; font-size: clamp(1.375rem, 2vw, 1.75rem); font-weight: 400; line-height: 1.2; letter-spacing: -0.025em; }
+  .c-points p { max-width: 20rem; margin-top: 0.5rem; color: var(--soft); text-wrap: pretty; }
+  :global(.c-side) > img:last-child, :global(.c-phone) > img:last-child { position: absolute; max-width: none; }
+  /* Runs off to the right and, where it is tall enough, below. */
+  :global(.c-side) > img:last-child { left: 12%; top: 14%; width: 122%; border-radius: 1rem 0 0 1rem; box-shadow: 0 1.25rem 3rem rgb(10 18 40 / 0.22); }
+  :global(.c-near) > img:last-child { width: 135%; }
+  :global(.c-phone) > img:last-child { left: 15%; top: 12%; width: 70%; }
+
+  .c-plans { padding-top: clamp(5.5rem, 9vw, 8rem); }
+  .c-plans .lead { text-align: center; text-wrap: balance; }
+  .c-plans { text-align: center; }
+  .c-plans .lead { margin-bottom: 2rem; }
+  .c-plans :global(.plans-cards) { margin-top: 2.5rem; }
+  .c-fair { max-width: 40rem; margin: 2.5rem auto 0; color: var(--soft); text-align: center; text-wrap: balance; }
+  .c-plans .note { text-align: center; }
+  .c-fair a { color: var(--ink); text-underline-offset: 0.2em; }
+
+  @media (max-width: 860px) {
+    /* Large enough to read: the window runs off to the right as well. */
+    :global(.c-stage) { height: 34rem; padding: 2.5rem 0 0 2.5rem; }
+    .c-points ul { gap: 1rem; }
+    .c-points h3 { font-size: 1.25rem; }
+  }
+  @media (max-width: 640px) {
+    h2, .c-plans .lead, .c-fair, .c-plans .note { text-align: left; }
+    .card h2 { text-align: center; }
+    .c-plans .note { text-wrap: balance; }
+    :global(.c-stage) { width: calc(100% - 2rem); height: 27rem; margin-top: 3rem; padding: 2rem 0 0 1.25rem; }
+    .c-points ul { grid-template-columns: minmax(0, 1fr); }
+    .c-points ul { gap: 3rem; }
+    .c-points h3 { font-size: 1.375rem; }
+    .c-points li :global(.paint) { aspect-ratio: 1; }
+    :global(.c-near) > img:last-child { top: 18%; }
+    :global(.c-phone) > img:last-child { left: 22%; width: 56%; }
+    .c-plans { text-align: left; }
+  }
+</style>

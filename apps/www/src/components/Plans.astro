@@ -1,0 +1,40 @@
+---
+import Check from "./Check.astro";
+import Price from "./Price.astro";
+import { APP } from "../links";
+import { PLANS, money } from "../pricing";
+---
+<ul class="plans-cards">
+  {PLANS.map((p) => (
+    <li>
+      <h3>{p.name}</h3>
+      <p class="price"><Price year={money(p.year)} month={money(p.month)} /> <small>a month</small></p>
+      <p class="bill">Per person, <Price year={`${money(p.year * 12)} paid once a year`} month="paid every month" /></p>
+      <p class="credits"><b>{p.credits}</b> credits a month</p>
+      <ul>{p.more.map((m) => <li><Check />{m}</li>)}</ul>
+      <a class="button" href={APP} aria-label={`Try Mates, ${p.name}`}>Try Mates</a>
+    </li>
+  ))}
+</ul>
+
+<style>
+  ul { padding: 0; list-style: none; }
+  .plans-cards { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 1.25rem; text-align: left; }
+  .plans-cards > li { display: flex; flex-direction: column; padding: 1.75rem; border: 1px solid #d5dde8; border-radius: 1.25rem; background: var(--card); }
+  h3 { font-size: 1.375rem; line-height: 1.3; letter-spacing: -0.025em; }
+  .price { margin-top: 1rem; font-size: clamp(2.75rem, 4.4vw, 3.75rem); font-weight: 500; line-height: 1; letter-spacing: -0.045em; white-space: nowrap; }
+  small { color: var(--soft); font-size: 1rem; font-weight: 400; letter-spacing: 0; }
+  .bill { margin-top: 0.75rem; color: var(--soft); font-size: 0.9375rem; }
+  .credits { margin-top: 1.5rem; padding: 0.6875rem 0.875rem; border-radius: 0.75rem; background: var(--muted); font-size: 0.9375rem; }
+  .credits b { font-weight: 600; font-variant-numeric: tabular-nums; }
+  li ul { flex: 1; margin-block: 1.25rem 1.75rem; }
+  li li { display: flex; gap: 0.625rem; padding-block: 0.3125rem; }
+  li :global(svg) { flex: none; width: 1.125rem; height: 1.5rem; }
+  @media (max-width: 960px) {
+    .plans-cards { gap: 0.75rem; }
+    .plans-cards > li { padding: 1.25rem; }
+    .price { font-size: 2.25rem; }
+  }
+  @media (max-width: 760px) { .plans-cards { grid-template-columns: minmax(0, 1fr); gap: 1.25rem; } }
+  @media (max-width: 640px) { .plans-cards > li { padding: 1.5rem; } .price { font-size: 2.75rem; } }
+</style>

@@ -160,6 +160,14 @@ const mila = "/img/roles/marketing-new-mila.webp";
     .mn-pics { height: calc(var(--high) - var(--top) - 249 * var(--u)); }
   }
 
+  /* A phone: the window whole, one margin on both sides. */
+  @media (max-width: 640px) {
+    .mn-window { right: 1rem; border-radius: .75rem .75rem 0 0; }
+    .mn { --u: min(1.154px, (100vw - 4rem) / 282); }
+    .mn .mn-plus { display: none; }
+    .mn .mn-asked { max-width: 88%; }
+  }
+
   @media (prefers-reduced-motion: no-preference) {
     /* Gone: seen until its time. Come: seen from its time. Both are cuts, as in the app; only the talk closing up moves. */
     :global(.on) .mn-waits { animation: mn-gone 1s; }

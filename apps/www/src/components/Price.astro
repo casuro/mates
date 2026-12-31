@@ -1,0 +1,10 @@
+---
+// A price or a line that follows the yearly or monthly switch (PaySwitch.astro).
+const { year, month } = Astro.props as { year: string; month: string };
+---
+<span class="by-year">{year}</span><span class="by-month">{month}</span>
+
+<style is:global>
+  .by-month, body:has(#pay-month:checked) .by-year { display: none; }
+  body:has(#pay-month:checked) .by-month { display: inline; }
+</style>

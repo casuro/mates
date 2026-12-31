@@ -143,15 +143,22 @@ const otto = "/img/roles/chiefs-new-otto.webp";
     :global(.chn-paint .ground) { top: -41%; height: 165%; }
   }
 
+  /* A phone: the window whole, one margin on both sides. */
+  @media (max-width: 640px) {
+    .chn-window { left: 1rem; right: 1rem; padding-right: 0; border-radius: 12px 12px 0 0; }
+    .chn { --u: min(1.115px, (100vw - 4rem) / 292); }
+    .chn .chn-plus { display: none; }
+  }
+
   /* 0 Friday, asked and answered; 1.5 the weekend goes by; 3.7 Monday, 8:00, he starts; 4.9 it is there. Rows are cut in; the chat slides once. */
   @media (prefers-reduced-motion: no-preference) {
-    :global(.on) .chn-made { animation: chn-made 3.7s step-end both; }
+    :global(.on) .chn-made { animation: chn-made 3.7s linear both; }
     :global(.on) .chn-chevron { animation: chn-cut .01s 3.7s linear both; }
     :global(.on) .chn-more-steps { animation: chn-cut .01s 4.3s linear both; }
     :global(.on) .chn-yes { animation: chn-cut .01s .75s linear both; }
     :global(.on) .chn-day > div { animation: chn-days 3.7s both; }
     :global(.on) .chn-reel > div { animation: chn-reel 2.2s 1.5s cubic-bezier(.5, 0, .2, 1) both; }
-    :global(.on) .chn-pm { animation: chn-while 2.05s step-end both; }
+    :global(.on) .chn-pm { animation: chn-while 2.05s linear both; }
     :global(.on) .chn-am { animation: chn-cut .01s 2.05s linear both; }
     :global(.on) .chn-night { animation: chn-night 3.7s both; }
     :global(.on) .chn-monday { animation: chn-cut .01s 3.7s linear both; }
@@ -171,9 +178,10 @@ const otto = "/img/roles/chiefs-new-otto.webp";
   @keyframes chn-reel { from { transform: translateY(calc(100% - 1em)); } }
   /* While it is shorter than the window it stands at the top; the page makes it longer, and its end is brought in sight. */
   @keyframes chn-talk { from { transform: translateY(calc(100% - var(--v) * var(--u))); } }
+  /* Linear, held to the last moment: Safari leaves a step-end that fills on its first frame. */
   @keyframes chn-made {
-    from { visibility: hidden; height: calc(26 * var(--u)); margin: calc(7 * var(--u)) 0; }
-    10% { visibility: visible; height: calc(26 * var(--u)); margin: calc(7 * var(--u)) 0; }
+    0%, 9.9% { visibility: hidden; height: calc(26 * var(--u)); margin: calc(7 * var(--u)) 0; }
+    10%, 99.9% { visibility: visible; height: calc(26 * var(--u)); margin: calc(7 * var(--u)) 0; }
     to { visibility: hidden; height: calc(10 * var(--u)); margin: 0; }
   }
   /* The day turns at each midnight, when it is darkest: 2.05, 2.7, 3.3 s. */

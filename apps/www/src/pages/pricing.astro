@@ -1,0 +1,108 @@
+---
+import "@fontsource-variable/funnel-sans/wght.css";
+import "../styles/page.css";
+import font from "@fontsource-variable/funnel-sans/files/funnel-sans-latin-wght-normal.woff2?url";
+import Arrow from "../components/Arrow.astro";
+import Buttons from "../components/Buttons.astro";
+import ComparePlans from "../components/ComparePlans.astro";
+import Enterprise from "../components/Enterprise.astro";
+import Foot from "../components/Foot.astro";
+import Paint from "../components/Paint.astro";
+import PaySwitch from "../components/PaySwitch.astro";
+import Plans from "../components/Plans.astro";
+import Top from "../components/Top.astro";
+import { SITE } from "../about";
+import { DOWNLOAD, GITHUB, PRICING } from "../links";
+import { DATA, DESCRIPTION, FAQ, TITLE, TRIAL, TRIAL_NOTE } from "../pricing";
+
+const url = `${SITE}${PRICING}`;
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{TITLE}</title>
+    <meta name="description" content={DESCRIPTION} />
+    <link rel="canonical" href={url} />
+    <link rel="icon" type="image/png" href="/favicon.png" />
+    <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
+    <link rel="preload" as="font" type="font/woff2" href={font} crossorigin />
+    <meta name="color-scheme" content="light" />
+    <meta name="theme-color" content="#fbfcfe" />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Mates" />
+    <meta property="og:url" content={url} />
+    <meta property="og:title" content={TITLE} />
+    <meta property="og:description" content={DESCRIPTION} />
+    <meta property="og:image" content={`${SITE}/og.jpg`} />
+    <meta property="og:image:width" content="2400" />
+    <meta property="og:image:height" content="1260" />
+    <meta property="og:image:alt" content="Turn your AI subscriptions into teammates. The Mates app, where Otto has made a café's job page and asks to publish it." />
+    <meta name="twitter:card" content="summary_large_image" />
+    <script type="application/ld+json" is:inline set:html={JSON.stringify(DATA)} />
+  </head>
+  <body>
+    <Top />
+
+    <main>
+      <section class="p-hero col">
+        <div>
+          <h1>Simple seats,<br />honest credits</h1>
+          <p class="lead">Mates is free on your Mac, and on <a href={`${GITHUB}/blob/main/SELF_HOSTING.md`}>your own server</a>. The plans below are for Mates Cloud, which we run for you.</p>
+          <PaySwitch />
+        </div>
+        <Paint name="sky" first sizes="(max-width: 860px) 200vw, 900px">
+          <div class="p-free">
+            <h2>Mates for Mac</h2>
+            <p class="p-price">Free</p>
+            <p class="p-bill">Uses the Claude or ChatGPT subscription you have.</p>
+            <a class="button" href={DOWNLOAD}><Arrow />Download for Mac</a>
+          </div>
+        </Paint>
+      </section>
+
+      <section class="p-plans col" id="plans" aria-label="Mates Cloud plans">
+        <Plans />
+        <p class="p-trial">{TRIAL}</p>
+        <p class="note">{TRIAL_NOTE} Prices are in US dollars.</p>
+      </section>
+
+      <Enterprise />
+      <ComparePlans />
+
+      <section class="faq col">
+        <h2>Questions about pricing</h2>
+        <div>{FAQ.map(([q, a]) => <details name="faq"><summary>{q}<svg viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg></summary><p>{a}</p></details>)}</div>
+      </section>
+
+      <section class="get col">
+        <Paint name="meadow" sizes="(max-width: 640px) 200vw, 1200px">
+          <div class="card"><img src="/icon.png" alt="" width="72" height="72" /><h2>Start for free</h2><Buttons /></div>
+        </Paint>
+      </section>
+    </main>
+
+    <Foot />
+  </body>
+</html>
+
+<style>
+  .p-hero { display: grid; grid-template-columns: 1fr minmax(0, 26rem); gap: clamp(2rem, 5vw, 4rem); align-items: center; padding-top: clamp(2.5rem, 4vw, 3.5rem); }
+  .p-hero .lead { max-width: 34rem; margin-bottom: 1.75rem; }
+  .p-hero :global(.paint) { display: grid; place-items: center; padding: 2.5rem 2rem; }
+  .p-free { width: min(19rem, 100%); padding: 1.75rem; border-radius: 1.25rem; background: var(--card); box-shadow: 0 1.25rem 3rem rgb(10 18 40 / 0.22); }
+  .p-free h2 { font-size: 1.375rem; line-height: 1.3; letter-spacing: -0.025em; }
+  .p-price { margin-top: 1rem; font-size: clamp(2.75rem, 4.4vw, 3.75rem); font-weight: 500; line-height: 1; letter-spacing: -0.045em; }
+  .p-bill { margin-top: 0.75rem; color: var(--soft); font-size: 0.9375rem; text-wrap: pretty; }
+  .p-free .button { width: 100%; margin-top: 1.5rem; }
+  .p-plans { padding-top: clamp(2.5rem, 4vw, 3.5rem); text-align: center; }
+  .p-trial { margin-top: 2.25rem; font-size: 1.0625rem; text-wrap: balance; }
+  @media (max-width: 960px) { .p-hero { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 640px) {
+    .p-hero { padding-top: 2.5rem; }
+    .p-hero :global(.paint) { padding: 1.25rem; }
+    .p-free { width: 100%; padding: 1.5rem; }
+    .p-plans { text-align: left; }
+  }
+</style>
