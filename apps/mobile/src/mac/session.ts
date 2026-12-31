@@ -205,7 +205,7 @@ export function macSession({
   /** One chat after the other, those talked to last first, and only what the phone does not have yet. */
   const readAhead = async (state: PhoneState) => {
     const mine = connections;
-    const recent = state.mates.filter((mate) => mate.last).toSorted((a, b) => b.last!.at - a.last!.at);
+    const recent = state.mates.filter((mate) => mate.last).sort((a, b) => b.last!.at - a.last!.at);
     for (const mate of recent.slice(0, AHEAD)) {
       if (closed || mine !== connections || now.link.at !== "ready") return;
       const items = chatOf(mate.id).items;

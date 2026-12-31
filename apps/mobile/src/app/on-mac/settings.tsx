@@ -15,7 +15,7 @@ function Toggle({ label, value, disabled, onChange }: { label: string; value: bo
   return (
     <View style={styles.toggle}>
       <Text style={[styles.label, { color: disabled ? theme.inkFaint : theme.ink }]}>{label}</Text>
-      <Switch accessibilityLabel={label} value={value} disabled={disabled} onValueChange={onChange} />
+      <Switch accessibilityLabel={label} value={value} disabled={disabled} onValueChange={onChange} style={styles.switch} />
     </View>
   );
 }
@@ -84,6 +84,7 @@ const styles = StyleSheet.create({
   name: { fontFamily: font.medium, fontSize: 17, lineHeight: 22 },
   detail: { fontFamily: font.regular, fontSize: 14, lineHeight: 19 },
   toggle: { flexDirection: "row", alignItems: "center", gap: space.md, minHeight: 52 },
+  switch: { alignSelf: "center" },
   label: { flex: 1, fontFamily: font.regular, fontSize: 16 },
   note: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, marginTop: space.sm, paddingHorizontal: space.xs },
   link: { textDecorationLine: "underline" },

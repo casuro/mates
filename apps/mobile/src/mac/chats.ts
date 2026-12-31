@@ -50,12 +50,12 @@ export const restState = (state: PhoneState): PhoneState => ({
 });
 
 /** The one that was talked to last comes first; those never talked to stay as the Mac has them. */
-export const inOrder = (mates: readonly PhoneMate[]): PhoneMate[] => mates.toSorted((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0));
+export const inOrder = (mates: readonly PhoneMate[]): PhoneMate[] => [...mates].sort((a, b) => (b.last?.at ?? 0) - (a.last?.at ?? 0));
 
 /** What waits for the person, the oldest first. One of a mate that is gone is nobody's. */
 export const openNeeds = (state: PhoneState): { need: PhoneNeed; mate: PhoneMate }[] =>
-  state.needs
-    .toSorted((a, b) => a.at - b.at)
+  [...state.needs]
+    .sort((a, b) => a.at - b.at)
     .flatMap((need) => {
       const mate = state.mates.find((one) => one.id === need.mateId);
       return mate ? [{ need, mate }] : [];

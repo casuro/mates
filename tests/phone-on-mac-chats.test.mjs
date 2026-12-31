@@ -2,7 +2,7 @@
 
 import { afterEach, expect, test } from "bun:test";
 import { randomBytes } from "node:crypto";
-import { arrived, elapsed, NO_CHAT, openNeeds, readAgain, restState, rowsOf, toKeep, withItem } from "../apps/mobile/src/mac/chats.ts";
+import { arrived, elapsed, inOrder, NO_CHAT, openNeeds, readAgain, restState, rowsOf, toKeep, withItem } from "../apps/mobile/src/mac/chats.ts";
 import { macLink } from "../apps/mobile/src/mac/link.ts";
 import { fromBase64Url, primitives } from "../apps/mobile/src/mac/primitives.ts";
 import { macSession } from "../apps/mobile/src/mac/session.ts";
@@ -47,6 +47,19 @@ test("what is kept: the last hundred, nobody at work, and nothing to answer", ()
   const state = { mac: "M", mates: [{ id: "a", status: "working", doing: "x", since: 1, problem: "p" }], needs: [{ id: "n2", mateId: "a", at: 2 }, { id: "n1", mateId: "a", at: 1 }, { id: "n0", mateId: "gone", at: 0 }] };
   expect(openNeeds(state).map(({ need }) => need.id)).toEqual(["n1", "n2"]);
   expect(restState(state)).toEqual({ mac: "M", mates: [{ id: "a", status: "idle", doing: null, since: null, problem: null }], needs: [] });
+});
+
+test("the list and what waits are put in order on the phone's engine, which has no toSorted", () => {
+  const { toSorted } = Array.prototype;
+  delete Array.prototype.toSorted;
+  try {
+    const mates = [{ id: "never" }, { id: "old", last: { at: 1 } }, { id: "new", last: { at: 2 } }], needs = [{ id: "n2", mateId: "old", at: 2 }, { id: "n1", mateId: "new", at: 1 }];
+    expect(ids(inOrder(mates))).toEqual(["new", "old", "never"]);
+    expect(openNeeds({ mac: "M", mates, needs }).map(({ need }) => need.id)).toEqual(["n1", "n2"]);
+    expect([ids(mates), ids(needs)]).toEqual([["never", "old", "new"], ["n2", "n1"]]); // what was handed in stays as it was
+  } finally {
+    Object.defineProperty(Array.prototype, "toSorted", { value: toSorted, configurable: true, writable: true });
+  }
 });
 
 test("how long, also when the Mac's clock is ahead", () => {

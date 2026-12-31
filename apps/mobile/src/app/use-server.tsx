@@ -12,7 +12,7 @@ import { forgetPerson } from "@/lib/leaving";
 import { connectServer, giveUp, lookUp, signInOnPage, signInWithPassword } from "@/lib/server-auth";
 import { hostOf } from "@/lib/servers";
 import { font, radius, space, useTheme } from "@/lib/theme";
-import { useDone } from "@/lib/use-done";
+import { useArrived, useDone } from "@/lib/use-done";
 
 // Connecting to a server somebody hosts themselves: its address, then what
 // it calls itself, and only then its sign-in. A link (mates://server?url=)
@@ -49,6 +49,7 @@ function Connecting({ given }: { given: string }) {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const done = useDone();
+  const arrived = useArrived();
   const { connection } = useConnection();
   const { person } = useAuth();
   const [address, setAddress] = useState(given.replace(/^https:\/\//i, "").replace(/\/+$/, ""));
@@ -94,7 +95,7 @@ function Connecting({ given }: { given: string }) {
       if (!here.current) return giveUp(to, opened);
       setPassword("");
       await connectServer(to, opened, forgetPerson);
-      if (here.current) done();
+      if (here.current) arrived();
     });
 
   return (

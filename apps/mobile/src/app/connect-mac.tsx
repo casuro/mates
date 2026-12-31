@@ -12,7 +12,7 @@ import { samePlace } from "@/lib/connection-core";
 import type { MacConnection } from "@/lib/connection-types";
 import { screenFor } from "@/lib/deep-links";
 import { font, radius, space, useTheme } from "@/lib/theme";
-import { useDone } from "@/lib/use-done";
+import { useArrived, useDone } from "@/lib/use-done";
 import { forgetConsent, linkTo, newKey, savedKey, saveKey } from "@/mac/device";
 import type { LinkState } from "@/mac/link";
 import { OFFLINE_HINT } from "@/mac/status";
@@ -174,7 +174,7 @@ const REFUSED = {
 
 function Pair({ invite, onAgain }: { invite: Invite; onAgain(): void }) {
   const theme = useTheme();
-  const done = useDone();
+  const arrived = useArrived();
   const [link, setLink] = useState<LinkState>({ at: "connecting" });
   const [name, setName] = useState(invite.name);
   const [failed, setFailed] = useState(false);
@@ -195,7 +195,7 @@ function Pair({ invite, onAgain }: { invite: Invite; onAgain(): void }) {
           await saveKey(invite.key, own);
         });
         // Somebody who went back meanwhile is where they want to be.
-        if (!left) done();
+        if (!left) arrived();
       } catch {
         if (!left) setFailed(true);
       }
@@ -223,7 +223,7 @@ function Pair({ invite, onAgain }: { invite: Invite; onAgain(): void }) {
       subscription.remove();
       made.close();
     };
-  }, [invite, done, tries]);
+  }, [invite, arrived, tries]);
 
   const scan = <Button label="Scan a new code" onPress={onAgain} />;
   if (failed) {
