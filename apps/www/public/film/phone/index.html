@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<script src="../clock.js"></script>
+<script>if (new URLSearchParams(location.search).get("theme") === "dark") document.documentElement.dataset.theme = "dark";</script>
+<meta name="viewport" content="width=device-width">
+<title>A call on the Mac</title>
+<link rel="icon" href="data:,">
+<link rel="stylesheet" href="phone.css">
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute"><symbol id="handset" viewBox="0 0 24 24"><path d="M7.3 3.5c.75-.5 1.7-.33 2.2.4l1.75 2.55c.45.65.36 1.5-.2 2.05l-.95.95c-.35.35-.42.8-.17 1.23.95 1.7 2.2 2.95 3.9 3.9.43.25.9.18 1.23-.17l.95-.95c.55-.55 1.4-.65 2.05-.2l2.55 1.75c.73.5.9 1.45.4 2.2l-.85 1.3c-.7 1.05-1.9 1.55-3.15 1.28C10.8 18.5 5.5 13.2 4.2 7c-.25-1.25.25-2.45 1.3-3.15z"/></symbol></svg>
+
+<!-- The Phone app's call window: first the notification of a call, then the call itself -->
+<div id="window" hidden>
+  <span class="face"><img src="otto.png" alt=""></span>
+  <p class="name">Otto</p>
+  <p class="from" id="from">From Your iPhone</p>
+  <p class="from" id="timer">From Your iPhone - <span id="time">0:00</span></p>
+  <p class="from" id="ended">Call Ended</p>
+  <div id="wave"></div>
+
+  <p id="words"></p>
+
+  <div id="ringing">
+    <span class="btn" style="left:14px"><svg width="20" height="18" viewBox="0 0 20 18" fill="#fff"><path d="M10 1C4.9 1 1 4.2 1 8.2c0 2.4 1.3 4.4 3.4 5.7.1.9-.4 1.9-1.2 2.7-.2.2 0 .5.3.5 1.6-.1 3-.8 3.9-1.8.8.2 1.7.2 2.6.2 5.1 0 9-3.3 9-7.3S15.1 1 10 1z"/></svg></span>
+    <span class="btn" style="left:89px"><svg width="22" height="12" viewBox="0 0 22 12" fill="none" stroke="#fff" stroke-width="1.9"><circle cx="5.5" cy="5.5" r="4.2"/><circle cx="16.5" cy="5.5" r="4.2"/><path d="M5.5 9.7h11"/></svg></span>
+    <span class="btn red" id="decline" style="left:239px"><svg class="down" width="25" height="25"><use href="#handset"/></svg></span>
+    <span class="btn green" id="accept" style="left:314px"><svg width="22" height="22"><use href="#handset"/></svg><u></u></span>
+  </div>
+
+  <div id="controls">
+    <span class="btn" style="left:14px"><svg width="21" height="14" viewBox="0 0 21 14" fill="#fff"><rect x=".5" y=".5" width="13.5" height="13" rx="3"/><path d="M15.3 5.2 19 2.2c.6-.4 1.2-.1 1.2.6v8.4c0 .7-.6 1-1.2.6l-3.7-3z"/></svg></span>
+    <span class="btn" style="left:89px"><svg width="17" height="20" viewBox="0 0 17 20" fill="none" stroke="#fff" stroke-width="1.5" stroke-linecap="round"><rect x="5.7" y="1" width="5.6" height="10.5" rx="2.8" fill="#fff" stroke="none"/><path d="M2.7 8.7v.8a5.8 5.8 0 0 0 11.6 0v-.8M8.5 15.3v3M5 18.5h7"/><path d="M2.2 2.5l13.2 14.5" class="cut" stroke="#84817f" stroke-width="3.6"/><path d="M1.7 1.9l13.7 15.1"/></svg></span>
+    <span class="btn pad" style="left:164px"><svg width="17" height="17" viewBox="0 0 17 17" fill="#fff" fill-opacity=".55"><g id="k"><circle cx="2.3" cy="2.3" r="2.2"/><circle cx="8.5" cy="2.3" r="2.2"/><circle cx="14.7" cy="2.3" r="2.2"/></g><use href="#k" y="6.2"/><use href="#k" y="12.4"/></svg></span>
+    <span class="btn" style="left:239px"><svg width="16" height="4" viewBox="0 0 16 4" fill="#fff"><circle cx="2" cy="2" r="1.6"/><circle cx="8" cy="2" r="1.6"/><circle cx="14" cy="2" r="1.6"/></svg></span>
+    <span class="btn red" id="hangup" style="left:314px"><svg class="down" width="25" height="25"><use href="#handset"/></svg><u></u></span>
+  </div>
+</div>
+
+<script type="module" src="phone.js"></script>
+</body>
+</html>

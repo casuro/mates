@@ -37,6 +37,7 @@ build, `bunx wrangler deploy` puts `dist/` there (`wrangler.jsonc`).
 | `src/styles/page.css` | The styles |
 | `public/img` | Pictures of the app. The people, businesses and messages in them are made up |
 | `public/panels` | The painted backgrounds. `bun run panels` makes them again from `scripts/panels.mjs` |
+| `public/film` | The film at the top of the page: the Mates app itself with made-up data, played by a clock. Its typefaces are copied there from npm by `scripts/film-fonts.mjs` |
 
 ## Licence
 
@@ -44,4 +45,4 @@ The code is under the repository's Apache 2.0 licence. That licence does not
 cover the Mates and Casuro names, logos and characters (`public/faces`, the
 icons in `public` and where they appear in pictures), nor the marks of other
 companies (`public/ai` and in pictures), which belong to their owners.
-The typeface, Funnel Sans, comes from npm under the SIL Open Font License 1.1.
+The typefaces, Funnel Sans and Figtree, come from npm under the SIL Open Font License 1.1.

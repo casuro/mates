@@ -1,0 +1,182 @@
+---
+// Venture capital: one message, a long piece of work. Nora's chat in the Mates app for the Mac, in its own dark theme:
+// the address of a company goes in, her steps run, and the memo comes back as her answer.
+// Every size, colour and word is the app's own (desktop/src: Shell, PaneArea, Chat, Steps, Prose, Prompt), in the app's pixels times --u.
+// Its last frame is what stands there without motion.
+import Paint from "../Paint.astro";
+const icon = { width: 24, height: 24, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", "stroke-width": 2, "stroke-linecap": "round", "stroke-linejoin": "round" } as const;
+const MARKS = {
+  web: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20M2 12h20"/>',
+  search: '<path d="m21 21-4.34-4.34"/><circle cx="11" cy="11" r="8"/>',
+  file: '<path d="M6 22a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h8a2.4 2.4 0 0 1 1.704.706l3.588 3.588A2.4 2.4 0 0 1 20 8v12a2 2 0 0 1-2 2z"/><path d="M14 2v5a1 1 0 0 0 1 1h5M10 9H8M16 13H8M16 17H8"/>',
+};
+const first = { mark: "web", verb: "Opened", what: "tarnfieldheat.example", rest: "" } as const;
+const steps: { mark: keyof typeof MARKS; verb: string; what: string; rest?: string }[] = [
+  { mark: "web", verb: "Opened", what: "tarnfieldheat.example", rest: "/team" },
+  { mark: "web", verb: "Opened", what: "tarnfieldheat.example", rest: "/pricing" },
+  { mark: "search", verb: "Searched for", what: "Tarnfield Heat founders" },
+  { mark: "search", verb: "Searched for", what: "heat pump sales by year" },
+  { mark: "web", verb: "Opened", what: "heatpumpcount.example", rest: "/2025" },
+  { mark: "web", verb: "Opened", what: "citypermits.example", rest: "/search" },
+  { mark: "search", verb: "Searched for", what: "Tarnfield Heat reviews" },
+  { mark: "file", verb: "Wrote", what: "tarnfield-heat.md" },
+];
+// [what, theirs, hers, source, what and source where the window is narrow]
+const table = [
+  ["Size of the market in 2030", "$4.2B", "$1.6B", "Heat pump sales, 2021 to 2025", "Market", "Sales data"],
+  ["Homes fitted so far", "1,200", "1,140", "City permits", "Homes", "City permits"],
+  ["Price per home, fitted", "$6,900", "$9,400", "31 customer reviews", "Price", "31 reviews"],
+];
+---
+<Paint name="highway" class="vn-paint" sizes="(max-width: 860px) 1000px, 1500px">
+  <div class="vn" role="img" aria-label="The Mates app. Someone sends Nora the address of a company with “Look into this company.” She opens its site, searches, checks permits and reviews, and answers with a memo: what the company says, what she found, and what to ask.">
+    <p class="vn-says" aria-hidden="true">“Look into<br /> this company.”</p>
+    <div class="vn-window" aria-hidden="true">
+      <div class="vn-bar">
+        <i class="vn-light" style="--c:#ff5f57"></i><i class="vn-light" style="--c:#febc2e"></i><i class="vn-light" style="--c:#28c840"></i>
+        <b>Mates</b>
+        <svg {...icon} class="vn-side"><rect x="2.25" y="5.25" width="19.5" height="13.5" rx="3.3" stroke-width="2.1" /><path d="M5.55 5.25H9V18.75H5.55A3.3 3.3 0 0 1 2.25 15.45V8.55A3.3 3.3 0 0 1 5.55 5.25Z" fill="currentColor" stroke="none" /></svg>
+        <div class="vn-tab"><i class="vn-spin"></i><span class="vn-who"><img src="/img/roles/venture-new-nora.webp" alt="" />Nora</span><svg {...icon}><path d="M18 6 6 18M6 6l12 12" /></svg></div>
+        <span class="vn-plus"><svg {...icon}><path d="M5 12h14M12 5v14" /></svg></span>
+      </div>
+
+      <div class="vn-chat"><div class="vn-all">
+        <p class="vn-asked">{"Look into this company.\ntarnfieldheat.example"}</p>
+        <div class="vn-work">
+          <div class="vn-worked"><img src="/img/roles/venture-new-nora.webp" alt="" /><span class="vn-swap"><span>{["Working for 4s", "Working for 38s", "Working for 2m 14s", "Working for 5m 40s", "Working for 9m 21s", "Worked for 12m 08s"].map((t) => <span>{t}</span>)}</span></span></div>
+          <div class="vn-steps">
+            <div class="vn-top">
+              <div class="vn-step vn-first"><svg {...icon} set:html={MARKS[first.mark]} />{first.verb} <b>{first.what}</b></div>
+              <div class="vn-step vn-earlier"><svg {...icon}><path d="m9 18 6-6-6-6" /></svg><span class="vn-swap"><span>{[2, 7, 13, 18].map((n) => <span>{n} earlier steps</span>)}</span></span></div>
+            </div>
+            <div class="vn-clip"><div class="vn-roll">{steps.map((s, i) => <div class="vn-step" style={`--i:${i}`}><svg {...icon} set:html={MARKS[s.mark]} />{s.verb} <b>{s.what}</b>{s.rest && <span>{s.rest}</span>}</div>)}</div></div>
+          </div>
+          <div class="vn-doing"><svg {...icon}><path d="M21 12a9 9 0 1 1-6.219-8.56" /></svg><span class="vn-swap"><span><span>Reading a page</span><span>Searching the web</span></span></span></div>
+        </div>
+        <div class="vn-memo">
+          <p><b>Take the meeting.</b> The market is under half their number.</p>
+          <div class="vn-table">
+            <div class="vn-row"><span></span><span>They say</span><span>I found</span><span>Source</span></div>
+            {table.map(([what, say, found, source, w, src]) => <div class="vn-row"><span><i class="vn-long">{what}</i><i class="vn-short">{w}</i></span><span>{say}</span><span><b>{found}</b></span><span><u><i class="vn-long">{source}</i><i class="vn-short">{src}</i></u></span></div>)}
+          </div>
+          <p class="vn-h">What to ask them</p>
+          <ol><li>Where does the other $2.6B come from?</li><li>Who pays the extra $2,500 per home?</li><li>What if the grant ends in 2027?</li></ol>
+          <div class="vn-acts">
+            <svg {...icon}><rect width="14" height="14" x="8" y="8" rx="2" /><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2" /></svg>
+            <svg {...icon}><path d="M20 18v-2a4 4 0 0 0-4-4H4M9 17l-5-5 5-5" /></svg>
+            <svg {...icon}><path d="M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1 .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z" /><path d="M16 9a5 5 0 0 1 0 6M19.364 18.364a9 9 0 0 0 0-12.728" /></svg>
+            <span>9:52 AM</span>
+          </div>
+        </div>
+      </div></div>
+
+      <div class="vn-prompt"><p>Message Nora</p></div>
+    </div>
+  </div>
+</Paint>
+
+<style>
+  /* The app's dark theme, its mixes worked out (desktop/src/styles.css). */
+  .vn { --u: .0825rem; --canvas: #151515; --ink: #d6d6d6; --strong: #ececec; --faint: #929292; --head: #f0f0f0; --hint: #696969; --edge: 3rem; --top: 2rem;
+    /* All that stands over the answer, and the answer, in the app's pixels. --down: how far lower the chat stands before it. */
+    --down: 215.7; position: absolute; inset: 0; color: var(--ink); font-size: calc(13 * var(--u)); line-height: calc(20 * var(--u)); font-weight: 400; letter-spacing: normal; }
+  .vn p, .vn b { margin: 0; font-weight: 400; }
+  .vn svg, .vn img { display: block; flex: none; max-width: none; }
+  .vn i { display: block; flex: none; }
+  .vn u { text-decoration: none; }
+
+  .vn .vn-says { position: absolute; left: var(--edge); top: 1.375rem; color: #fff; font-size: 2.75rem; font-weight: 500; line-height: 1.08; letter-spacing: -.04em; text-indent: -.42em; padding-left: .42em; margin-left: -.42em; white-space: nowrap; }
+
+  .vn-window { position: absolute; left: 24rem; right: -2rem; top: var(--top); bottom: -6rem; padding-right: 2rem; border-radius: 14px 0 0 0; background: var(--canvas); box-shadow: inset 0 0 0 1px rgb(255 255 255 / .2), 0 0 0 .5px rgb(10 18 40 / .22), 0 4px 12px rgb(10 18 40 / .08), 0 28px 64px rgb(10 18 40 / .3); }
+
+  .vn-bar { position: relative; display: flex; align-items: center; height: calc(36 * var(--u)); border-bottom: calc(1 * var(--u)) solid rgb(255 255 255 / .07); color: #acacac; font-size: calc(12 * var(--u)); line-height: calc(16 * var(--u)); }
+  .vn-light { position: absolute; left: calc(13 * var(--u)); top: calc(12 * var(--u)); width: calc(12 * var(--u)); height: calc(12 * var(--u)); border-radius: 50%; background: var(--c); }
+  .vn-light + .vn-light { left: calc(33 * var(--u)); } .vn-light + .vn-light + .vn-light { left: calc(53 * var(--u)); }
+  .vn-bar > b { margin-left: calc(80 * var(--u)); color: var(--head); font-weight: 600; }
+  .vn-side { width: calc(16 * var(--u)); height: calc(16 * var(--u)); margin-left: calc(18 * var(--u)); overflow: visible; }
+  .vn-tab { position: relative; display: flex; align-items: center; width: calc(104 * var(--u)); height: calc(26 * var(--u)); margin-left: calc(14 * var(--u)); padding: 0 calc(11 * var(--u)) 0 calc(9 * var(--u)); border-radius: calc(8 * var(--u)); background: #414141; color: var(--head); }
+  .vn-tab svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); margin-left: auto; color: #acacac; }
+  .vn-tab img { width: calc(14 * var(--u)); height: calc(14 * var(--u)); border-radius: calc(3.92 * var(--u)); background: #4a4a4a; }
+  .vn-who { display: flex; align-items: center; gap: calc(6 * var(--u)); }
+  .vn-spin { position: absolute; left: calc(9 * var(--u)); width: calc(12 * var(--u)); height: calc(12 * var(--u)); border: calc(1.75 * var(--u)) solid rgb(60 203 152 / .25); border-top-color: #3ccb98; border-radius: 50%; opacity: 0; }
+  .vn-plus, .vn-plus svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); }
+  .vn-plus { margin-left: calc(11 * var(--u)); }
+
+  /* The conversation is kept at its end, so what is newest lies on the prompt. */
+  .vn-chat { position: relative; height: calc(341 * var(--u)); overflow: hidden; -webkit-mask: linear-gradient(transparent, #000 calc(14 * var(--u)), #000 calc(100% - 12 * var(--u)), transparent); mask: linear-gradient(transparent, #000 calc(14 * var(--u)), #000 calc(100% - 12 * var(--u)), transparent); }
+  .vn-all { position: absolute; left: calc(16 * var(--u)); right: calc(16 * var(--u)); bottom: calc(12 * var(--u)); }
+  .vn .vn-asked { width: fit-content; max-width: 80%; margin: 0 0 calc(16 * var(--u)) auto; padding: calc(10 * var(--u)) calc(14 * var(--u)); border: calc(1 * var(--u)) solid rgb(240 240 240 / .06); border-radius: calc(14 * var(--u)); background: #242424; color: var(--strong); white-space: pre-wrap; }
+  .vn-worked { display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(24 * var(--u)); margin-bottom: calc(10 * var(--u)); color: var(--faint); font-variant-numeric: tabular-nums; }
+  .vn-worked img { width: calc(24 * var(--u)); height: calc(24 * var(--u)); border-radius: calc(6.72 * var(--u)); background: #4a4a4a; }
+  .vn-swap { height: calc(20 * var(--u)); overflow: hidden; white-space: nowrap; }
+  .vn-swap > span { display: block; transform: translateY(calc(-100% + 20 * var(--u))); } .vn-swap > span > span { display: block; height: calc(20 * var(--u)); }
+  .vn-steps { margin: calc(-3 * var(--u)) 0; }
+  .vn-top { display: grid; } .vn-top > * { grid-area: 1/1; } .vn-first { opacity: 0; }
+  .vn-clip { height: calc(104 * var(--u)); overflow: hidden; }
+  .vn-roll { transform: translateY(-50%); } .vn-roll > :not(:last-child) { opacity: 0; } /* scrolled away in the last frame */
+  .vn-step { display: flex; align-items: center; gap: calc(6 * var(--u)); height: calc(26 * var(--u)); color: var(--faint); white-space: nowrap; }
+  .vn-step svg { width: calc(15 * var(--u)); height: calc(15 * var(--u)); margin: 0 calc(2.5 * var(--u)) 0 calc(.5 * var(--u)); }
+  .vn-earlier svg { width: calc(12 * var(--u)); height: calc(12 * var(--u)); margin: 0 calc(4 * var(--u)) 0 calc(2 * var(--u)); }
+  .vn .vn-step b { font-weight: 500; color: var(--ink); }
+  .vn-work { position: relative; }
+  .vn-doing { position: absolute; left: 0; top: calc(100% + 13 * var(--u)); display: flex; align-items: center; gap: calc(8 * var(--u)); height: calc(24 * var(--u)); opacity: 0; }
+  .vn-doing svg { width: calc(16 * var(--u)); height: calc(16 * var(--u)); color: var(--faint); }
+
+  .vn-memo { margin-top: calc(13 * var(--u)); }
+  .vn-memo b, .vn .vn-h { font-weight: 500; color: var(--ink); }
+  .vn-table { display: table; margin-top: calc(8 * var(--u)); border-collapse: collapse; }
+  .vn-row { display: table-row; } .vn .vn-long, .vn .vn-short { font-style: normal; display: inline; } .vn .vn-short { display: none; }
+  .vn-row > * { display: table-cell; padding: calc(4 * var(--u)) calc(16 * var(--u)) calc(4 * var(--u)) 0; border-bottom: calc(1 * var(--u)) solid rgb(240 240 240 / .08); }
+  .vn-row:first-child > * { font-weight: 500; } .vn-row:last-child > * { border-bottom: 0; }
+  .vn-memo u { color: #6faae7; text-decoration: underline; text-underline-offset: calc(2 * var(--u)); text-decoration-color: rgb(111 170 231 / .4); }
+  .vn .vn-h { margin-top: calc(16 * var(--u)); }
+  .vn-memo ol { margin: calc(8 * var(--u)) 0 0; padding-left: calc(20 * var(--u)); list-style: decimal; }
+  .vn-memo li + li { margin-top: calc(4 * var(--u)); } .vn-memo li::marker { color: rgb(240 240 240 / .45); }
+  .vn-acts { display: flex; align-items: center; gap: calc(14 * var(--u)); height: calc(20 * var(--u)); margin-top: calc(6 * var(--u)); color: var(--hint); }
+  .vn-acts svg { width: calc(14 * var(--u)); height: calc(14 * var(--u)); } .vn-acts span { margin-left: calc(-5 * var(--u)); color: var(--faint); font-size: calc(12 * var(--u)); }
+
+  .vn-prompt { height: calc(96 * var(--u)); margin: 0 calc(16 * var(--u)); padding: calc(11 * var(--u)) calc(15 * var(--u)); border: calc(1 * var(--u)) solid rgb(240 240 240 / .09); border-radius: calc(14 * var(--u)); background: rgb(240 240 240 / .04); color: var(--hint); }
+
+  @media (min-width: 861px) and (max-width: 1100px) {
+    .vn { --u: .08rem; --edge: 2.25rem; }
+    .vn .vn-says { top: 1.6875rem; font-size: 1.625rem; }
+    .vn-window { left: 15rem; }
+  }
+  @media (max-width: 860px) {
+    .vn { --u: 1.15px; --edge: 1rem; --down: 214; }
+    .vn .vn-says { top: 1.125rem; font-size: 1.625rem; } .vn-says br { display: none; }
+    .vn-window { left: 1rem; top: 4.25rem; }
+    .vn-chat { height: calc(334.5 * var(--u)); }
+    .vn-row:nth-child(3) { display: none; } .vn-row { white-space: nowrap; }
+  }
+  @media (max-width: 1100px) { .vn .vn-long { display: none; } .vn .vn-short { display: inline; } }
+
+  /* The message lands, her steps come and go one by one, the answer comes and the chat moves up to it. Things are there or not: only the message and the chat move. */
+  :global(.on) .vn-asked { animation: vn-in .12s linear .25s both, vn-up .45s cubic-bezier(.2,.7,.2,1) .25s both; }
+  :global(.on) .vn-work { animation: vn-in .01s linear .7s both; }
+  :global(.on) .vn-worked .vn-swap > span { animation: vn-first 3.3s steps(5, end) .7s both; }
+  :global(.on) .vn-first { animation: vn-one 1.55s linear .95s; }
+  :global(.on) .vn-roll > * { animation: vn-one calc(3.2s - var(--i) * .25s) linear calc(1.2s + var(--i) * .25s); }
+  :global(.on) .vn-roll > :nth-child(n + 5) { animation: vn-one 2.45s linear 1.95s; }
+  :global(.on) .vn-roll > :last-child { animation: vn-in .01s linear 1.95s both; }
+  :global(.on) .vn-earlier { animation: vn-in .01s linear 2.5s both; }
+  :global(.on) .vn-earlier .vn-swap > span { animation: vn-first 1.125s steps(3, end) 2.5s both; }
+  :global(.on) .vn-roll { animation: vn-first 1.5s steps(4, start) 2.5s both; }
+  :global(.on) .vn-doing { animation: vn-one 3.05s linear .95s, vn-down 1s steps(4, end) .95s backwards; }
+  :global(.on) .vn-doing svg { animation: vn-spin 1s linear .95s 4 both; }
+  :global(.on) .vn-doing .vn-swap > span { animation: vn-first .9s steps(1, end) .95s both; }
+  :global(.on) .vn-spin { animation: vn-one 3.3s linear .7s, vn-spin 1s linear .7s 4; }
+  :global(.on) .vn-who { animation: vn-aside 3.3s linear .7s; }
+  :global(.on) .vn-memo { animation: vn-in .12s linear 4s both; }
+  :global(.on) .vn-all { animation: vn-scroll .6s cubic-bezier(.2,.7,.2,1) 4s both; }
+  @keyframes vn-up { from { transform: translateY(calc(10 * var(--u))); } }
+  @keyframes vn-first { from { transform: none; } }
+  @keyframes vn-in { from { opacity: 0; } }
+  @keyframes vn-one { 0%, 100% { opacity: 1; } }
+  @keyframes vn-down { from { transform: translateY(calc(-104 * var(--u))); } }
+  @keyframes vn-spin { to { rotate: 360deg; } }
+  @keyframes vn-aside { 0%, 100% { transform: translateX(calc(18 * var(--u))); } }
+  @keyframes vn-scroll { from { transform: translateY(calc(var(--down) * var(--u))); } }
+  @media (prefers-reduced-motion: reduce) { .vn, .vn :global(*) { animation: none !important; } }
+</style>
+
