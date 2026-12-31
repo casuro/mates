@@ -1,34 +1,52 @@
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
-import { useQueries } from "convex/react";
+import { useConvex, useQueries } from "convex/react";
 import { Stack } from "expo-router";
 import { AiNotice } from "@/components/ai-notice";
-import { NoSeat, SyncFailed, Welcome } from "@/components/welcome";
-import { useOwnServer } from "@/lib/connection";
+import { NoSeat, SyncFailed, Unreachable, Welcome } from "@/components/welcome";
+import { placeName, useOwnServer } from "@/lib/connection";
 import type { ServerConnection } from "@/lib/connection-types";
 import { api } from "@/lib/convex";
 import { ConvexHere } from "@/lib/convex-provider";
+import { NO_WAIT, outOfReach, secondLater } from "@/lib/patience";
 import { usePush } from "@/lib/push";
 import { sessionOn } from "@/lib/server-auth";
 import { SessionProvider, useSession } from "@/lib/session";
 import { font, useTheme } from "@/lib/theme";
 
+/**
+ * Until the account is settled. A place that does not answer is still tried
+ * behind the words, and the app opens when it does. `retry` tries it at once.
+ */
+function Loading({ place, retry }: { place: string; retry(): void }) {
+  const theme = useTheme();
+  const convex = useConvex();
+  const [wait, setWait] = useState(NO_WAIT);
+  useEffect(() => {
+    const timer = setInterval(() => {
+      const heard = convex.connectionState().hasEverConnected;
+      setWait((was) => secondLater(was, heard));
+    }, 1_000);
+    return () => clearInterval(timer);
+  }, [convex]);
+
+  if (outOfReach(wait)) return <Unreachable place={place} retry={retry} />;
+  return (
+    <View style={[styles.center, { backgroundColor: theme.background }]}>
+      <ActivityIndicator color={theme.inkFaint} />
+    </View>
+  );
+}
+
 // Everything behind sign-in. Screens render only once an account is
 // settled, so each can take useAccount() for granted.
-function Screens() {
+function Screens({ reconnect }: { reconnect(): void }) {
   const session = useSession();
   const theme = useTheme();
   const own = useOwnServer();
   usePush();
 
-  if (session.status === "loading") {
-    return (
-      <View style={[styles.center, { backgroundColor: theme.background }]}>
-        <ActivityIndicator color={theme.inkFaint} />
-      </View>
-    );
-  }
-
+  if (session.status === "loading") return <Loading place={placeName(own ?? { kind: "cloud" })} retry={reconnect} />;
   if (session.status === "sync_failed") return <SyncFailed retry={session.retry} />;
   if (session.status === "no_account") return own ? <NoSeat server={own} /> : <Welcome />;
   // Before anything is sent to a mate: the person agrees to where it goes.
@@ -83,11 +101,13 @@ function StillSignedIn({ server }: { server: ServerConnection }) {
 
 export default function AppLayout() {
   const own = useOwnServer();
+  // Another number is another connection, made at once: Convex waits longer after each try that failed.
+  const [attempt, setAttempt] = useState(0);
   return (
-    <ConvexHere>
+    <ConvexHere key={attempt}>
       {own ? <StillSignedIn server={own} /> : null}
       <SessionProvider>
-        <Screens />
+        <Screens reconnect={() => setAttempt((was) => was + 1)} />
       </SessionProvider>
     </ConvexHere>
   );

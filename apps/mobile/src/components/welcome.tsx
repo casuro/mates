@@ -91,14 +91,23 @@ export function NoSeat({ server }: { server: ServerConnection }) {
 
 /** The first sync of a new person failed: nothing to show until it is tried again. */
 export function SyncFailed({ retry }: { retry(): void }) {
+  return <TryAgain title="Couldn't set up your account" retry={retry} leave="Sign out" />;
+}
+
+/** Signed in, and the place does not answer. Leaving it is how to pick another. */
+export function Unreachable({ place, retry }: { place: string; retry(): void }) {
+  return <TryAgain title={`Can't reach ${place}`} retry={retry} leave="Sign out and switch" />;
+}
+
+function TryAgain({ title, retry, leave }: { title: string; retry(): void; leave: string }) {
   const theme = useTheme();
   return (
     <View style={[styles.screen, styles.center, { backgroundColor: theme.background }]}>
-      <Text style={[styles.heading, { color: theme.ink }]}>{"Couldn't set up your account"}</Text>
+      <Text style={[styles.heading, { color: theme.ink }]}>{title}</Text>
       <Text style={[styles.body, { color: theme.inkSoft }]}>Check your connection and try again.</Text>
       <View style={[styles.actions, styles.narrow]}>
         <Button label="Try again" onPress={retry} />
-        <Button label="Sign out" kind="quiet" onPress={() => void disconnect()} />
+        <Button label={leave} kind="quiet" onPress={() => void disconnect()} />
       </View>
     </View>
   );
