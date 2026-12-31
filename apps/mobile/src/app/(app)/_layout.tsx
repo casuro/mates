@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
 import { useConvex, useQueries } from "convex/react";
+import { makeFunctionReference } from "convex/server";
 import { Stack } from "expo-router";
 import { AiNotice } from "@/components/ai-notice";
 import { NoSeat, SyncFailed, Unreachable, Welcome } from "@/components/welcome";
 import { placeName, useOwnServer } from "@/lib/connection";
 import type { ServerConnection } from "@/lib/connection-types";
-import { api } from "@/lib/convex";
 import { ConvexHere } from "@/lib/convex-provider";
 import { NO_WAIT, outOfReach, secondLater } from "@/lib/patience";
 import { usePush } from "@/lib/push";
@@ -92,6 +92,9 @@ function Screens({ reconnect }: { reconnect(): void }) {
   );
 }
 
+/** By its name: only a server of somebody's own has it, so not every edition's `api` does. */
+const stillHere = makeFunctionReference<"query">("team/server:here");
+
 /**
  * A server of somebody's own says when this phone's session was ended there:
  * signed out from another device, another password, or somebody removed. It
@@ -99,7 +102,7 @@ function Screens({ reconnect }: { reconnect(): void }) {
  */
 function StillSignedIn({ server }: { server: ServerConnection }) {
   // An error and not a crash on an older server, which does not have the question.
-  const { here } = useQueries({ here: { query: api.team.server.here, args: {} } }) as { here: unknown };
+  const { here } = useQueries({ here: { query: stillHere, args: {} } }) as { here: unknown };
   useEffect(() => {
     if (here === false) void sessionOn(server).check();
   }, [here, server]);
