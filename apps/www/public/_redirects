@@ -1,0 +1,2 @@
+# Google asks for its proof file at this exact address. Without this line Cloudflare sends it on to the one without .html.
+/googlee43f30f9d6b795be.html /googlee43f30f9d6b795be 200
