@@ -20,7 +20,7 @@ export function SignInScreen({ redirectTo }: { redirectTo: string; joining?: boo
   const [error, setError] = useState<string>();
 
   if (!face) return <main className="min-h-[100dvh] bg-casuro-muted" />;
-  if (!face.started) return <FirstStart onDone={() => void reload().then(() => router.replace("/"))} />;
+  if (!face.started) return <FirstStart onDone={() => void reload().then(() => router.replace(redirectTo))} />;
 
   async function submit(email: string, password: string) {
     if (busy) return;

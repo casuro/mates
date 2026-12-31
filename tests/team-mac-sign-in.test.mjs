@@ -62,3 +62,12 @@ test("the page sends the code to this computer and nowhere else", () => {
   expect(asks().back(CODE)).toBe(`http://127.0.0.1:51234/?code=${CODE}&state=${state}`);
   for (const bad of [{ port: "80" }, { port: "1@evil.example" }, { port: "" }, { port: "70000" }, { state: "a&b" }, { challenge: "x" }]) expect(asks(bad)).toBeNull();
 });
+
+test("an iPhone's code goes to the app's own address, which the request cannot choose", () => {
+  const state = "s".repeat(43), asks = (more = {}) => macAsks(new URLSearchParams({ app: "iphone", challenge, state, ...more }));
+  expect(asks()).toMatchObject({ challenge, iphone: true });
+  expect(asks().back(CODE)).toBe(`mates://signed-in?code=${CODE}&state=${state}`);
+  expect(asks({ scheme: "evil", redirect_uri: "evil://x" }).back(CODE)).toBe(asks().back(CODE));
+  for (const bad of [{ port: "51234" }, { port: "" }, { app: "" }, { app: "ipad" }, { app: "evil://" }, { state: "a&b" }, { state: "" }, { challenge: "x" }]) expect(asks(bad)).toBeNull();
+  expect(macAsks(new URLSearchParams({ challenge, state, port: "51234" }))).toMatchObject({ iphone: false });
+});

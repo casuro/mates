@@ -2,6 +2,8 @@ import { useMemo, useState } from "react";
 import { ActionSheetIOS, Image, Pressable, SectionList, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQuery } from "convex/react";
 import * as WebBrowser from "expo-web-browser";
+import { usePerson } from "@/lib/auth";
+import { useOwnServer } from "@/lib/connection";
 import { api, type Doc } from "@/lib/convex";
 import { env } from "@/lib/env";
 import { PLUGIN_CATALOG, PLUGIN_CATEGORIES, type CatalogPlugin } from "@/lib/plugin-catalog";
@@ -16,7 +18,9 @@ import { font, radius, space, useTheme, type Theme } from "@/lib/theme";
 //
 // A plugin that needs a sign-in is signed in to through the web app, which
 // holds each product's OAuth: its connect page opens in the system's
-// sign-in sheet, and the list here updates when it is done.
+// sign-in sheet, and the list here updates when it is done. On a server of
+// somebody's own that page is told who is asking: signed out there, it signs
+// them in first, and it refuses to connect for somebody else.
 
 type Row = Doc<"matePlugins"> & { connected: boolean };
 type Item = { plugin: CatalogPlugin; row?: Row };
@@ -38,6 +42,8 @@ function Tile({ plugin, theme }: { plugin: CatalogPlugin; theme: Theme }) {
 export default function Plugins() {
   const theme = useTheme();
   const account = useAccount();
+  const person = usePerson();
+  const own = useOwnServer();
   const rows = useQuery(api.mates.plugins.list, { organizationId: account._id });
   // Plugins whose app this deployment has no credentials for read Soon.
   const unconfigured = useQuery(api.mates.plugins.unconfigured, {});
@@ -70,7 +76,7 @@ export default function Plugins() {
     setError(cause instanceof Error ? cause.message.replace(/^.*Error: /, "") : fallback);
 
   const signIn = (plugin: CatalogPlugin) => {
-    const url = `${env.appUrl}/api/mates/plugins/${encodeURIComponent(plugin.id)}/connect?organizationId=${encodeURIComponent(account._id)}`;
+    const url = `${env.appUrl}/api/mates/plugins/${encodeURIComponent(plugin.id)}/connect?organizationId=${encodeURIComponent(account._id)}${own && person ? `&desktop=1&person=${encodeURIComponent(person.id)}` : ""}`;
     void WebBrowser.openAuthSessionAsync(url).catch(() => setError(`Could not open ${plugin.name}'s sign-in`));
   };
 

@@ -21,7 +21,30 @@
         "CFBundleDisplayName": "Mates",
         "NSUserActivityTypes": [
           "INSendMessageIntent"
-        ]
+        ],
+        "NSLocalNetworkUsageDescription": "Mates looks for your Mac on your network, to talk to the mates that live on it.",
+        "NSAppTransportSecurity": {
+          "NSAllowsArbitraryLoads": false,
+          "NSAllowsLocalNetworking": true,
+          "NSExceptionDomains": {
+            "ts.net": {
+              "NSIncludesSubdomains": true,
+              "NSExceptionAllowsInsecureHTTPLoads": true
+            },
+            "100.64.0.0/10": {
+              "NSExceptionAllowsInsecureHTTPLoads": true
+            },
+            "10.0.0.0/8": {
+              "NSExceptionAllowsInsecureHTTPLoads": true
+            },
+            "172.16.0.0/12": {
+              "NSExceptionAllowsInsecureHTTPLoads": true
+            },
+            "192.168.0.0/16": {
+              "NSExceptionAllowsInsecureHTTPLoads": true
+            }
+          }
+        }
       }
     },
     "plugins": [
@@ -49,8 +72,16 @@
         "expo-image-picker",
         {
           "photosPermission": "Mates reads the photos you choose so you can send them to a mate.",
-          "cameraPermission": "Mates does not use the camera.",
+          "cameraPermission": "Mates uses the camera to scan the code your Mac or server shows.",
           "microphonePermission": "Mates listens while you are on a call with a mate."
+        }
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "Mates uses the camera to scan the code your Mac or server shows.",
+          "microphonePermission": "Mates listens while you are on a call with a mate.",
+          "recordAudioAndroid": false
         }
       ],
       "expo-notifications",
@@ -58,7 +89,7 @@
       [
         "@config-plugins/react-native-webrtc",
         {
-          "cameraPermission": "Mates does not use the camera.",
+          "cameraPermission": "Mates uses the camera to scan the code your Mac or server shows.",
           "microphonePermission": "Mates listens while you are on a call with a mate."
         }
       ]

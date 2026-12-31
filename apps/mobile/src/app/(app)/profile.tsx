@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { ActivityIndicator, Alert, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
-import { getClerkInstance, useClerk, useUser } from "@clerk/expo";
 import { useQuery } from "convex/react";
 import { UserIcon } from "phosphor-react-native/src/icons/User";
 import { Avatar } from "@/components/avatar";
+import { sessionToken, usePerson } from "@/lib/auth";
+import { disconnect, useOwnServer } from "@/lib/connection";
 import { api } from "@/lib/convex";
 import { env } from "@/lib/env";
 import { font, radius, space, useTheme } from "@/lib/theme";
-import { clearQueuedMessages } from "@/lib/use-message-queue";
 
 // The person signed in, and deleting their account (App Store guideline
 // 5.1.1(v)): what it would do comes from the server (core/users/deletion.ts
@@ -16,25 +16,24 @@ import { clearQueuedMessages } from "@/lib/use-message-queue";
 
 export default function Profile() {
   const theme = useTheme();
-  const { user } = useUser();
-  const { signOut } = useClerk();
+  const person = usePerson();
+  const own = useOwnServer();
   const deletion = useQuery(api.core.users.deletion.check);
   const [deleting, setDeleting] = useState(false);
 
-  const name = user?.fullName || user?.firstName || "You";
-  const email = user?.primaryEmailAddress?.emailAddress ?? "";
+  const name = person?.fullName || person?.firstName || "You";
+  const email = person?.email ?? "";
 
   const deleteAccount = async () => {
     setDeleting(true);
     try {
-      const token = await getClerkInstance().session?.getToken();
+      const token = await sessionToken();
       const res = await fetch(`${env.appUrl}/api/account/delete`, {
         method: "POST",
         headers: token ? { Authorization: `Bearer ${token}` } : {},
       });
       if (res.ok) {
-        clearQueuedMessages();
-        await signOut();
+        await disconnect();
         return;
       }
       const body = (await res.json().catch(() => null)) as { error?: string } | null;
@@ -53,8 +52,12 @@ export default function Profile() {
     }
     const goes = deletion.removes.map((org) => org.name);
     const lines = [
-      `This deletes ${goes.length ? goes.join(" and ") : "your account"}, with every mate, app and conversation in it.`,
-      ...(deletion.leaves.length ? [`You'll leave ${deletion.leaves.join(", ")}, and your mates there are deleted.`] : []),
+      own && goes.length
+        ? `You are the only one on ${goes.join(" and ")}. This deletes everything on it: every mate, app and conversation.`
+        : own
+          ? "This deletes your account on this server, with your mates and conversations."
+          : `This deletes ${goes.length ? goes.join(" and ") : "your account"}, with every mate, app and conversation in it.`,
+      ...(deletion.leaves.length && !own ? [`You'll leave ${deletion.leaves.join(", ")}, and your mates there are deleted.`] : []),
       "This can't be undone. Type DELETE to confirm.",
     ];
     Alert.prompt(
@@ -81,7 +84,7 @@ export default function Profile() {
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.page}>
       <View style={styles.person}>
-        <Avatar uri={user?.imageUrl} name={name} size={80} fallback={<UserIcon size={36} color={theme.inkSoft} />} />
+        <Avatar uri={person?.imageUrl} name={name} size={80} fallback={<UserIcon size={36} color={theme.inkSoft} />} />
         <Text style={[styles.name, { color: theme.ink }]}>{name}</Text>
         {email ? <Text style={[styles.detail, { color: theme.inkSoft }]}>{email}</Text> : null}
       </View>

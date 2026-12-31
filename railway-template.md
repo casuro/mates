@@ -116,8 +116,9 @@ AI_KEY_ENC_SECRET=${{secret(64, "abcdef0123456789")}}
 
 Any other setting in `docker-compose.yml` under `setup` can be added here by its
 name there, such as `OPENAI_API_KEY` for talking to a mate or
-`ARTIFICIAL_ANALYSIS_API_KEY` for the scores Auto chooses a model by. Those it also
-lists under `web`, such as `SLACK_CLIENT_ID`, go on Web too.
+`ARTIFICIAL_ANALYSIS_API_KEY` for the scores Auto chooses a model by, or
+`PRIVATE_NOTIFICATIONS=true` to keep what mates write out of iPhone notifications.
+Those it also lists under `web`, such as `SLACK_CLIENT_ID`, go on Web too.
 
 **Web**
 

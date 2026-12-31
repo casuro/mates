@@ -1,9 +1,10 @@
 import { useState } from "react";
 import { Image, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useClerk } from "@clerk/expo";
 import { useMutation, useQuery } from "convex/react";
 import { Button } from "@/components/button";
+import { disconnect } from "@/lib/connection";
+import type { ServerConnection } from "@/lib/connection-types";
 import { api } from "@/lib/convex";
 import { CHARACTER_PORTRAITS } from "@/lib/mascot-characters";
 import { env } from "@/lib/env";
@@ -20,7 +21,6 @@ import { font, space, useTheme } from "@/lib/theme";
 export function Welcome() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { signOut } = useClerk();
   const create = useMutation(api.core.organizations.main.ensureOwnOrganization);
   const join = useMutation(api.communication.emails.invites.join);
   const invitations = useQuery(api.communication.emails.invites.mine, {});
@@ -68,8 +68,22 @@ export function Welcome() {
           onPress={() => void run(() => create({}), "Could not create your account. Check your connection and try again.")}
           busy={busy}
         />
-        <Button label="Sign out" kind="quiet" onPress={() => void signOut()} />
+        <Button label="Sign out" kind="quiet" onPress={() => void disconnect()} />
         <Text style={[styles.note, { color: theme.inkFaint }]}>Setting up a team? Do that at {new URL(env.appUrl).host}.</Text>
+      </View>
+    </View>
+  );
+}
+
+/** Signed in to a server that has no seat for this person any more. Nobody makes one for themselves there: its admin invites them. */
+export function NoSeat({ server }: { server: ServerConnection }) {
+  const theme = useTheme();
+  return (
+    <View style={[styles.screen, styles.center, { backgroundColor: theme.background }]}>
+      <Text style={[styles.heading, { color: theme.ink }]}>{`You are not on ${server.name} any more`}</Text>
+      <Text style={[styles.body, { color: theme.inkSoft }]}>Ask its admin for an invitation.</Text>
+      <View style={[styles.actions, styles.narrow]}>
+        <Button label="Sign out" kind="quiet" onPress={() => void disconnect()} />
       </View>
     </View>
   );
@@ -78,14 +92,13 @@ export function Welcome() {
 /** The first sync of a new person failed: nothing to show until it is tried again. */
 export function SyncFailed({ retry }: { retry(): void }) {
   const theme = useTheme();
-  const { signOut } = useClerk();
   return (
     <View style={[styles.screen, styles.center, { backgroundColor: theme.background }]}>
       <Text style={[styles.heading, { color: theme.ink }]}>{"Couldn't set up your account"}</Text>
       <Text style={[styles.body, { color: theme.inkSoft }]}>Check your connection and try again.</Text>
       <View style={[styles.actions, styles.narrow]}>
         <Button label="Try again" onPress={retry} />
-        <Button label="Sign out" kind="quiet" onPress={() => void signOut()} />
+        <Button label="Sign out" kind="quiet" onPress={() => void disconnect()} />
       </View>
     </View>
   );

@@ -9,6 +9,7 @@ import { FirstRun } from "./first/FirstRun";
 import { EditMate, NewMate } from "./MateForm";
 import { ask, close, closeSettings, keepOpen, lastMate, open, openSettings, StateContext, step, toggleSidebar, useAsked, usePanes, useRememberMate, useSettings } from "./panes";
 import { HOME, restoreDrafts, write } from "./Prompt";
+import { PhoneAsk } from "./phone-link";
 import { openCard } from "./projects/card-to-open";
 import { useRememberProject } from "./projects/data";
 import { ProjectDialogs } from "./projects/Dialogs";
@@ -115,6 +116,7 @@ export function App() {
       <FirstRun state={state} />
       <AppDialogs />
       <ProjectDialogs />
+      <PhoneAsk />
 
       {/* Where no live page can be over it: at the foot of the sidebar's side, or over the window of the first start. */}
       <div role="status">

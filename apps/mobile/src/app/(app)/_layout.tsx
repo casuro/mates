@@ -1,8 +1,15 @@
+import { useEffect } from "react";
 import { ActivityIndicator, StyleSheet, View } from "react-native";
+import { useQueries } from "convex/react";
 import { Stack } from "expo-router";
 import { AiNotice } from "@/components/ai-notice";
-import { SyncFailed, Welcome } from "@/components/welcome";
+import { NoSeat, SyncFailed, Welcome } from "@/components/welcome";
+import { useOwnServer } from "@/lib/connection";
+import type { ServerConnection } from "@/lib/connection-types";
+import { api } from "@/lib/convex";
+import { ConvexHere } from "@/lib/convex-provider";
 import { usePush } from "@/lib/push";
+import { sessionOn } from "@/lib/server-auth";
 import { SessionProvider, useSession } from "@/lib/session";
 import { font, useTheme } from "@/lib/theme";
 
@@ -11,6 +18,7 @@ import { font, useTheme } from "@/lib/theme";
 function Screens() {
   const session = useSession();
   const theme = useTheme();
+  const own = useOwnServer();
   usePush();
 
   if (session.status === "loading") {
@@ -22,7 +30,7 @@ function Screens() {
   }
 
   if (session.status === "sync_failed") return <SyncFailed retry={session.retry} />;
-  if (session.status === "no_account") return <Welcome />;
+  if (session.status === "no_account") return own ? <NoSeat server={own} /> : <Welcome />;
   // Before anything is sent to a mate: the person agrees to where it goes.
   if (session.user.aiConsentAt === undefined) return <AiNotice />;
 
@@ -59,11 +67,29 @@ function Screens() {
   );
 }
 
+/**
+ * A server of somebody's own says when this phone's session was ended there:
+ * signed out from another device, another password, or somebody removed. It
+ * is asked itself then, and only its answer signs the phone out.
+ */
+function StillSignedIn({ server }: { server: ServerConnection }) {
+  // An error and not a crash on an older server, which does not have the question.
+  const { here } = useQueries({ here: { query: api.team.server.here, args: {} } }) as { here: unknown };
+  useEffect(() => {
+    if (here === false) void sessionOn(server).check();
+  }, [here, server]);
+  return null;
+}
+
 export default function AppLayout() {
+  const own = useOwnServer();
   return (
-    <SessionProvider>
-      <Screens />
-    </SessionProvider>
+    <ConvexHere>
+      {own ? <StillSignedIn server={own} /> : null}
+      <SessionProvider>
+        <Screens />
+      </SessionProvider>
+    </ConvexHere>
   );
 }
 

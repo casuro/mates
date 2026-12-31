@@ -4,10 +4,9 @@ import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
 import { useRouter } from "expo-router";
-import { useClerk } from "@clerk/expo";
 import { useMutation } from "convex/react";
-import { api, type Id } from "./convex";
-import { clearQueuedMessages } from "@/lib/use-message-queue";
+import { api, currentConvex, type Id } from "./convex";
+import "./chat-in-view";
 import { useSession } from "./session";
 
 // Push notifications (targets/notification-service): a mate's reply
@@ -16,25 +15,12 @@ import { useSession } from "./session";
 // half: asking permission once the person is signed in and in an account
 // (in place of waiting for a first message), handing
 // its Expo push token to Convex, taking it back at
-// sign-out, opening what a tapped notification is about, and keeping a
-// banner off the chat that is already on screen.
-
-/** The mate whose chat is on screen, so its own replies raise no banner. */
-let chatInView: string | null = null;
-export function setChatInView(mateId: string | null): void {
-  chatInView = mateId;
-}
+// sign-out, and opening what a tapped notification is about. A banner is
+// kept off the chat that is already on screen by chat-in-view.ts. A server
+// of somebody's own sends them the same way.
 
 /** The token this phone last registered, to hand back at sign-out. */
 let registered: string | null = null;
-
-Notifications.setNotificationHandler({
-  handleNotification: async (notification) => {
-    const mateId = notification.request.content.data?.mateId;
-    const show = !(typeof mateId === "string" && mateId === chatInView);
-    return { shouldShowBanner: show, shouldShowList: show, shouldPlaySound: show, shouldSetBadge: false };
-  },
-});
 
 /** This phone's Expo push token, once notifications are allowed; `ask` raises iOS's question if it was never answered. */
 async function pushToken(ask: boolean): Promise<string | null> {
@@ -67,18 +53,18 @@ function useEnablePush(): (ask: boolean) => void {
   );
 }
 
-/** Sign out, first taking this phone off the person's notifications. */
-export function useSignOut(): () => void {
-  const { signOut } = useClerk();
-  const unregister = useMutation(api.mates.push.unregister);
-  return useCallback(() => {
-    void (async () => {
-      if (registered) await unregister({ token: registered }).catch(() => undefined);
-      registered = null;
-      clearQueuedMessages();
-      await signOut();
-    })();
-  }, [signOut, unregister]);
+/** Without a connection, Convex would keep it for later, and the person waits. */
+const UNREGISTER_WAIT = 4_000;
+
+/** Takes this phone off the person's notifications, while they are still signed in (leaving.ts). */
+export async function unregisterPush(): Promise<void> {
+  const token = registered;
+  registered = null;
+  if (!token) return;
+  await Promise.race([
+    currentConvex()?.mutation(api.mates.push.unregister, { token }).catch(() => undefined),
+    new Promise((done) => setTimeout(done, UNREGISTER_WAIT)),
+  ]);
 }
 
 /**

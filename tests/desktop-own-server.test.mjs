@@ -92,7 +92,7 @@ test("what the web app answers is what the app reads, and nothing more", async (
   try {
     process.env.NEXT_PUBLIC_CONVEX_URL = "https://convex.own.test";
     const said = await (await GET()).json(); // Convex cannot be asked here, so no name
-    expect(said).toEqual({ mates: 1, convexUrl: "https://convex.own.test", signIn: "password", browser: true }); // what the app knows a Mates server by
+    expect(said).toEqual({ mates: 1, convexUrl: "https://convex.own.test", signIn: "password", browser: true, phone: true }); // what the app knows a Mates server by
     expect(await findServer("mates.own.test", GET)).toMatchObject({ convexUrl: "https://convex.own.test" });
     delete process.env.NEXT_PUBLIC_CONVEX_URL;
     expect((await GET()).status).toBe(503);

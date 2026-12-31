@@ -1,14 +1,21 @@
-// The app's three settings, read once. Expo inlines EXPO_PUBLIC_* at build
-// time only when each is spelled out in full, so they are not looked up by
-// a computed name.
+import { connection } from "./connection";
+import { CLOUD } from "./env-cloud";
 
-function required(name: string, value: string | undefined): string {
-  if (!value) throw new Error(`${name} is not set. Copy apps/mobile/.env.example to .env.local and fill it in.`);
-  return value;
-}
+// Where the place the phone is connected to answers (connection.ts): asked
+// each time, since it changes while the app runs. Empty without one, and on
+// a Mac, which has neither.
+
+const place = () => {
+  const now = connection();
+  return now?.kind === "server" ? now : now?.kind === "cloud" ? CLOUD : null;
+};
 
 export const env = {
-  clerkPublishableKey: required("EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY", process.env.EXPO_PUBLIC_CLERK_PUBLISHABLE_KEY),
-  convexUrl: required("EXPO_PUBLIC_CONVEX_URL", process.env.EXPO_PUBLIC_CONVEX_URL),
-  appUrl: required("EXPO_PUBLIC_APP_URL", process.env.EXPO_PUBLIC_APP_URL).replace(/\/+$/, ""),
+  /** The web app, without a slash at the end. */
+  get appUrl(): string {
+    return place()?.appUrl ?? "";
+  },
+  get convexUrl(): string {
+    return place()?.convexUrl ?? "";
+  },
 };

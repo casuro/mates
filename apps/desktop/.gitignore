@@ -2,6 +2,7 @@ node_modules
 dist
 release
 electron/cloud/clients.cjs
+electron/phone-link/parts.cjs
 electron/mac-helper.json
 native/mac/.build
 native/mac/out

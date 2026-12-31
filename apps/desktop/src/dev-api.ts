@@ -8,11 +8,12 @@
 //   ?speech (messages can be read out loud, as silence; =slow: nothing ever comes, =fetch: the voices are fetched first, =offline: they cannot be)
 //   devVoice: what the voice of a call does (dev-voice.ts)
 //   ?logins=none|broke   ?login (asks whether to keep a login on the first page shown; =long: a long one, =two: another in its place after 3 s, and one more 1 s after the first answer)
+//   ?iphone=add|on|ask|problem|locked  Settings > iPhone: a code to scan, two phones, one that waits for a yes, a Mac that cannot listen, or has no Keychain
 //   ?delete=plan|broke  deleting the account is refused, or fails
 //   ?report (Report a Problem is open; =save: there is no place for issues, =fail: it is too long, =empty: no log)   ?crash (the error screen)
 //   ?app=building|waiting|ready|live|failed|deleted  June had an app made
 // Mates of both homes are there at once.
-import type { Account, ActivityRow, Agent, AgentStatus, Api, Can, Home, Host, Item, Known, Login, Mate, Need, OutsideJob, Page, Rect, Routine, Schedule, PlanUsage, Spoken, State, Template, TextSize, Wingmate } from "./types";
+import type { Account, ActivityRow, Agent, AgentStatus, Api, Can, Home, Host, Item, Known, Login, Mate, Need, OutsideJob, Page, PhoneLink, Rect, Routine, Schedule, PlanUsage, Spoken, State, Template, TextSize, Wingmate } from "./types";
 
 import { createApps } from "./dev-apps";
 import { createAvatars } from "./dev-avatars";
@@ -271,7 +272,12 @@ const onState = channel<[State]>(), onCleared = channel<[string]>(), onOpen = ch
 const DEV_LOG = ["2026-12-28T08:14:02.118Z the sign-in could not be checked (503)", "2026-12-28T09:40:51.402Z Claude stopped unexpectedly (SIGKILL)", "2026-12-28T09:40:51.409Z claude could not finish a turn", "2026-12-29T07:02:13.077Z the window's page: TypeError \"Cannot read properties of undefined (reading 'mates')\" at index-Dk2x9.js:41:1180 < index-Dk2x9.js:8:44021", "2026-12-29T07:15:36.650Z the update could not be fetched (ENOTFOUND)"].join("\n") + "\n";
 let wingmate: Wingmate = { on: false, shortcut: true };
 let textSize: TextSize = "default", atLogin = false;
-const onTextSize = channel<[TextSize]>();
+const onTextSize = channel<[TextSize]>(), onPhoneLink = channel<[PhoneLink]>(), linked = q.get("iphone") ?? "off";
+let phoneLink: PhoneLink = {
+  can: linked !== "locked", on: !["off", "locked"].includes(linked), problem: linked === "problem" ? "Your Mac did not let Mates listen for your iPhone. Turn this off and on again." : null, asking: linked === "ask" ? { id: "ask1", name: "Lena’s iPhone" } : null,
+  phones: linked === "on" ? [{ id: "p1", name: "Lena’s iPhone", addedAt: now - 90 * HOUR, seenAt: now, connected: true }, { id: "p2", name: "Shop iPhone", addedAt: now - 60 * HOUR, seenAt: now - 5 * HOUR, connected: false }] : [],
+};
+const linkIs = (patch: Partial<PhoneLink>) => { phoneLink = { ...phoneLink, ...patch }; onPhoneLink.say(phoneLink); };
 const changed = () => { fill(); onState.say(state); };
 // ?update=none | checking | downloading | ready | waiting (for mates) | failed | newest
 const update = q.get("update") ?? "none";
@@ -491,6 +497,12 @@ const api: Api = {
   async signOut(only) { signing++; if (only && cloud.account) return; cloud.link = cloud.account ? "ended" : "signed-out"; changed(); },
   async openWorkspace(w) { const to = account.workspaces.find((x) => x.id === w)!; account.workspaceId = w; account.workspace = to.name; account.workspacePicture = LOGOS[w] ?? null; changed(); },
   textSize: { get: async () => textSize, async set(size) { textSize = size; onTextSize.say(size); }, onSize: onTextSize.on },
+  phoneLink: {
+    get: async () => copy(phoneLink), async set(on) { await wait(150); linkIs({ on, asking: null }); },
+    showCode: async () => (phoneLink.asking ? null : { url: `mates://mac?n=${encodeURIComponent("Lena’s MacBook Pro")}&h=${encodeURIComponent("Lenas-MacBook-Pro.local,192.168.1.24,100.101.102.103")}&p=47821&k=${"k".repeat(43)}&c=${`${++n}`.padStart(32, "x")}`, ends: Date.now() + 5 * MIN }),
+    async hideCode() {}, async allow(id, yes) { if (phoneLink.asking?.id === id) linkIs({ asking: null, phones: yes ? [...phoneLink.phones, { id, name: phoneLink.asking.name, addedAt: Date.now(), seenAt: Date.now(), connected: true }] : phoneLink.phones }); },
+    async remove(id) { linkIs({ phones: phoneLink.phones.filter((p) => p.id !== id) }); }, onChange: onPhoneLink.on,
+  },
   loginStart: { get: async () => atLogin, async set(on) { await wait(150); atLogin = on; } },
   wallpaper: async () => (await fetch("/dev-wallpaper")).json() as Promise<string | null>, // vite.config.ts
   async accountDeletion() {

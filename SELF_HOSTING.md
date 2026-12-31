@@ -166,6 +166,33 @@ In [the Mac app](README.md#on-your-mac), open Settings > Servers and add this
 server by its address. You sign in to it in your browser. Click its name there to change it, or change it
 on the web in Settings > Server.
 
+### The iPhone app
+
+Everyone here can use [Mates for iPhone](https://apps.apple.com/app/id6839016612) with
+this server. It needs an `https://` address, for the app and for Convex: see
+[On a server](#on-a-server).
+
+1. Get the app from the App Store.
+2. In the web app on a computer, open Settings > iPhone app and point the phone's
+   camera at the code. On the phone itself, the same page has a button. Or choose your
+   own server in the app and type the address.
+3. The app opens your server's sign-in page. Sign in as you do on the web, and press
+   **Continue**.
+
+Whoever takes up an invitation is shown the same code at the end.
+
+**Notifications** go from your server to [Expo](https://expo.dev), which hands them to
+Apple. They hold the mate's name, the start of what it wrote and the address of its
+picture. To keep the words and the picture out, set this in `.env` and run
+`docker compose up -d`:
+
+```
+PRIVATE_NOTIFICATIONS=true
+```
+
+A notification then says "Sent you a reply." or "Needs your approval.", under the
+mate's name. Who allows no notifications on their phone is sent none.
+
 ### Connect other agents
 
 Your mates can hand work to Grok Bot or Muse. This needs the app on a public
@@ -314,8 +341,6 @@ hold the same keys: whoever can open the project can open them.
 - **Apps.** Mates on a server cannot build or publish web apps with this setup.
   The Mac app can build them on the Mac.
 - **Agents that sign in.** Claude Code and Dots cannot connect to your own server.
-- **The iPhone app.** It cannot sign in to your own server yet. The web app opens in a
-  phone's browser.
 
 ## Good to know
 

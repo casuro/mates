@@ -52,6 +52,8 @@ const { source, downloads, news } = require("../package.json"); // each may be m
 const { createNotices } = require("./notices.cjs");
 const { createPresence } = require("./presence.cjs");
 const { createCloud, SCHEME } = require("./cloud/index.cjs");
+const { createPhoneLink } = require("./phone-link/index.cjs");
+const { hostsOf } = require("./phone-link/hosts.cjs");
 const { createLocalApps } = require("./local-apps/index.cjs");
 const { createKit } = require("./local-apps/kit.cjs");
 const { createGit } = require("./local-apps/git.cjs");
@@ -71,12 +73,13 @@ protocol.registerSchemesAsPrivileged([{ scheme: AVATARS, privileges: { standard:
 const USAGE_EVERY = 10 * 60_000;
 
 let win = null, quitting = false;
-let engine = null, browser = null, store = null, door = null, backends = null, cloud = null, usage = null, models = null, summaries = null, preview = null, homes = null, logins = null, jobs = null, boards = null, appTools = null, phoneTools = null, control = null, choice = null, bar = null, avatars = null, apps = null, menuIcon = null, windowPlace = null;
+let engine = null, browser = null, store = null, door = null, backends = null, cloud = null, usage = null, models = null, summaries = null, preview = null, homes = null, logins = null, jobs = null, boards = null, appTools = null, phoneTools = null, control = null, choice = null, bar = null, avatars = null, apps = null, menuIcon = null, windowPlace = null, phoneLink = null;
 const pages = new Map(); // mate id -> what its browser shows, as last told
 let macName = os.hostname().replace(/\.local$/, ""); // until the system has said how its owner calls it
+let localName = os.hostname().endsWith(".local") ? os.hostname().replace(/\.local$/, "") : null; // on its network, the same
 let agentStatus = null, grokStatus = null; // null until the first look has ended
 
-const send = (channel, ...args) => { if (win && !win.isDestroyed()) win.webContents.send(channel, ...args); };
+const send = (channel, ...args) => { if (win && !win.isDestroyed()) win.webContents.send(channel, ...args); phoneLink?.hear(channel, ...args); };
 /** Only ever a web page, and only in the person's own browser: never a file, or another app's address. */
 function openLink(url) {
   let u; try { u = new URL(String(url)); } catch { return; }
@@ -155,6 +158,7 @@ function changed() {
     phoneTools.watch();
     presence.look();
     send("on:state", now);
+    phoneLink?.look(now);
     app.dock?.setBadge(now.needs.length ? String(now.needs.length) : "");
     control.look();
     menuIcon?.look(now);
@@ -172,6 +176,8 @@ const presence = createPresence({ mark: (id, here) => cloud?.inView(id, here), i
 const notify = (home) => ({ mateId: own, appId, card, ...notice }) => {
   const mateId = own && (backends ? backends.idOf(home, own) : own), ofApp = appId && home === "cloud" ? apps.idOf(appId) : appId;
   if (own && !mateId) return; // the window does not show this one now
+  if (own && !card) void phoneLink?.notice({ ...notice, mateId }).catch((e) => console.error(`[phone] a notification: ${e.name}`));
+  if (own && notice.kind !== "needs" && phoneLink?.inView(mateId)) return; // the person reads it on their iPhone
   notices.take({ ...notice, key: mateId || ofApp, app: Boolean(appId), to: card ?? (mateId || ofApp) });
 };
 
@@ -232,7 +238,7 @@ function createWindow() {
   windowPlace.follow(mine);
   trouble.guard(mine);
   listening = false;
-  mine.webContents.on("did-start-navigation", (e) => { if (e.isMainFrame && !e.isSameDocument) { listening = false; speech.stop(); backends.noDrafts(); presence.chats([]); } });
+  mine.webContents.on("did-start-navigation", (e) => { if (e.isMainFrame && !e.isSameDocument) { listening = false; speech.stop(); backends.noDrafts(); presence.chats([]); phoneLink.hideCode(); } });
   mine.on("focus", () => presence.front(true));
   mine.on("blur", () => presence.front(false));
   mine.on("focus", () => void models.look()); // back from updating Claude Code or Codex, perhaps
@@ -243,6 +249,7 @@ function createWindow() {
     speech.stop();
     cloud.leave();
     presence.front(false); presence.chats([]);
+    phoneLink.hideCode();
     backends.noDrafts();
     preview.hideAll();
   });
@@ -322,6 +329,12 @@ function answerWindow() {
   handle("wallpaper", () => wallpaper());
   handle("installUpdate", () => updates.next());
   handle("inView", (ids) => presence.chats(ids));
+  handle("phoneLink.get", () => phoneLink.get());
+  handle("phoneLink.set", (on) => phoneLink.set(on));
+  handle("phoneLink.showCode", () => phoneLink.showCode());
+  handle("phoneLink.hideCode", () => phoneLink.hideCode());
+  handle("phoneLink.allow", (id, yes) => phoneLink.allow(id, yes === true));
+  handle("phoneLink.remove", (id) => phoneLink.remove(String(id)));
   handle("setNotifications", (mode) => notices.choose(mode));
   handle("openNotificationSettings", async () => { await shell.openExternal(`x-apple.systempreferences:com.apple.Notifications-Settings.extension?id=${APP_ID}`); notices.looked(); });
   handle("templates", () => TEMPLATES);
@@ -379,13 +392,13 @@ app.on("before-quit", (e) => {
 function windDown() {
   quitting = true;
   updates.stop();
-  const gone = presence.close();
+  const phones = phoneLink.close(), gone = presence.close();
   notices.close();
   preview.closeAll();
   speech.close();
   control.close();
   // The agents are given a moment to stop, so none is left running behind the app.
-  return Promise.race([Promise.allSettled([homes.mac.close(), gone.then(() => homes.cloud.close()), browser.keep(), avatars.close(), apps.close()]), new Promise((r) => setTimeout(r, 5000))]).catch(() => {}).then(() => {
+  return Promise.race([Promise.allSettled([phones, homes.mac.close(), gone.then(() => homes.cloud.close()), browser.keep(), avatars.close(), apps.close()]), new Promise((r) => setTimeout(r, 5000))]).catch(() => {}).then(() => {
     door.close();
     closed = true;
   });
@@ -452,6 +465,16 @@ void app.whenReady().then(() => {
   preview = createPreview({ electron: { WebContentsView, session }, window: () => win, openLink, cloud: apps.view, onPage: (id, page) => send("on:appPage", id, page) });
   homes = { mac: mac(), cloud: signingIn(cloud) };
   backends = createBackends({ ...homes, avatars, apps, preview, send, changed, pairs: { read: store.pairs, write: store.savePairs }, summaries });
+  phoneLink = createPhoneLink({
+    file: path.join(app.getPath("userData"), "phones"), secrets, name: () => macName, hosts: () => hostsOf(localName, os.networkInterfaces()),
+    state: () => ({ ...backends.state(), agents: agentStatus }), handlers: () => backends.handlers, told: (e) => cloud.naming(e?.message),
+    /** Its chat on both sides, as far as it is known here. */
+    chatOf(mate) {
+      const mine = engine.has(mate.id) ? mate.id : engine.mates().find((m) => inWindow(m.id) === mate.id)?.id, there = mine && mate.sides.includes("cloud") ? backends.cloudOf(mine) : null;
+      return [...(mine ? engine.chat(mine) : []), ...(there ? cloud.read(there).items : [])];
+    },
+    viewed: (ids) => presence.onPhone(ids), seen: (id) => presence.sees(id), changed: () => send("on:phoneLink", phoneLink.get()),
+  });
   // The window's own page may hear the person, for a call, and needs nothing else.
   session.defaultSession.setPermissionRequestHandler(windowMicrophone({ window: () => win, ask: () => (process.platform === "darwin" ? systemPreferences.askForMediaAccess("microphone") : true) }));
   answerWindow();
@@ -465,15 +488,17 @@ void app.whenReady().then(() => {
   try { apps.start(); } catch (e) { console.error(`[apps] start: ${e.message}`); }
   avatars.watch();
   updates.start();
+  void phoneLink.start().catch((e) => console.error(`[phone] start: ${e.name}`));
   powerMonitor.on("suspend", () => { presence.away("asleep", true); cloud.suspend(); });
   powerMonitor.on("lock-screen", () => presence.away("locked", true));
   powerMonitor.on("unlock-screen", () => presence.away("locked", false));
-  powerMonitor.on("resume", () => { presence.away("asleep", false); cloud.resume(); each("tick"); apps.tick(); updates.woke(); });
+  powerMonitor.on("resume", () => { presence.away("asleep", false); cloud.resume(); each("tick"); apps.tick(); updates.woke(); phoneLink.woke(); });
   setInterval(() => { if (watched()) void cloud.usage.get().catch(() => {}); }, USAGE_EVERY).unref(); // this Mac's plans are read by usage.cjs
   const waiting = early; early = null;
   waiting.forEach((url) => void openUrl(url));
   void checkAgents();
   execFile("/usr/sbin/scutil", ["--get", "ComputerName"], (error, said) => { if (!error && said.trim()) { macName = said.trim(); changed(); } });
+  execFile("/usr/sbin/scutil", ["--get", "LocalHostName"], (error, said) => { if (!error && said.trim()) localName = said.trim(); });
 }).catch((e) => {
   trouble.failed("the app could not start", e);
   dialog.showErrorBox("Mates could not start", "Open it again.");

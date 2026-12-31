@@ -4,7 +4,7 @@ import type { Doc, Id, TableNames } from "../../_generated/dataModel";
 import { internal } from "../../_generated/api";
 import { stillPays } from "../../billing/plans";
 import { authenticatedUser } from "../../lib/auth";
-import { EDITION_ACCOUNT_TABLES, deleteEditionRowsOf } from "../../editionData";
+import { EDITION_ACCOUNT_TABLES, deleteEditionRowsOf, onOwnServer } from "../../editionData";
 import { deleteAvatar } from "../../lib/mateAvatar";
 import { dropSubscriptionsOf } from "../../mates/dotSubscriptions";
 import { removeMateRecords } from "../../mates/index";
@@ -154,7 +154,10 @@ async function planFor(ctx: QueryCtx, user: Doc<"users">): Promise<Plan> {
       continue;
     }
     if (membership.status === "active" && membership.role === "owner" && !others.some((m) => m.role === "owner")) {
-      plan.blocked ??= `You're the only owner of ${org.name}. Make someone else an owner there first.`;
+      // An own server stays its first admin's: nobody else can be made its owner.
+      plan.blocked ??= (await onOwnServer(ctx))
+        ? "You set this server up. Remove everybody else first."
+        : `You're the only owner of ${org.name}. Make someone else an owner there first.`;
     }
     plan.leave.push(org);
   }

@@ -212,6 +212,15 @@ test("somebody here signs in by their verified email, and is known by the provid
   expect(accounts()).toHaveLength(1);
 });
 
+test("an app's sign-in page keeps its whole query through the provider, also when the first try is refused", async () => {
+  await on();
+  const page = `/sign-in/mac?app=iphone&challenge=${"c".repeat(43)}&state=${"s-_".repeat(8)}`;
+  expect(place(await signIn(`?return_to=${encodeURIComponent(page)}`))).toBe(page);
+  at = person("eve", "eve@acme.com");
+  const back = place(await signIn(`?return_to=${encodeURIComponent(page)}`));
+  expect(new URL(back, BASE).searchParams.get("return_to")).toBe(page);
+});
+
 test("an invited email comes in when the provider vouches for it, and nobody else does", async () => {
   await on();
   await invite("priya@acme.com", "admin");
@@ -240,7 +249,7 @@ test("an invitation's link lets in whoever holds it, whatever their email, once"
   await on();
   const { token } = await invite("priya@acme.com");
   at = person("priya", "priya@home.example", { email_verified: false });
-  expect(place(await signIn(`?join=${token}`))).toBe("/");
+  expect(place(await signIn(`?join=${token}`))).toBe("/join"); // where the iPhone app is offered
   expect(accounts()[1]).toMatchObject({ email: "priya@acme.com", providerSubject: "priya" });
   expect(place(await visit("provider", `?join=${token}`))).toBe(refused("invitation"));
   expect(place(await visit("provider", "?join=made-up"))).toBe(refused("invitation"));
@@ -249,7 +258,7 @@ test("an invitation's link lets in whoever holds it, whatever their email, once"
   const again = await invite("sam@acme.com");
   const [one, two] = [await visit("provider", `?join=${again.token}`), await visit("provider", `?join=${again.token}`)].map((r) => r.headers.get("location"));
   at = person("sam", undefined);
-  expect(place(await visit("return", signInThere(one)))).toBe("/");
+  expect(place(await visit("return", signInThere(one)))).toBe("/join");
   at = person("eve", undefined);
   expect(place(await visit("return", signInThere(two)))).toBe(refused("invitation"));
 });

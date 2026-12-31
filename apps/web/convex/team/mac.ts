@@ -5,15 +5,18 @@ import { authenticatedUser } from "../lib/auth";
 import { requireServerSecret } from "../lib/serverSecret";
 import { accountBySubject, activeSeat, hashOf, randomToken, startSession } from "../lib/signInAccounts";
 
-// Signing the Mac app in through the browser, as RFC 8252 has it: a code on a
-// loopback address, which only the app that asked can trade (PKCE).
+// Signing the Mac app or the iPhone app in through the browser, as RFC 8252
+// has it: a code on an address of the app's own, which only the app that
+// asked can trade (PKCE).
 //
-//   GET  /sign-in/mac?challenge=&port=&state=   the app opens it; signed out it shows the way in first
+//   GET  /sign-in/mac?challenge=&port=&state=         the Mac app opens it; signed out it shows the way in first
+//   GET  /sign-in/mac?app=iphone&challenge=&state=    the iPhone app opens it
 //   PUT  /api/session/mac { challenge }         the person let it in: { code }
-//   http://127.0.0.1:<port>/?code=&state=       where the page sends the one-time code
+//   http://127.0.0.1:<port>/?code=&state=       where the page sends the Mac's one-time code
+//   mates://signed-in?code=&state=              and the iPhone's
 //   POST /api/session/mac { code, verifier, device }   { session }
 
-/** The app is waiting for it on the same computer. */
+/** The app is waiting for it on the same device. */
 export const CODE_MS = 2 * 60_000;
 const HASH = /^[0-9a-f]{64}$/;
 /** SHA-256 in base64url, without padding: PKCE's S256. */
@@ -23,12 +26,12 @@ const challengeOf = async (verifier: string) =>
   btoa(String.fromCharCode(...new Uint8Array(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(verifier)))))
     .replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
 
-/** The signed-in person lets a Mac app in. `codeHash`: hashOf a code the web app made. */
+/** The signed-in person lets an app in. `codeHash`: hashOf a code the web app made. */
 export const allow = mutation({
   args: { codeHash: v.string(), challenge: v.string() },
   returns: v.null(),
   handler: async (ctx, { codeHash, challenge }) => {
-    if (!HASH.test(codeHash) || !CHALLENGE.test(challenge)) throw new ConvexError("That is not a sign-in of the Mac app.");
+    if (!HASH.test(codeHash) || !CHALLENGE.test(challenge)) throw new ConvexError("That is not a sign-in of an app.");
     const user = await authenticatedUser(ctx);
     const account = user.clerkId ? await accountBySubject(ctx, user.clerkId) : null;
     if (!account || !(await activeSeat(ctx, user._id))) throw new ConvexError("You are not on this server.");

@@ -1,5 +1,5 @@
 import { expect, test } from "bun:test";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { MASCOT_CHARACTERS, shapeOf } from "../apps/web/convex/lib/agentLooks.ts";
 import { IN_VIEW_MS, preview, register, turnForAgent, unregister } from "../apps/web/convex/mates/push.ts";
@@ -92,6 +92,37 @@ test("a mate that is a character sends its portrait, which the web app serves; a
   await turn(shape.ctx(null));
   expect(shape.pushes[0].from.image).toBe(`https://app.example/images/mascot-clips/${shapeOf({ _id: "mates:ea" })}/portrait-neutral.png`);
   delete process.env.NEXT_PUBLIC_BASE_APP_URL;
+});
+
+test("a server that keeps its mates' words sends none of them, nor where the picture is", async () => {
+  Object.assign(process.env, { PRIVATE_NOTIFICATIONS: "true", NEXT_PUBLIC_BASE_APP_URL: "https://app.example" });
+  try {
+    const { pushes, ctx } = world({ shape: MASCOT_CHARACTERS[0].id });
+    await turn(ctx(null), { text: "Your salary is 1234." });
+    await turn(ctx(null), { outcome: "failed", text: "No key for bank.test." });
+    expect(pushes.map(({ title, body, from }) => [title, body, from])).toEqual([
+      ["Melon", "Sent you a reply.", { sender: "mates:ea" }],
+      ["Melon", "Couldn't finish.", { sender: "mates:ea" }],
+    ]);
+    expect(JSON.stringify(pushes)).not.toMatch(/1234|bank|https?:/);
+    // Anything else leaves it as it was.
+    for (const off of ["", "false", "0", "no"]) {
+      process.env.PRIVATE_NOTIFICATIONS = off;
+      const open = world();
+      await turn(open.ctx(null));
+      expect(open.pushes[0].body).toBe("Done.");
+    }
+  } finally {
+    delete process.env.PRIVATE_NOTIFICATIONS;
+    delete process.env.NEXT_PUBLIC_BASE_APP_URL;
+  }
+});
+
+test("every notification says what it is without a mate's words", () => {
+  const web = join(import.meta.dir, "../apps/web/convex");
+  const calls = [...new Bun.Glob("**/*.ts").scanSync(web)].flatMap((file) => [...readFileSync(join(web, file), "utf8").matchAll(/await pushToUser\(ctx,[\s\S]*?\n +\}\);/g)].map(([call]) => call));
+  expect(calls.length).toBeGreaterThanOrEqual(3);
+  for (const call of calls) expect(/plain: (.*),\n/.exec(call)?.[1]).toMatch(/^("[^"$]*"|outcome === "failed" \? "[^"]*" : REPLIED)$/);
 });
 
 test("no push while the chat is in view, and one again once the heartbeat is stale", async () => {

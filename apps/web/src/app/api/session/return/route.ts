@@ -1,7 +1,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 import { api } from "../../../../../convex/_generated/api";
+import { appBaseUrl } from "@/lib/mates/mcp-oauth-cookie";
 import { convex, secret } from "@/lib/mcp/tasks";
 import { setSession } from "@/lib/owner-sign-in/cookie";
+import { joinedPath } from "@/lib/owner-sign-in/iphone";
 import { NoProvider, beganHere, dropFlow, pageHere, refusedPage, whoCameBack, whyNot, type Person } from "@/lib/owner-sign-in/provider";
 
 // Where the provider sends everybody back: people who sign in, people with an
@@ -57,7 +59,7 @@ async function cameBack(req: NextRequest, state: string, params: URLSearchParams
   }
   const entered = await convex().action(api.team.provider.finish, { secret: secret(), person, linkId, device: "Browser" });
   if ("refused" in entered) return back(entered.refused, next);
-  const response = NextResponse.redirect(pageHere(next ?? "/"), { headers: NO_STORE });
+  const response = NextResponse.redirect(pageHere(next ?? (purpose === "join" ? joinedPath(appBaseUrl()) : "/")), { headers: NO_STORE });
   setSession(response, req, entered.session);
   return response;
 }

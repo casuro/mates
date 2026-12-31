@@ -30,6 +30,8 @@ export const IN_VIEW_MS = 150_000;
 
 /** As much of a reply as a notification shows. */
 const PREVIEW_MAX = 140;
+/** What a reply with no words to show says. */
+const REPLIED = "Sent you a reply.";
 
 const EXPO_SEND = "https://exp.host/--/api/v2/push/send";
 const EXPO_RECEIPTS = "https://exp.host/--/api/v2/push/getReceipts";
@@ -100,18 +102,34 @@ export async function mateImage(ctx: MutationCtx, mate: Doc<"mates">): Promise<s
 /** What a notification opens when tapped: the account, then the chat or the channel in it. */
 type Opens = { accountId: Id<"organizations">; mateId?: Id<"mates">; channelId?: Id<"mateChannels"> };
 
-/** Notify a person's phones; nothing is scheduled for someone with none. */
+/**
+ * Whether a server keeps its mates' words to itself (PRIVATE_NOTIFICATIONS,
+ * SELF_HOSTING.md): a notification passes through Expo and Apple on its way.
+ */
+const wordsStayHere = () => /^(1|true|yes|on)$/i.test(process.env.PRIVATE_NOTIFICATIONS?.trim() ?? "");
+
+/**
+ * Notify a person's phones; nothing is scheduled for someone with none.
+ * `plain` is sent in place of `body` when the words stay here, and then no
+ * picture's address either: what is left is the mate's name and what to open.
+ */
 export async function pushToUser(
   ctx: MutationCtx,
   userId: Id<"users">,
-  notification: { title: string; body: string; opens: Opens; from?: { sender: string; image?: string } },
+  { plain, body, from, ...rest }: { title: string; body: string; plain: string; opens: Opens; from?: { sender: string; image?: string } },
 ): Promise<void> {
   const device = await ctx.db
     .query("pushDevices")
     .withIndex("by_user", (q) => q.eq("userId", userId))
     .first();
   if (!device) return;
-  await ctx.scheduler.runAfter(0, internal.mates.push.deliver, { userId, ...notification });
+  const quiet = wordsStayHere();
+  await ctx.scheduler.runAfter(0, internal.mates.push.deliver, {
+    userId,
+    ...rest,
+    body: quiet ? plain : body,
+    from: quiet && from ? { sender: from.sender } : from,
+  });
 }
 
 /** Whether a reply from this mate needs no push: its chat is in view on a page or the phone. */
@@ -138,7 +156,8 @@ export const turnForAgent = mutation({
     const words = preview(text);
     await pushToUser(ctx, mate.ownerId, {
       title: mate.name,
-      body: outcome === "failed" ? `Couldn't finish${words ? `: ${words}` : "."}` : words || "Sent you a reply.",
+      body: outcome === "failed" ? `Couldn't finish${words ? `: ${words}` : "."}` : words || REPLIED,
+      plain: outcome === "failed" ? "Couldn't finish." : REPLIED,
       opens: { accountId: mate.organizationId, mateId: mate._id },
       from: { sender: mate._id, image: await mateImage(ctx, mate) },
     });

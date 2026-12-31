@@ -1,20 +1,20 @@
-import { useEffect } from "react";
-import { ClerkProvider, useAuth } from "@clerk/expo";
-import { tokenCache } from "@clerk/expo/token-cache";
+import { useEffect, useState, type ReactElement } from "react";
 // One weight at a time: the package's root bundles all twelve files.
 import { FunnelSans_400Regular } from "@expo-google-fonts/funnel-sans/400Regular";
 import { FunnelSans_500Medium } from "@expo-google-fonts/funnel-sans/500Medium";
 import { FunnelSans_600SemiBold } from "@expo-google-fonts/funnel-sans/600SemiBold";
-import { ConvexProviderWithClerk } from "convex/react-clerk";
 import { SchibstedGrotesk_500Medium } from "@expo-google-fonts/schibsted-grotesk/500Medium";
 import { useFonts } from "expo-font";
 import { DarkTheme, DefaultTheme, Stack, ThemeProvider } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
 import { LogBox, useColorScheme } from "react-native";
-import { convex } from "@/lib/convex";
-import { env } from "@/lib/env";
+import { useAuth } from "@/lib/auth";
+import { CloudAuth } from "@/lib/cloud-auth";
+import { useConnection } from "@/lib/connection";
+import "@/lib/leaving";
 import { useTheme } from "@/lib/theme";
+import { MacProvider } from "@/mac/provider";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -32,15 +32,30 @@ LogBox.ignoreLogs([
   "Sending `onAnimatedValueUpdate` with no listeners registered",
 ]);
 
-// Signed in, the app; signed out, the sign-in screen. The splash stays up
-// until Clerk has read its saved session and the typeface is loaded, so
-// neither screen flashes before the other.
+/** The Mac's chats need its connection around them; the other screens do without. */
+function layoutOf({ route, children }: { route: { name: string }; children: ReactElement }) {
+  return route.name === "on-mac" ? <MacProvider>{children}</MacProvider> : children;
+}
+
+// Where the phone is connected (lib/connection.ts) picks what is on screen:
+// the app of the person signed in to Mates Cloud or to a server, the app of
+// a Mac, or the first screen, which asks where. The splash stays up until
+// that is known and the typeface is loaded, so none flashes before another.
+// The ways to connect are open whatever it is: a link may arrive any time,
+// and they ask before they leave a place. The navigator itself stays, and
+// only its screens change; what is under a guard that closes is swapped for
+// the screen that is open now.
 function Screens() {
-  const { isLoaded, isSignedIn } = useAuth();
+  const { loaded, connection } = useConnection();
+  const auth = useAuth();
   const [fontsReady] = useFonts({ FunnelSans_400Regular, FunnelSans_500Medium, FunnelSans_600SemiBold, SchibstedGrotesk_500Medium });
   const theme = useTheme();
   const scheme = useColorScheme();
-  const ready = isLoaded && fontsReady;
+  // Once shown, the screens stay: a sign-in that is not known for a moment
+  // later on must not take the navigator away.
+  const [ready, setReady] = useState(false);
+  if (!ready && loaded && auth.loaded && fontsReady) setReady(true);
+  const home = connection?.kind === "mac" ? "on-mac" : auth.person ? "(app)" : "sign-in";
 
   useEffect(() => {
     if (ready) void SplashScreen.hideAsync();
@@ -63,13 +78,18 @@ function Screens() {
   };
   return (
     <ThemeProvider value={navigation}>
-      <Stack screenOptions={{ headerShown: false }}>
-        <Stack.Protected guard={Boolean(isSignedIn)}>
+      <Stack screenOptions={{ headerShown: false }} screenLayout={layoutOf}>
+        <Stack.Protected guard={home === "(app)"} redirectTo={{ name: home }}>
           <Stack.Screen name="(app)" />
         </Stack.Protected>
-        <Stack.Protected guard={!isSignedIn}>
+        <Stack.Protected guard={home === "on-mac"} redirectTo={{ name: home }}>
+          <Stack.Screen name="on-mac" />
+        </Stack.Protected>
+        <Stack.Protected guard={home === "sign-in"} redirectTo={{ name: home }}>
           <Stack.Screen name="sign-in" />
         </Stack.Protected>
+        <Stack.Screen name="use-server" />
+        <Stack.Screen name="connect-mac" />
       </Stack>
     </ThemeProvider>
   );
@@ -77,11 +97,10 @@ function Screens() {
 
 export default function RootLayout() {
   return (
-    <ClerkProvider publishableKey={env.clerkPublishableKey} tokenCache={tokenCache}>
-      <ConvexProviderWithClerk client={convex} useAuth={useAuth}>
-        <StatusBar style="auto" />
-        <Screens />
-      </ConvexProviderWithClerk>
-    </ClerkProvider>
+    <>
+      <CloudAuth />
+      <StatusBar style="auto" />
+      <Screens />
+    </>
   );
 }

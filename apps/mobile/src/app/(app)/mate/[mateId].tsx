@@ -49,7 +49,7 @@ import {
 import { useMacItems } from "@/lib/use-mac-items";
 import { useMateConversation } from "@/lib/mate-conversation";
 import { MateSheet } from "@/components/chat/mate-sheet";
-import { setChatInView } from "@/lib/push";
+import { setChatInView } from "@/lib/chat-in-view";
 import { useAccount } from "@/lib/session";
 import { font, radius, space, useTheme } from "@/lib/theme";
 import { threadRows, type ThreadRow } from "@/lib/thread-rows";
