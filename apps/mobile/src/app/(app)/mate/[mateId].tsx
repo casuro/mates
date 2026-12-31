@@ -14,6 +14,8 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useAction, useMutation, useQuery } from "convex/react";
 import { randomUUID } from "expo-crypto";
 import { Stack, useFocusEffect, useLocalSearchParams, useRouter } from "expo-router";
+import { ChatApprovals } from "@/components/approvals/chat-approvals";
+import { approvalsHere } from "@/components/approvals/request";
 import { withoutSpoken } from "@/components/chat/call-rows";
 import { Composer, Notice } from "@/components/chat/composer";
 import { ComputerPreview, ComputerSheet, useMateComputer } from "@/components/chat/mate-computer";
@@ -140,6 +142,9 @@ function Chat({ mate }: { mate: Doc<"mates"> }) {
   const conversation = useMateConversation(mate._id, account._id);
   // Whether a send would be refused for credits (mates.index.spendStanding).
   const standing = useQuery(api.mates.index.spendStanding, { mateId: mate._id });
+  // What it waits on its owner for, answered above the message box.
+  const pending = useQuery(api.mates.approvals.pendingForOwner, { organizationId: mate.organizationId });
+  const requests = useMemo(() => approvalsHere(pending, mate._id), [pending, mate._id]);
   // What an edition asks of a new person (components/verify-phone.tsx): while
   // it does, the chat offers that in place of "Out of credits".
   const phoneAsk = usePhoneAsk();
@@ -388,7 +393,8 @@ function Chat({ mate }: { mate: Doc<"mates"> }) {
             <MateMascot id={mate._id} name={mate.name} shape={mate.shape} size={88} />
             <Text style={[styles.welcome, { color: theme.ink }]}>Tell {mate.name} what to do</Text>
             <View style={styles.suggestions}>
-              {SUGGESTIONS.map((suggestion) => (
+              {/* No room for both on a small phone. */}
+              {(requests.length ? [] : SUGGESTIONS).map((suggestion) => (
                 <Pressable
                   key={suggestion}
                   accessibilityRole="button"
@@ -426,6 +432,7 @@ function Chat({ mate }: { mate: Doc<"mates"> }) {
             </Notice>
           ) : null}
           {sendError ? <Notice tone="danger">{sendError}. Try again.</Notice> : null}
+          <ChatApprovals requests={requests} compact={keyboardUp} />
           <Composer
             mate={mate}
             model={{ name: modelName, provider: modelProvider, auto }}

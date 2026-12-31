@@ -15,11 +15,14 @@ import { useMutation, useQuery } from "convex/react";
 import { Stack, useLocalSearchParams } from "expo-router";
 // One icon at a time; the types for this path come from tsconfig.json.
 import { ArrowUpIcon } from "phosphor-react-native/src/icons/ArrowUp";
+import { CaretDownIcon } from "phosphor-react-native/src/icons/CaretDown";
 import { HeaderFade } from "@/components/header-fade";
 import { MatesMark } from "@/components/mates-mark";
 import { Notice } from "@/components/chat/composer";
 import { Markdown } from "@/components/chat/markdown";
 import { MentionText } from "@/components/chat/mention-text";
+import { Button } from "@/components/button";
+import { ChannelSheet } from "@/components/channels/channel-sheet";
 import { Face } from "@/components/face";
 import { MateMascot } from "@/components/mate-mascot";
 import { scopeName, useWho, type Channel, type ChannelEvent, type Who } from "@/lib/channels";
@@ -36,8 +39,10 @@ import {
 } from "@/lib/mate-chat";
 import { mateInk } from "@/lib/mate-look";
 import { insertMention, mentionMatches, mentionQuery } from "@/lib/mentions";
+import { refusalOf } from "@/lib/refusal";
 import { useAccount } from "@/lib/session";
 import { font, space, useTheme, type Theme } from "@/lib/theme";
+import { useArrived } from "@/lib/use-done";
 import { useEndPinned } from "@/lib/use-end-pinned";
 import { threadWhen } from "@/lib/when";
 
@@ -381,16 +386,92 @@ function OpenChannel({ channel }: { channel: Channel }) {
   );
 }
 
+/** A public channel the person is not in: only its members read it. */
+function JoinChannel({ channel }: { channel: Channel }) {
+  const theme = useTheme();
+  const join = useMutation(api.mates.channels.join);
+  const [joining, setJoining] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  return (
+    <View style={[styles.center, { backgroundColor: theme.background }]}>
+      <Text style={[styles.goneTitle, { color: theme.ink }]}>{channelName(channel)}</Text>
+      {channel.purpose ? <Text style={[styles.goneBody, { color: theme.inkSoft }]}>{channel.purpose}</Text> : null}
+      {error ? (
+        <Text accessibilityRole="alert" style={[styles.goneBody, { color: theme.danger }]}>
+          {error}
+        </Text>
+      ) : null}
+      <View style={styles.join}>
+        <Button
+          label="Join channel"
+          busy={joining}
+          onPress={() => {
+            setJoining(true);
+            setError(null);
+            join({ channelId: channel._id })
+              .catch((cause: unknown) => setError(refusalOf(cause, "Could not join")))
+              .finally(() => setJoining(false));
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
 export default function ChannelScreen() {
   const theme = useTheme();
   const account = useAccount();
   const { channelId } = useLocalSearchParams<{ channelId: string }>();
   const channels = useQuery(api.mates.channels.list, { organizationId: account._id });
-  const channel = channels?.find((c) => c._id === (channelId as Id<"mateChannels">));
+  const live = channels?.find((c) => c._id === (channelId as Id<"mateChannels">));
+  const [card, setCard] = useState(false);
+  // The channel as it was when the person left or deleted it: its sheet has
+  // something to close over, and "not found" never shows on the way home.
+  const [going, setGoing] = useState<Channel | null>(null);
+  const channel = live?.member ? live : (going ?? live);
+  const title = channel ? channelName(channel) : "";
+  const goHome = useArrived();
+  const leaving = async (work: Promise<unknown>) => {
+    setGoing(channel ?? null);
+    try {
+      await work;
+    } catch (error) {
+      setGoing(null);
+      throw error;
+    }
+    setCard(false);
+    goHome();
+  };
   return (
     <>
-      <Stack.Screen options={{ title: channel ? channelName(channel) : "" }} />
-      {channel ? (
+      <Stack.Screen
+        options={{
+          title,
+          headerTitle: channel?.member
+            ? () => (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`${title}, members and settings`}
+                  hitSlop={8}
+                  onPress={() => setCard(true)}
+                  style={({ pressed }) => [styles.headerName, pressed && { opacity: 0.6 }]}>
+                  <Text numberOfLines={1} maxFontSizeMultiplier={1.3} style={[styles.headerLabel, { color: theme.ink }]}>
+                    {title}
+                  </Text>
+                  <CaretDownIcon size={12} color={theme.inkSoft} weight="bold" />
+                </Pressable>
+              )
+            : undefined,
+        }}
+      />
+      {channel?.member ? <ChannelSheet key={channel._id} channel={channel} open={card} gone={!live?.member} onClose={() => setCard(false)} onGoing={leaving} /> : null}
+      {going && !live?.member ? (
+        <View style={[styles.center, { backgroundColor: theme.background }]}>
+          <ActivityIndicator color={theme.inkFaint} />
+        </View>
+      ) : channel && !channel.member ? (
+        <JoinChannel channel={channel} />
+      ) : channel ? (
         <OpenChannel key={channel._id} channel={channel} />
       ) : (
         <View style={[styles.center, { backgroundColor: theme.background }]}>
@@ -442,6 +523,9 @@ const styles = StyleSheet.create({
   inputEmpty: { height: 0 },
   input: { flex: 1, fontFamily: font.regular, fontSize: 16, lineHeight: 23, minHeight: 34, maxHeight: 148, paddingTop: 5, paddingBottom: 5 },
   send: { width: 32, height: 32, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+  headerName: { minHeight: 44, maxWidth: 220, flexDirection: "row", alignItems: "center", gap: 6 },
+  headerLabel: { flexShrink: 1, fontFamily: font.medium, fontSize: 17 },
+  join: { marginTop: space.lg },
   goneTitle: { fontFamily: font.medium, fontSize: 17 },
   goneBody: { fontFamily: font.regular, fontSize: 14, textAlign: "center" },
 });

@@ -1,10 +1,12 @@
 import { useState } from "react";
-import { ActivityIndicator, Alert, Image, Linking, Modal, Pressable, ScrollView, StyleSheet, Text, View } from "react-native";
+import { ActivityIndicator, Alert, Image, Linking, Pressable, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQuery } from "convex/react";
 // One icon at a time; the types for these paths come from tsconfig.json.
 import { PhoneIncomingIcon } from "phosphor-react-native/src/icons/PhoneIncoming";
 import { PhoneOutgoingIcon } from "phosphor-react-native/src/icons/PhoneOutgoing";
 import { Button } from "@/components/button";
+import { RoutineList, RoutinesEntry, useMateRoutines } from "@/components/chat/mate-routines";
+import { Sheet } from "@/components/models/sheet";
 import { api, type Doc } from "@/lib/convex";
 import { env } from "@/lib/env";
 import { CHARACTER_PORTRAITS } from "@/lib/mascot-characters";
@@ -15,7 +17,8 @@ import { listWhen } from "@/lib/when";
 
 // A mate's card, from its name in the chat's header: the mate on the phone,
 // its number and the last few calls on it (the web's Phone tab,
-// components/mates/mate-phone.tsx, in brief), and the way to delete it.
+// components/mates/mate-phone.tsx, in brief), its routines, which open in
+// the same sheet (mate-routines.tsx), and the way to delete it.
 //
 // A number is bought on the web: it is billed monthly through the
 // account's plan there, and the app sells nothing (App Store guideline
@@ -44,6 +47,12 @@ export function MateSheet({
   const calls = useQuery(api.mates.phone.calls, open && line ? { mateId: mate._id, limit: CALLS } : "skip");
   const remove = useMutation(api.mates.index.remove);
   const [deleting, setDeleting] = useState(false);
+  const routines = useMateRoutines(mate._id, open);
+  const [listing, setListing] = useState(false);
+  const close = () => {
+    setListing(false);
+    onClose();
+  };
 
   const askToDelete = () => {
     Alert.alert(
@@ -70,14 +79,11 @@ export function MateSheet({
   };
 
   return (
-    <Modal visible={open} animationType="slide" presentationStyle="pageSheet" onRequestClose={onClose}>
-      <View style={[styles.sheet, { backgroundColor: theme.background }]}>
-        <View style={styles.head}>
-          <Pressable accessibilityRole="button" hitSlop={10} onPress={onClose} style={styles.done}>
-            <Text style={[styles.doneLabel, { color: theme.ink }]}>Done</Text>
-          </Pressable>
-        </View>
-        <ScrollView contentContainerStyle={styles.body}>
+    <Sheet open={open} title={listing ? "Routines" : ""} onClose={close} onBack={listing ? () => setListing(false) : undefined}>
+      {listing ? (
+        <RoutineList routines={routines} mateName={mate.name} />
+      ) : (
+        <>
           <View style={styles.who}>
             <Image source={CHARACTER_PORTRAITS[mateCharacter(mate._id, mate.shape)].phone} style={styles.portrait} accessibilityIgnoresInvertColors />
             <Text style={[styles.name, { color: theme.ink }]}>{mate.name}</Text>
@@ -115,6 +121,8 @@ export function MateSheet({
               <Text style={[styles.note, { color: theme.inkFaint }]}>Opens Mates on the web.</Text>
             </View>
           ) : null}
+
+          <RoutinesEntry routines={routines} mateName={mate.name} onOpen={() => setListing(true)} />
 
           {line ? (
             <>
@@ -162,18 +170,13 @@ export function MateSheet({
             style={({ pressed }) => [styles.delete, { backgroundColor: pressed ? theme.mutedPressed : theme.muted }]}>
             {deleting ? <ActivityIndicator color={theme.danger} /> : <Text style={[styles.deleteLabel, { color: theme.danger }]}>Delete mate</Text>}
           </Pressable>
-        </ScrollView>
-      </View>
-    </Modal>
+        </>
+      )}
+    </Sheet>
   );
 }
 
 const styles = StyleSheet.create({
-  sheet: { flex: 1 },
-  head: { height: 56 },
-  done: { position: "absolute", right: space.lg, top: 6, height: 44, justifyContent: "center" },
-  doneLabel: { fontFamily: font.medium, fontSize: 16 },
-  body: { padding: space.page, paddingBottom: 48 },
   who: { alignItems: "center", gap: space.xs },
   portrait: { width: 148, height: 148, marginBottom: space.sm },
   name: { fontFamily: font.semibold, fontSize: 22, lineHeight: 28, textAlign: "center" },

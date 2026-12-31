@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
+import { ActionSheetIOS, FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQuery } from "convex/react";
 import { Stack, useRouter } from "expo-router";
@@ -7,12 +7,15 @@ import { Stack, useRouter } from "expo-router";
 import { BellIcon } from "phosphor-react-native/src/icons/Bell";
 import { PlusIcon } from "phosphor-react-native/src/icons/Plus";
 import { UserIcon } from "phosphor-react-native/src/icons/User";
+import { WaitingOnYou } from "@/components/approvals/approval-row";
+import { useApprovals, useWaiting } from "@/components/approvals/use-approvals";
 import { MatesWordmark } from "@/components/mates-wordmark";
 import { MemberStack } from "@/components/face";
 import { Glass } from "@/components/glass";
 import { HomeCards } from "@/components/home/home-cards";
 import { MateMascot } from "@/components/mate-mascot";
 import { VerifyPhoneEntry } from "@/components/verify-phone";
+import { toJoin } from "@/lib/channel-rules";
 import type { Channel } from "@/lib/channels";
 import { api, type Doc } from "@/lib/convex";
 import { channelName } from "@/lib/mate-chat";
@@ -39,11 +42,12 @@ function MateRow({ mate }: { mate: Doc<"mates"> }) {
   const theme = useTheme();
   const router = useRouter();
   const purpose = purposeOf(mate.instructions);
+  const waiting = useWaiting(mate._id);
   const when = mate.lastMessageAt ? listWhen(mate.lastMessageAt) : "";
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={[mate.name, purpose, when].filter(Boolean).join(". ")}
+      accessibilityLabel={[mate.name, waiting ? "Waiting on you" : "", purpose, when].filter(Boolean).join(". ")}
       onPress={() => router.push({ pathname: "/mate/[mateId]", params: { mateId: mate._id } })}
       style={({ pressed }) => [styles.row, pressed && { backgroundColor: theme.muted }]}>
       <MateMascot id={mate._id} name={mate.name} shape={mate.shape} size={52} />
@@ -54,7 +58,9 @@ function MateRow({ mate }: { mate: Doc<"mates"> }) {
           </Text>
           {when ? <Text style={[styles.when, { color: theme.inkFaint }]}>{when}</Text> : null}
         </View>
-        {purpose ? (
+        {waiting ? (
+          <WaitingOnYou />
+        ) : purpose ? (
           <Text numberOfLines={1} style={[styles.purpose, { color: theme.inkSoft }]}>
             {purpose}
           </Text>
@@ -104,7 +110,7 @@ function ChannelRow({ channel }: { channel: Channel }) {
 
 // The header's two buttons, each an icon on the glass circle the system
 // gives a header item: the profile icon, which opens the owner's account,
-// and the bell, with how many of their mates' notices are unread.
+// and the bell, with how many of their mates' notices are unread and requests wait.
 function AccountButton() {
   const theme = useTheme();
   const router = useRouter();
@@ -140,7 +146,7 @@ function NotificationsButton({ unread }: { unread: number }) {
   );
 }
 
-// The home screen's one action, a new mate, floating over the list on glass
+// The home screen's one button, for a new mate or channel, floating over the list on glass
 // as the header's buttons do.
 function FloatingButton({ label, onPress, children }: { label: string; onPress(): void; children: ReactNode }) {
   return (
@@ -159,11 +165,25 @@ export default function Mates() {
   const account = useAccount();
   const mates = useQuery(api.mates.index.list, { organizationId: account._id });
   const notices = useQuery(api.mates.channels.notifiesForOwner, { organizationId: account._id });
-  const unread = notices?.length ?? 0;
+  const approvals = useApprovals();
+  const unread = (notices?.length ?? 0) + (approvals?.length ?? 0);
   // The channels the person is in or watches; a public one they have not
   // joined is not listed, as on the web's sidebar.
   const channels = useQuery(api.mates.channels.list, { organizationId: account._id });
   const mine = (channels ?? []).filter((channel) => channel.member);
+  const joinable = toJoin(channels ?? []).length > 0;
+
+  const add = () => {
+    const ways = [
+      { label: "New mate", go: () => router.push("/new-mate") },
+      { label: "New channel", go: () => router.push("/new-channel") },
+      ...(joinable ? [{ label: "Join a channel", go: () => router.push("/join-channel") }] : []),
+    ];
+    ActionSheetIOS.showActionSheetWithOptions(
+      { options: [...ways.map((way) => way.label), "Cancel"], cancelButtonIndex: ways.length },
+      (index) => ways[index]?.go(),
+    );
+  };
 
   return (
     <>
@@ -222,7 +242,7 @@ export default function Mates() {
         }
       />
       <View pointerEvents="box-none" style={[styles.actions, { bottom: Math.max(insets.bottom, space.lg) }]}>
-        <FloatingButton label="New mate" onPress={() => router.push("/new-mate")}>
+        <FloatingButton label="New mate or channel" onPress={add}>
           <PlusIcon size={24} color={theme.ink} weight="bold" />
         </FloatingButton>
       </View>

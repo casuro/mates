@@ -1,10 +1,11 @@
-import { useCallback, useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import * as Application from "expo-application";
 import Constants from "expo-constants";
 import * as Device from "expo-device";
 import * as Notifications from "expo-notifications";
-import { useRouter } from "expo-router";
+import { usePathname, useRouter } from "expo-router";
 import { useMutation } from "convex/react";
+import { mateToOpen } from "@/components/approvals/request";
 import { api, currentConvex, type Id } from "./convex";
 import "./chat-in-view";
 import { useSession } from "./session";
@@ -77,6 +78,11 @@ export function usePush(): void {
   const router = useRouter();
   const session = useSession();
   const enable = useEnablePush();
+  const pathname = usePathname();
+  const here = useRef(pathname);
+  useEffect(() => {
+    here.current = pathname;
+  }, [pathname]);
   const selectAccount = session.status === "ready" ? session.selectAccount : null;
   const accountId = session.status === "ready" ? session.account._id : null;
 
@@ -89,12 +95,15 @@ export function usePush(): void {
     if (!selectAccount) return;
     const open = (response: Notifications.NotificationResponse | null) => {
       const data = response?.notification.request.content.data as
-        | { accountId?: string; mateId?: string; channelId?: string }
+        | { accountId?: string; mateId?: string; channelId?: string; sender?: string }
         | undefined;
       if (!data) return;
       if (data.accountId && data.accountId !== accountId) selectAccount(data.accountId as Id<"organizations">);
-      if (data.mateId) router.push({ pathname: "/mate/[mateId]", params: { mateId: data.mateId } });
-      else if (data.channelId) router.push({ pathname: "/channel/[channelId]", params: { channelId: data.channelId } });
+      const mateId = mateToOpen(data);
+      if (mateId) {
+        // Already there: a second copy of the chat would only be in the way back.
+        if (here.current !== `/mate/${mateId}`) router.push({ pathname: "/mate/[mateId]", params: { mateId } });
+      } else if (data.channelId) router.push({ pathname: "/channel/[channelId]", params: { channelId: data.channelId } });
     };
     // The tap that opened the app, then any while it runs.
     const opened = Notifications.getLastNotificationResponse();

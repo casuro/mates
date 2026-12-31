@@ -70,6 +70,8 @@ function Screens({ reconnect }: { reconnect(): void }) {
       <Stack.Screen name="models" options={{ title: "Models", headerBackButtonDisplayMode: "minimal" }} />
       <Stack.Screen name="notifications" options={{ title: "Notifications", headerBackButtonDisplayMode: "minimal" }} />
       <Stack.Screen name="new-mate" options={{ title: "New mate", headerBackButtonDisplayMode: "minimal" }} />
+      <Stack.Screen name="new-channel" options={{ title: "New channel", headerBackButtonDisplayMode: "minimal" }} />
+      <Stack.Screen name="join-channel" options={{ title: "Join a channel", headerBackButtonDisplayMode: "minimal" }} />
       <Stack.Screen
         name="apps"
         // The apps' pictures are any colour: under the soft edge a bright one takes the title with it.
@@ -80,6 +82,11 @@ function Screens({ reconnect }: { reconnect(): void }) {
           scrollEdgeEffects: { top: "hidden" },
         }}
       />
+      <Stack.Screen name="projects" options={{ title: "Projects", headerBackButtonDisplayMode: "minimal" }} />
+      <Stack.Screen name="project/[projectId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
+      <Stack.Screen name="card/[cardId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
+      <Stack.Screen name="new-project" options={{ title: "New project", headerBackButtonDisplayMode: "minimal" }} />
+      <Stack.Screen name="new-card" options={{ title: "New card", headerBackButtonDisplayMode: "minimal" }} />
       <Stack.Screen name="plugins" options={{ title: "Plugins", headerBackButtonDisplayMode: "minimal" }} />
     </Stack>
   );
