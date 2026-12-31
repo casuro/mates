@@ -37,8 +37,6 @@ export default function SignIn() {
   const { connection } = useConnection();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  // Still connected, and signed out by the server: the way back in comes first.
-  const own = connection?.kind === "server" ? connection : null;
 
   const signIn = async () => {
     setBusy(true);
@@ -54,18 +52,12 @@ export default function SignIn() {
     }
   };
 
-  const toServer = { label: "Use my own server", go: () => router.push("/use-server") };
+  // Signed out by a server of somebody's own: its address is filled in there, and this screen stays the same.
+  const url = connection?.kind === "server" ? connection.appUrl : undefined;
+  const toServer = { label: "Use my own server", go: () => router.push({ pathname: "/use-server", params: url ? { url } : {} }) };
   const toMac = { label: "Connect to my Mac", go: () => router.push("/connect-mac") };
-  const main = own
-    ? { label: `Sign in to ${own.name}`, go: () => router.push({ pathname: "/use-server", params: { url: own.appUrl } }) }
-    : CLOUD
-      ? { label: "Sign in", go: () => void signIn() }
-      : toServer;
-  const others = [
-    ...(own && CLOUD ? [{ label: "Use Mates Cloud", go: () => void signIn() }] : []),
-    ...(own ? [{ ...toServer, label: "Use another server" }] : CLOUD ? [toServer] : []),
-    toMac,
-  ];
+  const main = CLOUD ? { label: "Sign in", go: () => void signIn() } : toServer;
+  const others = CLOUD ? [toServer, toMac] : [toMac];
   const pages = [
     { label: "Terms of Service", url: TERMS_URL },
     { label: "Privacy Policy", url: PRIVACY_URL },
