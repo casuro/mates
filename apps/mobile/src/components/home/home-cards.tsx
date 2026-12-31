@@ -5,6 +5,7 @@ import type { Icon } from "phosphor-react-native";
 // One icon at a time; the types for these paths come from tsconfig.json.
 import { PuzzlePieceIcon } from "phosphor-react-native/src/icons/PuzzlePiece";
 import { SquaresFourIcon } from "phosphor-react-native/src/icons/SquaresFour";
+import { useOwnServer } from "@/lib/connection";
 import { api } from "@/lib/convex";
 import { useAccount } from "@/lib/session";
 import { font, space, useTheme } from "@/lib/theme";
@@ -17,6 +18,8 @@ interface HomeCard {
   label: string;
   href: Href;
   icon: Icon;
+  /** There, and not to be opened. */
+  off?: boolean;
 }
 
 const APPS: HomeCard = { label: "Apps", href: "/apps", icon: SquaresFourIcon };
@@ -28,19 +31,27 @@ const CARD_WIDTH = 128;
 function Card({ card, alone }: { card: HomeCard; alone: boolean }) {
   const theme = useTheme();
   const router = useRouter();
-  const { icon: CardIcon, label } = card;
+  const { icon: CardIcon, label, off } = card;
   return (
     <Pressable
       accessibilityRole="button"
-      accessibilityLabel={label}
+      accessibilityLabel={off ? `${label}, not available` : label}
+      disabled={off}
       onPress={() => router.push(card.href)}
       style={({ pressed }) => [
         styles.card,
         alone ? styles.alone : styles.stacked,
         { backgroundColor: pressed ? theme.mutedPressed : theme.muted },
       ]}>
-      <CardIcon size={alone ? 20 : 24} color={theme.ink} />
-      <Text numberOfLines={1} maxFontSizeMultiplier={2} style={[styles.label, alone && styles.aloneLabel, { color: theme.ink }]}>
+      <View style={styles.top}>
+        <CardIcon size={alone ? 20 : 24} color={off ? theme.inkFaint : theme.ink} />
+        {off ? (
+          <Text numberOfLines={1} maxFontSizeMultiplier={1.4} style={[styles.off, { color: theme.inkSoft }]}>
+            Not available
+          </Text>
+        ) : null}
+      </View>
+      <Text numberOfLines={1} maxFontSizeMultiplier={2} style={[styles.label, alone && styles.aloneLabel, { color: off ? theme.inkFaint : theme.ink }]}>
         {label}
       </Text>
     </Pressable>
@@ -52,7 +63,9 @@ export function HomeCards() {
   const account = useAccount();
   // Not every account has Apps; undefined while that is being asked.
   const hasApps = useQuery(api.microApps.flag.enabled, { organizationId: account._id });
-  const cards = hasApps ? [APPS, PLUGINS] : [PLUGINS];
+  // A server of somebody's own cannot build them yet (SELF_HOSTING.md): there the card says so.
+  const own = useOwnServer();
+  const cards = hasApps ? [APPS, PLUGINS] : own ? [{ ...APPS, off: true }, PLUGINS] : [PLUGINS];
   return (
     <ScrollView
       horizontal
@@ -76,6 +89,8 @@ const styles = StyleSheet.create({
   stacked: { minHeight: 84, justifyContent: "center", gap: space.sm, paddingVertical: 14 },
   // One card has the width to itself: a single line, as the phone row is.
   alone: { minHeight: 52, flexDirection: "row", alignItems: "center", gap: space.md },
+  top: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", gap: space.sm },
+  off: { flexShrink: 1, fontFamily: font.regular, fontSize: 13, lineHeight: 18 },
   label: { fontFamily: font.medium, fontSize: 16, lineHeight: 21 },
   aloneLabel: { flex: 1 },
 });
