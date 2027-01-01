@@ -1,0 +1,75 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "mint",
+  "name": "Mates",
+  "description": "How to use Mates: turn your AI subscriptions into teammates.",
+  "colors": {
+    "primary": "#0D0E12",
+    "light": "#7ECBD9",
+    "dark": "#0D0E12"
+  },
+  "fonts": {
+    "family": "Funnel Sans"
+  },
+  "icons": {
+    "library": "lucide"
+  },
+  "logo": {
+    "light": "/logo/light.png",
+    "dark": "/logo/dark.png",
+    "href": "https://getmates.co"
+  },
+  "favicon": "/favicon.png",
+  "navigation": {
+    "groups": [
+      {
+        "group": "Start",
+        "pages": [
+          "index",
+          "mac",
+          "cloud",
+          "team"
+        ]
+      },
+      {
+        "group": "Work with mates",
+        "pages": [
+          "work/chat",
+          "work/permissions",
+          "work/tools",
+          "work/routines",
+          "work/boards",
+          "work/apps",
+          "work/wingmate"
+        ]
+      },
+      {
+        "group": "Costs and privacy",
+        "pages": [
+          "help/costs",
+          "help/privacy"
+        ]
+      },
+      {
+        "group": "Help",
+        "pages": [
+          "help/problems",
+          "help/server"
+        ]
+      }
+    ]
+  },
+  "navbar": {
+    "links": [
+      {
+        "label": "GitHub",
+        "href": "https://github.com/casuro/mates"
+      }
+    ],
+    "primary": {
+      "type": "button",
+      "label": "Get Mates",
+      "href": "https://getmates.co"
+    }
+  }
+}
