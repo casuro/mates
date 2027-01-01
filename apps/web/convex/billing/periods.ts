@@ -8,3 +8,6 @@ export async function ensureOrganizationPeriod(
   _previous: unknown,
   _now: number,
 ): Promise<void> {}
+
+/** Called as an organization is being deleted, before its row goes. There is no billing to end here. */
+export async function endBillingOf(_ctx: MutationCtx, _org: Doc<"organizations">): Promise<void> {}

@@ -9,7 +9,7 @@ import { newOrganizationFields } from "../../billing/plans";
 import { authenticatedUser, requireActiveMember, requireOrganizationAdmin } from "../../lib/auth";
 import { beforeFirstOrganization, newOrganizationArgs, organizationRefused } from "../../abuse";
 import { isSuspended, SIGNUP_REFUSED } from "../../lib/accountHold";
-import { ensureOrganizationPeriod } from "../../billing/periods";
+import { endBillingOf, ensureOrganizationPeriod } from "../../billing/periods";
 import { activateMembership } from "../users/memberships";
 import { releaseLinesForOwner } from "../../mates/phone";
 import { defaultProjectFor } from "../../mates/projects";
@@ -249,6 +249,8 @@ export const removeOrganization = mutation({
     }
 
     if (await onOwnServer(ctx)) throw new ConvexError(ONE_ORGANIZATION);
+
+    await endBillingOf(ctx, organization);
 
     // Delete all memberships for this organization first
     const memberships = await ctx.db
