@@ -1,14 +1,22 @@
 import { useState } from "react";
-import { Image, StyleSheet, Text, View } from "react-native";
+import { Image, Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useHostedAuth } from "@clerk/expo/hosted-auth";
+import { useRouter } from "expo-router";
 import { Button } from "@/components/button";
 import { MatesWordmark } from "@/components/mates-wordmark";
+import { signInToCloud } from "@/lib/auth";
+import { connect, useConnection } from "@/lib/connection";
+import { CLOUD } from "@/lib/env-cloud";
 import { PRIVACY_URL, TERMS_URL, openPage } from "@/lib/links";
 import { CHARACTER_PORTRAITS } from "@/lib/mascot-characters";
 import { font, space, useTheme } from "@/lib/theme";
 
-// Sign-in is Clerk's own hosted page in the system's sign-in sheet, so the
+// Where are your mates? Most people press Sign in, for Mates Cloud; the two
+// other places are said small below it. Each has a screen of its own
+// (use-server.tsx, connect-mac.tsx). A build without Mates Cloud's address
+// offers those two only (lib/env-cloud.ts).
+//
+// Mates Cloud's sign-in is its own hosted page in the system's sheet, so the
 // phone offers exactly the methods the web does and holds no passwords.
 // Someone new signs up in the same sheet and makes their account on the
 // welcome screen next (components/welcome.tsx).
@@ -25,7 +33,8 @@ const FACE = 168;
 export default function SignIn() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
-  const { startHostedAuth } = useHostedAuth();
+  const router = useRouter();
+  const { connection } = useConnection();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -33,15 +42,26 @@ export default function SignIn() {
     setBusy(true);
     setError(null);
     try {
-      // A finished sign-in activates the session, and the root layout swaps
-      // this screen for the app; a dismissed sheet just returns here.
-      await startHostedAuth({ mode: "sign-in" });
+      // The root layout swaps this screen for the app once the phone is
+      // connected; a dismissed sheet just returns here.
+      if (await signInToCloud()) await connect({ kind: "cloud" });
     } catch {
       setError("Could not sign in. Check your connection and try again.");
     } finally {
       setBusy(false);
     }
   };
+
+  // Signed out by a server of somebody's own: its address is filled in there, and this screen stays the same.
+  const url = connection?.kind === "server" ? connection.appUrl : undefined;
+  const toServer = { label: "Use my own server", go: () => router.push({ pathname: "/use-server", params: url ? { url } : {} }) };
+  const toMac = { label: "Connect to my Mac", go: () => router.push("/connect-mac") };
+  const main = CLOUD ? { label: "Sign in", go: () => void signIn() } : toServer;
+  const others = CLOUD ? [toServer, toMac] : [toMac];
+  const pages = [
+    { label: "Terms of Service", url: TERMS_URL },
+    { label: "Privacy Policy", url: PRIVACY_URL },
+  ].filter(({ url }) => url);
 
   return (
     <View style={[styles.screen, { backgroundColor: theme.background, paddingTop: insets.top, paddingBottom: insets.bottom + space.lg }]}>
@@ -67,15 +87,28 @@ export default function SignIn() {
             {error}
           </Text>
         ) : null}
-        <Button label="Sign in" onPress={signIn} busy={busy} />
-        <View style={styles.links}>
-          <Text accessibilityRole="link" onPress={() => openPage(TERMS_URL)} style={[styles.note, styles.link, { color: theme.inkFaint }]}>
-            Terms of Service
-          </Text>
-          <Text accessibilityRole="link" onPress={() => openPage(PRIVACY_URL)} style={[styles.note, styles.link, { color: theme.inkFaint }]}>
-            Privacy Policy
-          </Text>
+        <Button label={main.label} onPress={main.go} busy={busy} />
+        <View style={styles.ways}>
+          {others.map(({ label, go }) => (
+            <Pressable
+              key={label}
+              accessibilityRole="button"
+              disabled={busy}
+              onPress={go}
+              style={({ pressed }) => [styles.way, pressed && { opacity: 0.6 }]}>
+              <Text style={[styles.wayLabel, { color: theme.ink }]}>{label}</Text>
+            </Pressable>
+          ))}
         </View>
+        {pages.length ? (
+          <View style={styles.links}>
+            {pages.map(({ label, url }) => (
+              <Text key={label} accessibilityRole="link" onPress={() => openPage(url)} style={[styles.note, styles.link, { color: theme.inkFaint }]}>
+                {label}
+              </Text>
+            ))}
+          </View>
+        ) : null}
       </View>
     </View>
   );
@@ -110,6 +143,9 @@ const styles = StyleSheet.create({
   // own bottom edge is the panel's.
   mate: { marginTop: "auto", alignSelf: "center", width: FACE, height: FACE, marginBottom: -1 },
   actions: { gap: space.md, paddingHorizontal: space.xxl, paddingTop: space.xl },
+  ways: { flexDirection: "row", flexWrap: "wrap", justifyContent: "center", columnGap: space.xl },
+  way: { minHeight: 44, justifyContent: "center" },
+  wayLabel: { fontFamily: font.medium, fontSize: 14, lineHeight: 19 },
   links: { flexDirection: "row", justifyContent: "center", gap: space.xl },
   link: { textDecorationLine: "underline" },
   note: { fontFamily: font.regular, fontSize: 13, lineHeight: 18, textAlign: "center" },

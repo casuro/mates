@@ -33,6 +33,20 @@ describe("what the server is told of the chats in front", () => {
     await presence.close();
   });
 
+  test("a chat on an iPhone that is connected to this Mac counts wherever the person is, and is not in front here", async () => {
+    const { presence, said } = make({ beat: 60_000 });
+    presence.away("locked", true);
+    presence.onPhone(["mia", "mac-only"]);
+    expect(said).toEqual(["+c-mia"]);
+    expect(presence.sees("mia")).toBe(false);
+    presence.away("locked", false); presence.front(true); presence.chats(["mia"]);
+    expect(presence.sees("mia")).toBe(true);
+    presence.onPhone([]);
+    expect(said).toEqual(["+c-mia"]);
+    await presence.close();
+    expect(said).toEqual(["+c-mia", "-c-mia"]);
+  });
+
   test("left on another chat, on blur, asleep and locked, once each", async () => {
     const { presence, said } = make({ beat: 60_000 }), step = (act) => { said.length = 0; act(); return [...said]; };
     presence.front(true);

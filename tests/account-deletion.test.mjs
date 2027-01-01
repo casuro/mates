@@ -164,6 +164,14 @@ test("the only owner of a team others are in is told to hand it over, and nothin
   expect(await db.get("users:pat")).toMatchObject({ clerkId: "clerk-pat" });
 });
 
+test("on an own server the first admin is told what they can do about it", async () => {
+  const rows = world();
+  rows.serverSettings = [{ _id: "serverSettings:1", organizationId: "organizations:acme" }];
+  const { ctx } = context(new MemoryDb(rows), "clerk-sam");
+  expect((await check._handler(ctx, {})).blocked).toBe("You set this server up. Remove everybody else first.");
+  await expect(deleteMine._handler(ctx, {})).rejects.toThrow("Remove everybody else first.");
+});
+
 test("a team nobody else is in goes with the person; Clerk's deletion runs the same cleanup", async () => {
   const rows = world();
   rows.memberships = rows.memberships.filter((m) => m.userId === "users:pat");

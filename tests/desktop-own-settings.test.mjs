@@ -74,8 +74,8 @@ const home = () => ensure._handler(world.execution(), {});
 /** The pages of the server, as the window lists them (Settings.tsx). */
 const listed = () => { const { account, server, outside } = cloud.state(); return pagesFor({ cloud: Boolean(account), admin: Boolean(account?.admin), agents: Boolean(outside), wingmate: false, own: server.own }).filter((p) => p.group !== "app").map((p) => p.id); };
 
-/** Its people and how they sign in are kept in the web app. */
-const HERE = SETTINGS_PAGES.map((p) => p.id).filter((id) => id !== "members" && id !== "sign-in");
+/** Its people, how they sign in, and its address for their iPhones are kept in the web app. The app's own iPhone page is about this Mac. */
+const HERE = SETTINGS_PAGES.map((p) => p.id).filter((id) => !["members", "sign-in", "iphone"].includes(id));
 
 test("the owner's Settings lists the web app's other pages, and every one of them opens", async () => {
   await home();

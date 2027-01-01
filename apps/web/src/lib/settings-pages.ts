@@ -30,6 +30,8 @@ const PAGES: SettingsPageDef[] = [
   page("skills", "Skills", "workspace"),
   // The looking person's own bots outside Casuro.
   page("outside-agents", "Agents", "workspace"),
+  // Only an own server has an address of its own to give the app.
+  ...(OWN_SERVER ? [page("iphone", "iPhone app", "workspace")] : []),
   // On an own server it is the server: its name and logo.
   page("organization", OWN_SERVER ? "Server" : "Organization", "admin"),
   page("members", "Members", "admin"),

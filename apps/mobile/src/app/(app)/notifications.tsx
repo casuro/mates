@@ -1,6 +1,8 @@
 import { FlatList, Pressable, StyleSheet, Text, View } from "react-native";
 import { useMutation, useQuery } from "convex/react";
 import { useRouter } from "expo-router";
+import { ApprovalRow } from "@/components/approvals/approval-row";
+import { useApprovals, useNow } from "@/components/approvals/use-approvals";
 import { MateMascot } from "@/components/mate-mascot";
 import { api } from "@/lib/convex";
 import { useAccount } from "@/lib/session";
@@ -9,12 +11,16 @@ import { listWhen } from "@/lib/when";
 
 // What the owner's mates want them for: the notices behind the web's bell
 // (mates.channels.notifiesForOwner), newest first. Opening one reads it and
-// goes to the channel it came from, as the web's bell does.
+// goes to the channel it came from, as the web's bell does. Above them, what
+// their mates may not do before they say so, each the way to its chat.
 export default function Notifications() {
   const theme = useTheme();
   const router = useRouter();
   const account = useAccount();
   const notices = useQuery(api.mates.channels.notifiesForOwner, { organizationId: account._id });
+  const approvals = useApprovals();
+  const mates = useQuery(api.mates.index.list, { organizationId: account._id });
+  const now = useNow();
   const markRead = useMutation(api.mates.channels.markNotifyRead);
 
   return (
@@ -23,6 +29,18 @@ export default function Notifications() {
       style={{ backgroundColor: theme.background }}
       contentContainerStyle={styles.list}
       data={notices ?? []}
+      ListHeaderComponent={
+        <>
+          {approvals?.map((request) => (
+            <ApprovalRow
+              key={request.approvalId}
+              request={request}
+              shape={mates?.find((mate) => mate._id === request.mateId)?.shape}
+              now={now}
+            />
+          ))}
+        </>
+      }
       keyExtractor={(notice) => notice.eventId}
       renderItem={({ item }) => {
         const mate = item.mateName || "Your mate";
@@ -58,7 +76,7 @@ export default function Notifications() {
         );
       }}
       ListEmptyComponent={
-        notices === undefined ? undefined : (
+        notices === undefined || approvals === undefined || approvals.length ? undefined : (
           <View style={styles.empty}>
             <Text style={[styles.emptyTitle, { color: theme.ink }]}>Nothing needs you</Text>
             <Text style={[styles.emptyBody, { color: theme.inkSoft }]}>

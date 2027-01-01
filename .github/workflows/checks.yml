@@ -27,7 +27,7 @@ jobs:
             run: bun test tests/cited-docs.test.mjs tests/self-host-docs.test.mjs
           - name: Tests 1
             of: &code . :(exclude,glob)*.md :(exclude)docs :(exclude)LICENSE :(exclude)NOTICE :(exclude).github/ISSUE_TEMPLATE
-            install: &all web desktop agents/flue agents/phone
+            install: &all web desktop mobile agents/flue agents/phone
             run: bun test --parallel=4 --shard=1/2 tests
           - name: Tests 2
             of: *code

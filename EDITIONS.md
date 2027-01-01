@@ -38,7 +38,7 @@ the files to replace; nothing else should need an edit.
 - `apps/web/convex/team/`, `apps/web/convex/lib/signInAccounts.ts` and `apps/web/convex/lib/signInLinks.ts` (only here)
 - `apps/web/src/app/api/session/` (only here)
 - `apps/web/src/app/join/`, `apps/web/src/app/new-password/`, `apps/web/src/app/sign-in/mac/`,
-  `apps/web/src/app/settings/sign-in/` and `apps/web/src/app/dev/` (only here)
+  `apps/web/src/app/settings/sign-in/`, `apps/web/src/app/settings/iphone/` and `apps/web/src/app/dev/` (only here)
 - `apps/web/src/app/settings/members/page.tsx`
 - `apps/web/src/components/authenticated-wrapper.tsx`
 - `apps/web/src/components/auth/sign-in-screen.tsx`
@@ -143,7 +143,8 @@ and says why.
 
 ### The iPhone app: no phone checks, no router's savings, and nobody's store account
 
-- `apps/mobile/app.json` (its name, address scheme and Apple ids)
+- `apps/mobile/app.json` (its name, address scheme and Apple ids). An own server and the Mac app open the
+  iPhone app at `mates://` (`apps/web/src/lib/owner-sign-in/iphone.ts`, `apps/web/src/lib/phone-link/protocol.ts`): an app with another scheme cannot be opened by them
 - `apps/mobile/assets/images/sign-in.jpg` (the picture behind signing in), `splash-icon.png` and `splash-icon-dark.png`
 - `apps/mobile/src/components/edition-mark.tsx` (the mark beside the model that picks a model)
 - `apps/mobile/src/components/usage/auto-savings.tsx`

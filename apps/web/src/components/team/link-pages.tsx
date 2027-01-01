@@ -4,6 +4,7 @@ import { useState, type FormEvent } from "react";
 import { useQuery } from "convex/react";
 import { api } from "../../../convex/_generated/api";
 import { Button } from "@/components/ui/button";
+import { joined } from "./addresses";
 import { Refused, TeamInput } from "./fields";
 import { ProviderMark, providerName } from "./providers";
 import { AccountScreen, PASSWORD_MIN } from "./setup-screens";
@@ -13,7 +14,7 @@ import { sendSession } from "./use-provider";
 // What an invitation and a new-password link open. Signed in, the whole page
 // is loaded anew, so that nothing of whoever was signed in before is left.
 
-const enter = () => window.location.replace("/");
+const enter = (path = "/") => window.location.replace(path);
 
 function Over() {
   return (
@@ -23,7 +24,7 @@ function Over() {
   );
 }
 
-function useSend(path: string) {
+function useSend(path: string, then: () => string = () => "/") {
   const [error, setError] = useState<string>();
   const [busy, setBusy] = useState(false);
   const send = async (body: Record<string, string>) => {
@@ -31,7 +32,7 @@ function useSend(path: string) {
     const refused = await sendSession(path, body);
     setError(refused ?? undefined);
     if (refused) setBusy(false);
-    else enter();
+    else enter(then());
   };
   return { error, busy, send };
 }
@@ -39,7 +40,7 @@ function useSend(path: string) {
 export function JoinPage({ token }: { token: string }) {
   const link = useQuery(api.team.people.link, { token, purpose: "invite" });
   const face = useQuery(api.team.server.face);
-  const { error, busy, send } = useSend("/join");
+  const { error, busy, send } = useSend("/join", joined);
   // The invitation is used up as the page goes on, which is not "over".
   if (busy && !link) return null;
   if (link === undefined || face === undefined) return null;

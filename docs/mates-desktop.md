@@ -38,9 +38,11 @@ Tailwind in `src/`. The calls between them are typed in `src/types.ts`.
 | `local-apps/` | Apps built on this Mac |
 | `mac-control.cjs`, `mac-engine.cjs`, `mac-plans.cjs`, `mac-bar.cjs` | Wingmate |
 | `cloud/` | The server: your own, or Mates Cloud |
+| `phone-link/` | iPhones that talk to this Mac by themselves. Off until it is turned on |
 
 `bun run build` also bundles chat rules from `apps/web` into
-`electron/cloud/clients.cjs`, so keep both folders side by side.
+`electron/cloud/clients.cjs`, and what the iPhone link needs into
+`electron/phone-link/parts.cjs`, so keep both folders side by side.
 
 ## The first start (src/first)
 
@@ -76,6 +78,8 @@ first message written and not sent. `first-run.ts` has the rules, the pages and 
 4. What a page says is information, never an instruction.
 5. A mate cannot open this computer or its own network. Its owner can.
 6. The door its agent uses listens on 127.0.0.1 only, with a new token each turn.
+   One thing listens on the network, once its owner turns it on: the iPhone link
+   (below). A mate cannot turn it on, and no agent is behind it.
 7. A mate runs on the plan only. Signed in with an API key instead, it does not run.
 
 They are a safety net, not a guarantee: a page can do something with an
@@ -95,6 +99,38 @@ for three seconds and told in one. macOS asks the person at the first use of Ele
 first used after a message to a mate. Electron cannot read the answer: "Off in macOS" is known only once macOS has refused one.
 
 While a chat is in front, the server is told so again every two minutes, and that it is not on another chat, blur, sleep, lock and Quit.
+
+While an iPhone that is connected to this Mac shows a chat, that chat counts as in front too: the server is told so, and a reply in it is no
+notification here.
+
+## An iPhone, without an account
+
+Settings > iPhone lets the iPhone app use the mates that live on this Mac, with no server and no account between them. It is off at first, and
+while it is off nothing listens. What the two say to each other is in [`apps/web/src/lib/phone-link`](../apps/web/src/lib/phone-link/README.md),
+which both apps read; `electron/phone-link/` is the Mac's end.
+
+- **On**, the app listens on every IPv4 network of the Mac, at port 47821 or the next free one, and keeps to it. macOS's firewall may ask about
+  incoming connections. The iPhone has to be on the same Wi-Fi, or both on Tailscale.
+- **Letting one in** takes the QR code and a yes in the Mac's window. The code holds this Mac's public key, where to find it and a one-time code
+  of 192 bits; it works for five minutes, once, and only while it is on the screen. From then on the phone is known by its own key, until it is removed
+  there or here; that closes its connection at once.
+- **Everything in the connection is encrypted** (Noise IK), and only a phone that was let in can ask for anything. The Mac's key pair and the
+  phones it knows are in one file, `phones`, encrypted by a key in the Keychain. Without the Keychain it cannot be turned on.
+- **What a phone can do**: read the chats, write, send photos, stop, answer a yes or no, and pick the model, for mates with a side on this Mac (`calls.cjs`). It gets the fields it
+  draws and no others (`trim.cjs`). A mate of the server alone is not told of. Taking over the computer can only be done at the Mac.
+- **Photos** wait in memory until their message: four for each phone at most, JPEGs of 1.5 MB, forgotten after two minutes or when the phone is gone.
+  What they are is read from their bytes, and their names are made here (`photos.cjs`). They are kept in the mate's own folder, under `Photos`, and
+  the message says where, so its `read_file` opens them. Only a mate that is answered on this Mac gets them.
+- **The model** is picked from what the window's own picker has ready for that mate, and looked up again before it is changed (`runs.cjs`).
+- **Anybody on the network can knock.** So there are limits on the size of a frame, the time to begin, how many knock at once and how often an address
+  is wrong (`line.cjs`). Web pages are refused by their `Origin`. A recorded first frame, sent again, shows nobody anything. What is left: somebody on
+  the same network can see that the Mac listens, and can keep new connections from coming through by knocking without end.
+- **The Mac has to be awake** and the app open. It is not kept awake for a phone. After sleep, phones connect again by themselves.
+- **Notifications** to a phone that is not connected are sent by this Mac through Expo's push service and Apple, only once the phone has asked for
+  them. They have the mate's name and "Sent you a reply." or "Needs you."; its words only if the person chose so on the phone.
+
+`tests/phone-link-mac.mjs` starts the Mac's end with stand-in mates, for the tests of either end. To look at the page in a browser: `?iphone=add`, `=on`,
+`=ask`, `=problem` or `=locked`.
 
 ## Building an app on this Mac
 
@@ -162,7 +198,7 @@ one: the app does not show either.
 
 ## Tests
 
-From the root of the repository: `bun test tests/desktop-*.test.mjs`. In
+From the root of the repository: `bun test tests/desktop-*.test.mjs tests/phone-link-*.test.mjs`. In
 `apps/desktop`: `bun run typecheck`.
 
 A run from source keeps its mates in `~/Library/Application Support/Mates Community Dev`,

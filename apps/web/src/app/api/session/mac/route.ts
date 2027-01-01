@@ -5,7 +5,7 @@ import { api } from "../../../../../convex/_generated/api";
 import { convex, secret } from "@/lib/mcp/tasks";
 import { SESSION_COOKIE, sessionOf, signedIn } from "@/lib/owner-sign-in/session";
 
-// The Mac app's sign-in through the browser (convex/team/mac.ts).
+// The Mac and iPhone apps' sign-in through the browser (convex/team/mac.ts).
 //
 //   PUT  { challenge }                the signed-in person lets it in: a one-time code
 //   POST { code, verifier, device }   the app trades it for a session

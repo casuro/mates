@@ -3,15 +3,18 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useMutation } from "convex/react";
 import { Button } from "@/components/button";
+import { disconnect, useOwnServer } from "@/lib/connection";
 import { api } from "@/lib/convex";
 import { PRIVACY_URL, openPage } from "@/lib/links";
-import { useSignOut } from "@/lib/push";
 import { font, radius, space, useTheme } from "@/lib/theme";
 
 // Shown once, before the app, to a person who has not agreed yet (App
 // Store guideline 5.1.2(i)): what they send a mate goes to third-party AI
 // providers, said plainly, with their agreement recorded on their user
 // (users.aiConsentAt). Without it there is no app to use, only the way out.
+// On a server of somebody's own it is that server which sends it, with the
+// keys of whoever runs it, and it keeps the rest: the privacy policy of
+// Mates Cloud says nothing about it.
 
 const SENT = [
   "The messages you write to a mate, and the photos and files you attach.",
@@ -19,11 +22,13 @@ const SENT = [
   "What you say on a voice call with a mate. Your voice always goes to OpenAI, whichever model the mate runs on.",
 ];
 
+const NOTICES = "What a notification on this phone says. It passes through Expo and Apple on its way here.";
+
 export function AiNotice() {
   const theme = useTheme();
   const insets = useSafeAreaInsets();
   const accept = useMutation(api.core.users.main.acceptAiNotice);
-  const signOut = useSignOut();
+  const own = useOwnServer();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -43,22 +48,25 @@ export function AiNotice() {
       <ScrollView contentContainerStyle={styles.page}>
         <Text style={[styles.title, { color: theme.ink }]}>Your mates use AI models from other companies</Text>
         <Text style={[styles.body, { color: theme.inkSoft }]}>
-          To answer you, Mates sends the following to the company that makes the model your mate runs on, such as Anthropic,
-          OpenAI or Google, directly or through a routing service such as OpenRouter:
+          {`To answer you, ${own ? own.name : "Mates"} sends the following to the company that makes the model your mate runs on, such as Anthropic, OpenAI or Google, directly or through a routing service such as OpenRouter:`}
         </Text>
         <View style={[styles.card, { backgroundColor: theme.muted }]}>
-          {SENT.map((line) => (
+          {(own ? [...SENT, NOTICES] : SENT).map((line) => (
             <Text key={line} style={[styles.body, { color: theme.ink }]}>
               {`•  ${line}`}
             </Text>
           ))}
         </View>
         <Text style={[styles.body, { color: theme.inkSoft }]}>
-          {"They process it to produce the reply. You choose each mate's model, and can delete your account and its data at any time from the Account screen."}
+          {own
+            ? "They process it to produce the reply. You choose each mate's model. Your chats and files are kept on this server, by whoever runs it: ask them how they handle it. You can delete your account there at any time from the Account screen."
+            : "They process it to produce the reply. You choose each mate's model, and can delete your account and its data at any time from the Account screen."}
         </Text>
-        <Text accessibilityRole="link" onPress={() => openPage(PRIVACY_URL)} style={[styles.body, styles.link, { color: theme.ink }]}>
-          Read the privacy policy
-        </Text>
+        {own || !PRIVACY_URL ? null : (
+          <Text accessibilityRole="link" onPress={() => openPage(PRIVACY_URL)} style={[styles.body, styles.link, { color: theme.ink }]}>
+            Read the privacy policy
+          </Text>
+        )}
       </ScrollView>
       <View style={styles.actions}>
         {error ? (
@@ -67,7 +75,7 @@ export function AiNotice() {
           </Text>
         ) : null}
         <Button label="Agree and continue" onPress={agree} busy={busy} />
-        <Button label="Sign out" kind="quiet" onPress={signOut} />
+        <Button label="Sign out" kind="quiet" onPress={() => void disconnect()} />
       </View>
     </View>
   );

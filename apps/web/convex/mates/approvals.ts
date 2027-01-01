@@ -152,6 +152,7 @@ export async function openRequest(
   await pushToUser(ctx, mate.ownerId, {
     title: mate.name,
     body: `Needs your approval: ${preview(detail)}`,
+    plain: "Needs your approval.",
     opens: { accountId: mate.organizationId, channelId },
     from: { sender: mate._id, image: await mateImage(ctx, mate) },
   });

@@ -15,7 +15,7 @@ const titles = (viewer) => settingsNavigation(viewer).map((g) => [g.label, g.pag
 
 test("a member sees their own pages and the workspace's, and no Admin group", () => {
   expect(titles({ isAdmin: false })).toEqual([
-    ["Workspace", ["Usage", "Models", "Skills", "Agents"]],
+    ["Workspace", ["Usage", "Models", "Skills", "Agents", ...(OWN_SERVER ? ["iPhone app"] : [])]],
   ]);
 });
 

@@ -24,6 +24,12 @@ app you built also go through it.
 
 Your own server is added in Settings > Servers by its address; you sign in to it in your browser, or with your email and password if it is an older one. Adding one signs you out of Mates Cloud.
 
+## On your iPhone
+
+Settings > iPhone shows a code to scan with the Mates app on your iPhone. It then uses the mates on this Mac, with no account and no server.
+Both have to be on the same Wi-Fi, or on Tailscale, and the Mac awake with Mates open. macOS may ask whether Mates may accept incoming
+connections. It is off until you turn it on, each iPhone waits for your yes, and what the two say to each other is encrypted.
+
 ## What you need
 
 - A Mac with Apple silicon.
@@ -45,9 +51,9 @@ cd ../desktop && bun install
 bun run start
 ```
 
-`apps/web` is needed because the build takes the chat's rules from it (`scripts/cloud-clients.mjs`).
+`apps/web` is needed because the build takes the chat's rules (`scripts/cloud-clients.mjs`) and what the iPhone and the Mac say to each other (`scripts/phone-link-parts.mjs`) from it.
 
-The tests are at the root of the repository: `bun test tests/desktop-*.test.mjs`. Check types with
+The tests are at the root of the repository: `bun test tests/desktop-*.test.mjs tests/phone-link-*.test.mjs`. Check types with
 `bun run typecheck`.
 
 ## Build the app
@@ -122,12 +128,13 @@ mates/<id>/routines.json   what it does on a schedule
 mates/<id>/files/          the only folder its file tools can reach
 removed/                   mates you removed, kept until you delete them
 settings.json              your servers and choices
+phones                     the iPhones you allowed, encrypted
 ```
 
 Run from source, the app uses `Mates Community Dev` beside it, so it never touches the built app's mates.
 
 The same folder holds each mate's browser data, which includes the sites you signed in to for it. These
-files are not encrypted by the app, so anyone who can use your Mac account can read them.
+files are not encrypted by the app where nothing else is said, so anyone who can use your Mac account can read them.
 
 The app does not send this to Casuro, unless you sign in to Mates Cloud and use it. To do its work, a mate sends what it needs, such as your messages,
 its notes and the pages it reads, to the maker of the model it runs on (Anthropic or OpenAI), under the

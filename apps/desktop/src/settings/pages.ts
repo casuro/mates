@@ -1,9 +1,9 @@
-import { Bars, Bot, Box, Building, Card, Chart, Gauge, Key, Lock, Plug, Server, Sliders, Users, Wing, Zap, type Icon } from "../icons";
+import { Bars, Bot, Box, Building, Card, Chart, Gauge, Key, Lock, Plug, Server, Sliders, Smartphone, Users, Wing, Zap, type Icon } from "../icons";
 
 // Settings' pages, in the order the sidebar lists them. This one list feeds the sidebar and says who may open
 // what. The cloud's are the web app's (apps/web/src/lib/settings-pages.ts), under the same names.
 
-export type PageId = "general" | "wingmate" | "plans" | "servers" | "logins" | "usage" | "models" | "skills" | "outside-agents" | "organization" | "members" | "mates" | "org-usage" | "billing" | "api-keys";
+export type PageId = "general" | "wingmate" | "plans" | "servers" | "logins" | "iphone" | "usage" | "models" | "skills" | "outside-agents" | "organization" | "members" | "mates" | "org-usage" | "billing" | "api-keys";
 /** "app": this app's own, always there. "workspace": everyone's in the organization. "admin": its admins' and owners'. */
 export type PageGroup = "app" | "workspace" | "admin";
 export type PageDef = { id: PageId; title: string; group: PageGroup; icon: Icon };
@@ -14,6 +14,7 @@ export const PAGES: PageDef[] = [
   { id: "plans", title: "Plans", group: "app", icon: Gauge },
   { id: "servers", title: "Servers", group: "app", icon: Server },
   { id: "logins", title: "Logins", group: "app", icon: Lock },
+  { id: "iphone", title: "iPhone", group: "app", icon: Smartphone },
   { id: "usage", title: "Usage", group: "workspace", icon: Chart },
   { id: "models", title: "Models", group: "workspace", icon: Box },
   { id: "skills", title: "Skills", group: "workspace", icon: Zap },

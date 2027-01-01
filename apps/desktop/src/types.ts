@@ -365,6 +365,11 @@ export type State = {
   update?: Update;
 };
 
+/** `can`: false without the Keychain, which keeps what the phones know this Mac by. `problem`: why it does not listen though it is on. `asking`: a new phone that waits for a yes. */
+export type PhoneLink = { can: boolean; on: boolean; problem: string | null; asking: { id: string; name: string } | null; phones: LinkedPhone[] };
+/** `lost`: this Mac listens on another port than that phone knows, so its code has to be scanned again. */
+export type LinkedPhone = { id: string; name: string; addedAt: number; seenAt: number; connected: boolean; lost?: true };
+
 /** Something that was done, for Activity. Its mate or app says who. */
 export type ActivityRow = {
   id: string;
@@ -1122,6 +1127,20 @@ export type Api = {
   deleteAccount?(): Promise<void>;
 
   textSize: { get(): Promise<TextSize>; set(size: TextSize): Promise<void>; onSize(cb: (size: TextSize) => void): Off };
+  /** iPhones that talk to this Mac by themselves (electron/phone-link). */
+  phoneLink: {
+    get(): Promise<PhoneLink>;
+    /** On, this Mac listens on its network; off, nothing does, and who is connected is closed. */
+    set(on: boolean): Promise<void>;
+    /** A new code in place of the one before: the text of the QR code, and when it ends. null while somebody waits for an answer (`PhoneLink.asking`). */
+    showCode(): Promise<{ url: string; ends: number } | null>;
+    /** It is not on the screen any more, and good for nothing. */
+    hideCode(): Promise<void>;
+    /** The answer to `PhoneLink.asking`, by its id. */
+    allow(id: string, yes: boolean): Promise<void>;
+    remove(id: string): Promise<void>;
+    onChange(cb: (now: PhoneLink) => void): Off;
+  };
   /** Whether macOS opens the app at login. null: not offered here. */
   loginStart: { get(): Promise<boolean | null>; set(on: boolean): Promise<void> };
   /** A desktop picture of this Mac's macOS, small, as a data address: the one behind Wingmate in the first steps. null: there is none. */

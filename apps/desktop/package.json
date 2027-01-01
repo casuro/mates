@@ -8,7 +8,7 @@
   "main": "electron/main.cjs",
   "source": "",
   "scripts": {
-    "build": "vite build && vite build -c vite.cloud.config.mts",
+    "build": "vite build && vite build -c vite.cloud.config.mts && vite build -c vite.phone-link.config.mts",
     "start": "bun run build && electron .",
     "typecheck": "tsc --noEmit",
     "dist": "bun run build && electron-builder --mac dmg --arm64 --publish never && node scripts/dist-check.cjs",
@@ -28,15 +28,21 @@
   },
   "devDependencies": {
     "@flue/sdk": "2.3.1",
+    "@noble/ciphers": "2.5.0",
+    "@noble/curves": "2.5.2",
+    "@noble/hashes": "2.5.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/ws": "8.18.2",
     "@vitejs/plugin-react": "^6.4.0",
     "convex": "^1.52.0",
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "phonon-tts": "0.10.2",
+    "qrcode.react": "4.2.0",
     "typescript": "^7.1.2",
-    "vite": "^8.4.6"
+    "vite": "^8.4.6",
+    "ws": "8.23.4"
   },
   "build": {
     "appId": "com.example.mates.desktop",

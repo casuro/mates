@@ -2,9 +2,10 @@
 
 import { useState, type ReactNode } from "react";
 import { notFound, useRouter } from "next/navigation";
-import { Buildings, ChartBar, ChartLineUp, Cube, Key, Lightning, PlugsConnected, Robot, SignIn, Users } from "@phosphor-icons/react/ssr";
+import { Buildings, ChartBar, ChartLineUp, Cube, DeviceMobile, Key, Lightning, PlugsConnected, Robot, SignIn, Users } from "@phosphor-icons/react/ssr";
 import { SettingsPage } from "@/components/settings/kit";
 import { canTest } from "@/components/team/provider-form";
+import { IphonePanel, Joined } from "@/components/team/iphone-app";
 import { MacSignIn, MacSignInEnd } from "@/components/team/mac-sign-in-screen";
 import { MembersPanel } from "@/components/team/members-panel";
 import { AccountScreen, InvitePeopleScreen, OneTimePasswordScreen, ServerNameScreen, TeamSignInScreen } from "@/components/team/setup-screens";
@@ -117,14 +118,14 @@ function SignInSettings() {
 }
 
 const NAV = [
-  { label: "Acme", pages: [["Usage", ChartLineUp], ["Models", Cube], ["Skills", Lightning], ["Agents", PlugsConnected]] },
+  { label: "Acme", pages: [["Usage", ChartLineUp], ["Models", Cube], ["Skills", Lightning], ["Agents", PlugsConnected], ["iPhone app", DeviceMobile]] },
   { label: "Admin", pages: [["Server", Buildings], ["Members", Users], ["Sign-in", SignIn], ["Mates", Robot], ["Org usage", ChartBar], ["API keys", Key]] },
 ] as const;
 
 /** Settings as it stands around a page, without the app behind it. */
-function SettingsFrame({ page, children }: { page: "Members" | "Sign-in"; children: ReactNode }) {
+function SettingsFrame({ page, children }: { page: "Members" | "Sign-in" | "iPhone app"; children: ReactNode }) {
   const go = useRouter();
-  const at = { Members: "/dev/team-signin/members", "Sign-in": "/dev/team-signin/settings" } as Record<string, string>;
+  const at = { Members: "/dev/team-signin/members", "Sign-in": "/dev/team-signin/settings", "iPhone app": "/dev/team-signin/iphone" } as Record<string, string>;
   return (
     <SidebarProvider style={{ "--sidebar-width": "228px" } as React.CSSProperties}>
       <Sidebar collapsible="offcanvas">
@@ -169,6 +170,7 @@ function Start({ at }: { at: "once" | "account" | "server" }) {
 
 const SCREENS: Record<string, () => ReactNode> = {
   mac: () => <MacSignIn name="Nora Lind" onAllow={() => {}} onOther={() => {}} />,
+  "mac-iphone": () => <MacSignIn name="Nora Lind" iphone onAllow={() => {}} onOther={() => {}} />,
   "mac-end": () => <MacSignInEnd ok />,
   once: () => <Start at="once" />,
   account: () => <Start at="account" />,
@@ -183,6 +185,17 @@ const SCREENS: Record<string, () => ReactNode> = {
   "sign-in": () => <TeamSignIn server="Acme" onPassword={() => {}} />,
   "sign-in-provider": () => <TeamSignIn server="Acme" provider={{ kind: "google", name: "" }} onProvider={() => {}} onPassword={() => {}} />,
   join: () => <AccountScreen title="Join Acme" email="priya@acme.com" onSubmit={() => {}} />,
+  joined: () => <Joined address="https://mates.acme.com" onDone={() => {}} />,
+  iphone: () => (
+    <SettingsFrame page="iPhone app">
+      <IphonePanel address="https://mates.acme.com" />
+    </SettingsFrame>
+  ),
+  "iphone-http": () => (
+    <SettingsFrame page="iPhone app">
+      <IphonePanel address={null} />
+    </SettingsFrame>
+  ),
 };
 
 export function TeamSignInPreview({ screen }: { screen: string }) {

@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { AppState } from "react-native";
-import { getClerkInstance } from "@clerk/expo";
 import { useFlueAgent, type UseFlueAgentResult } from "@flue/react";
 import {
   createFlueClient,
@@ -9,6 +8,7 @@ import {
   type FlueConversationMessage,
 } from "@flue/sdk";
 import { ACCOUNT_HEADER } from "./account-store";
+import { sessionToken } from "./auth";
 import { env } from "./env";
 import { sendOnce } from "./send-once";
 import { useAccount } from "./session";
@@ -17,7 +17,7 @@ import { useAccount } from "./session";
 // (/api/flue/mates/<mateId>) the way the web chat reads it, a page at a
 // time. This is the phone's counterpart of apps/web/src/hooks/
 // use-flue-conversation.ts, and differs from it in four ways: the URL is
-// absolute, every request carries the Clerk session and the selected account
+// absolute, every request carries the session and the selected account
 // (there are no cookies here), and coming back to the foreground re-checks
 // the conversation, since iOS suspends the app's requests in the background;
 // and for the same reason a send that got no answer is made again (./send-once.ts).
@@ -67,10 +67,10 @@ export function useMateConversation(mateId: string, accountId: string): MateConv
     const base = createFlueClient({
       url: mateConversationUrl(mateId),
       headers: async () => {
-        // Asked of Clerk itself, per request, rather than through a hook: the
+        // Asked per request, and not through a hook: the
         // client must not be rebuilt (which would restart the conversation)
         // each time a hook hands back a new function.
-        const session = await getClerkInstance().session?.getToken();
+        const session = await sessionToken();
         return {
           ...(session ? { Authorization: `Bearer ${session}` } : {}),
           [ACCOUNT_HEADER]: accountId,
@@ -184,9 +184,7 @@ export function useAttachmentSource(uri: string): { uri: string; headers?: Recor
   useEffect(() => {
     if (local) return;
     let live = true;
-    void getClerkInstance()
-      .session?.getToken()
-      .then((session) => {
+    void sessionToken().then((session) => {
         if (!live) return;
         setSource({
           uri: uri.startsWith("/") ? `${env.appUrl}${uri}` : uri,

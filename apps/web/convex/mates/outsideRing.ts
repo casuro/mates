@@ -260,6 +260,7 @@ export async function askToSend(
     await pushToUser(ctx, mate.ownerId, {
       title: mate.name,
       body: `Needs your approval to send ${agent.name}: ${preview(task)}`,
+      plain: "Needs your approval.",
       opens: { accountId: mate.organizationId, mateId: mate._id },
       from: { sender: mate._id, image: await mateImage(ctx, mate) },
     });
