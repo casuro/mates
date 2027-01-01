@@ -2,6 +2,7 @@ import { ConvexError, v } from "convex/values";
 import { internalMutation, mutation, query, type MutationCtx, type QueryCtx } from "../../_generated/server";
 import type { Doc, Id, TableNames } from "../../_generated/dataModel";
 import { internal } from "../../_generated/api";
+import { endBillingOf } from "../../billing/periods";
 import { stillPays } from "../../billing/plans";
 import { authenticatedUser } from "../../lib/auth";
 import { EDITION_ACCOUNT_TABLES, deleteEditionRowsOf } from "../../editionData";
@@ -190,7 +191,7 @@ export const deleteMine = mutation({
 /**
  * Clerk's user.deleted: the login is gone already, so nothing is refused.
  * A team whose only owner this was keeps its other members, owner-less,
- * and what an account still pays for is left to be cancelled there.
+ * and the billing of an account that goes is ended (billing/periods.ts).
  */
 export const deleteByClerkId = internalMutation({
   args: { clerkId: v.string() },
@@ -215,6 +216,7 @@ async function dropMates(ctx: MutationCtx, mates: Doc<"mates">[]): Promise<void>
 
 async function deleteAccount(ctx: MutationCtx, user: Doc<"users">, plan: Plan) {
   for (const org of plan.remove) {
+    await endBillingOf(ctx, org);
     // Mates and apps first, through their own removal, for what they hold
     // outside this database (phone numbers, pictures, hosting).
     const mates = await ctx.db

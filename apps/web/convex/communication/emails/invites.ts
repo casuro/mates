@@ -399,6 +399,8 @@ async function takeSeat(ctx: MutationCtx, seat: Doc<"memberships">, userId: Id<"
     });
     const organization = await ctx.db.get(seat.orgId);
     await ctx.db.patch(seat.orgId, { memberCount: (organization?.memberCount ?? 0) + 1, syncedAt: now });
+    // Billing hears of every seat taken (billing/actions.ts).
+    await ctx.scheduler.runAfter(0, internal.billing.actions.syncSeatQuantity, { organizationId: seat.orgId });
     await scheduleSignupEvent(ctx, seat._id, "user_registered");
     await scheduleProductEvent(ctx, {
       userId,
