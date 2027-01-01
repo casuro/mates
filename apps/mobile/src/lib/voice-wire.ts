@@ -10,9 +10,11 @@ import type { VoiceWire } from "./mate-chat";
 /** How often the loudness is read: often enough for bars to follow a voice. */
 const LEVELS_EVERY_MS = 120;
 
-export function phoneWire(): VoiceWire {
-  // Out loud, or into headphones when connected (modules/call-audio).
-  requireNativeModule<{ useSpeaker(): void }>("CallAudio").useSpeaker();
+export function phoneWire(inCar = false): VoiceWire {
+  // Out loud, or into headphones when connected, or through the car (modules/call-audio).
+  const audio = requireNativeModule<{ useSpeaker(): void; useCar(): void }>("CallAudio");
+  if (inCar) audio.useCar();
+  else audio.useSpeaker();
   const pc = new RTCPeerConnection();
   const events = pc.createDataChannel("oai-events");
   let mic: MediaStream | null = null;

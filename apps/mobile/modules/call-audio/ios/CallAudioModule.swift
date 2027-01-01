@@ -16,5 +16,15 @@ public class CallAudioModule: Module {
       config.categoryOptions = [.defaultToSpeaker, .allowBluetoothHFP]
       RTCAudioSessionConfiguration.setWebRTC(config)
     }
+
+    // In the car the sound goes where CarPlay sends it, and the phone's
+    // loudspeaker must not take it.
+    Function("useCar") {
+      let config = RTCAudioSessionConfiguration.webRTC()
+      config.category = AVAudioSession.Category.playAndRecord.rawValue
+      config.mode = AVAudioSession.Mode.voiceChat.rawValue
+      config.categoryOptions = [.allowBluetoothHFP]
+      RTCAudioSessionConfiguration.setWebRTC(config)
+    }
   }
 }

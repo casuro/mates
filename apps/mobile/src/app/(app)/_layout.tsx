@@ -13,6 +13,7 @@ import { usePush } from "@/lib/push";
 import { sessionOn } from "@/lib/server-auth";
 import { SessionProvider, useSession } from "@/lib/session";
 import { font, useTheme } from "@/lib/theme";
+import { CloudWidgets } from "@/widgets/cloud";
 
 /**
  * Until the account is settled. A place that does not answer is still tried
@@ -53,42 +54,45 @@ function Screens({ reconnect }: { reconnect(): void }) {
   if (session.user.aiConsentAt === undefined) return <AiNotice />;
 
   return (
-    <Stack
-      screenOptions={{
-        headerShadowVisible: false,
-        headerTintColor: theme.ink,
-        headerTitleStyle: { fontFamily: font.medium, color: theme.ink },
-        headerLargeTitleStyle: { fontFamily: font.semibold, color: theme.ink },
-      }}>
-      <Stack.Screen name="index" options={{ title: "Mates" }} />
-      <Stack.Screen name="mate/[mateId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="channel/[channelId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="account" options={{ title: "Account", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="profile" options={{ title: "Your account", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="organizations" options={{ title: "Organizations", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="usage" options={{ title: "Usage", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="models" options={{ title: "Models", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="notifications" options={{ title: "Notifications", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="new-mate" options={{ title: "New mate", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="new-channel" options={{ title: "New channel", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="join-channel" options={{ title: "Join a channel", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen
-        name="apps"
-        // The apps' pictures are any colour: under the soft edge a bright one takes the title with it.
-        options={{
-          title: "Apps",
-          headerBackButtonDisplayMode: "minimal",
-          headerStyle: { backgroundColor: theme.background },
-          scrollEdgeEffects: { top: "hidden" },
-        }}
-      />
-      <Stack.Screen name="projects" options={{ title: "Projects", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="project/[projectId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="card/[cardId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="new-project" options={{ title: "New project", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="new-card" options={{ title: "New card", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="plugins" options={{ title: "Plugins", headerBackButtonDisplayMode: "minimal" }} />
-    </Stack>
+    <>
+      <CloudWidgets />
+      <Stack
+        screenOptions={{
+          headerShadowVisible: false,
+          headerTintColor: theme.ink,
+          headerTitleStyle: { fontFamily: font.medium, color: theme.ink },
+          headerLargeTitleStyle: { fontFamily: font.semibold, color: theme.ink },
+        }}>
+        <Stack.Screen name="index" options={{ title: "Mates" }} />
+        <Stack.Screen name="mate/[mateId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="channel/[channelId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="account" options={{ title: "Account", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="profile" options={{ title: "Your account", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="organizations" options={{ title: "Organizations", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="usage" options={{ title: "Usage", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="models" options={{ title: "Models", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="notifications" options={{ title: "Notifications", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="new-mate" options={{ title: "New mate", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="new-channel" options={{ title: "New channel", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="join-channel" options={{ title: "Join a channel", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen
+          name="apps"
+          // The apps' pictures are any colour: under the soft edge a bright one takes the title with it.
+          options={{
+            title: "Apps",
+            headerBackButtonDisplayMode: "minimal",
+            headerStyle: { backgroundColor: theme.background },
+            scrollEdgeEffects: { top: "hidden" },
+          }}
+        />
+        <Stack.Screen name="projects" options={{ title: "Projects", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="project/[projectId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="card/[cardId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="new-project" options={{ title: "New project", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="new-card" options={{ title: "New card", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="plugins" options={{ title: "Plugins", headerBackButtonDisplayMode: "minimal" }} />
+      </Stack>
+    </>
   );
 }
 

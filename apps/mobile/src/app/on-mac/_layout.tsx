@@ -3,6 +3,7 @@ import { font, useTheme } from "@/lib/theme";
 import { MacAiNotice } from "@/mac/ai-notice";
 import { useNotifyMac, useOpenTapped } from "@/mac/notifications";
 import { useMacPart } from "@/mac/provider";
+import { MacWidgets } from "@/widgets/mac";
 
 // The app while the phone is connected to a Mac: the mates that live on it,
 // their chats, and the connection. No account is needed for any of it.
@@ -17,17 +18,20 @@ function Screens() {
   useNotifyMac();
   useOpenTapped();
   return (
-    <Stack
-      screenOptions={{
-        headerShadowVisible: false,
-        headerTintColor: theme.ink,
-        headerTitleStyle: { fontFamily: font.medium, color: theme.ink },
-        headerLargeTitleStyle: { fontFamily: font.semibold, color: theme.ink },
-      }}>
-      <Stack.Screen name="index" options={{ title: "Mates" }} />
-      <Stack.Screen name="mate/[mateId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
-      <Stack.Screen name="settings" options={{ title: "Settings", headerBackButtonDisplayMode: "minimal" }} />
-    </Stack>
+    <>
+      <MacWidgets />
+      <Stack
+        screenOptions={{
+          headerShadowVisible: false,
+          headerTintColor: theme.ink,
+          headerTitleStyle: { fontFamily: font.medium, color: theme.ink },
+          headerLargeTitleStyle: { fontFamily: font.semibold, color: theme.ink },
+        }}>
+        <Stack.Screen name="index" options={{ title: "Mates" }} />
+        <Stack.Screen name="mate/[mateId]" options={{ title: "", headerBackButtonDisplayMode: "minimal" }} />
+        <Stack.Screen name="settings" options={{ title: "Settings", headerBackButtonDisplayMode: "minimal" }} />
+      </Stack>
+    </>
   );
 }
 

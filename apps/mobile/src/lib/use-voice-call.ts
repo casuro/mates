@@ -9,6 +9,13 @@ import { phoneWire } from "./voice-wire";
 // away ends it, since iOS would suspend it with the call still being billed,
 // and the message box turns into the call's controls in one motion.
 
+// In the car (src/car) none of the three is so: the phone may be locked, and
+// the car's screen says when to end.
+
+/** The one call there is. The car's and the phone's are never on at the same time: another one ends it. */
+let running: { end(why?: string): void } | null = null;
+export const callRunning = (): boolean => running !== null;
+
 const AWAKE = "voice-call";
 /** Lines of the call kept: its transcript scrolls. */
 const ROOM = 60;
@@ -32,7 +39,7 @@ function useGlide(): () => void {
   }, []);
 }
 
-export function useVoiceCall(conversation: string, agent: VoiceAgent): Voice {
+export function useVoiceCall(conversation: string, agent: VoiceAgent, inCar = false): Voice {
   const [state, setState] = useState<Voice["state"]>("off");
   const [lines, setLines] = useState<Voice["lines"]>([]);
   const [problem, setProblem] = useState("");
@@ -48,18 +55,20 @@ export function useVoiceCall(conversation: string, agent: VoiceAgent): Voice {
   const toggle = useCallback(() => {
     if (state !== "off") { call.current?.end(); return; }
     call.current?.drop();
-    glide();
+    running?.end("The call went on elsewhere");
+    if (!inCar) glide();
     setProblem(""); setLines([]); setState("connecting");
-    const c = voiceCall(phoneWire(), {
+    const c = voiceCall(phoneWire(inCar), {
       agent: () => now.current,
       started: () => setState("on"),
       lines: setLines,
       room: ROOM,
-      ended: (why) => { glide(); setState("off"); setLines([]); setMuted(false); if (why) setProblem(why); },
+      ended: (why) => { if (running === c) running = null; if (!inCar) glide(); setState("off"); setLines([]); setMuted(false); if (why) setProblem(why); },
     });
     call.current = c;
+    running = c;
     void c.connect();
-  }, [state, glide]);
+  }, [state, glide, inCar]);
   // Leaving the conversation ends its call.
   useEffect(() => () => { call.current?.drop(); call.current = null; }, [conversation]);
   const levels = useCallback(() => call.current?.levels() ?? [0, 0, 0], []);
@@ -68,7 +77,7 @@ export function useVoiceCall(conversation: string, agent: VoiceAgent): Voice {
 
   const calling = state !== "off";
   useEffect(() => {
-    if (!calling) return;
+    if (!calling || inCar) return;
     void activateKeepAwakeAsync(AWAKE).catch(() => undefined);
     const subscription = AppState.addEventListener("change", (next) => {
       if (next === "background") call.current?.end("The call ended when you left the app");
@@ -77,6 +86,6 @@ export function useVoiceCall(conversation: string, agent: VoiceAgent): Voice {
       subscription.remove();
       void deactivateKeepAwake(AWAKE).catch(() => undefined);
     };
-  }, [calling]);
+  }, [calling, inCar]);
   return { state, lines, problem, toggle, typed, muted, mute, levels };
 }

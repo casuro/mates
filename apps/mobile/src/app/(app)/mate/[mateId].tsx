@@ -38,7 +38,6 @@ import {
   mateLiveStatus,
   mateMoment,
   mateVoice,
-  onItsWay,
   projectAgentTranscript,
   sendKeys,
   settlementReason,
@@ -50,6 +49,7 @@ import {
 } from "@/lib/mate-chat";
 import { useMacItems } from "@/lib/use-mac-items";
 import { useMateConversation } from "@/lib/mate-conversation";
+import { callFailure, mateBusy, mateFailure } from "@/lib/mate-work";
 import { MateSheet } from "@/components/chat/mate-sheet";
 import { setChatInView } from "@/lib/chat-in-view";
 import { useAccount } from "@/lib/session";
@@ -58,6 +58,8 @@ import { threadRows, type ThreadRow } from "@/lib/thread-rows";
 import { useThrottledValue } from "@/lib/use-throttled-value";
 import { useVoiceCall } from "@/lib/use-voice-call";
 import { queuedKey, useMessageQueue } from "@/lib/use-message-queue";
+import { useTalkAsked } from "@/widgets/links";
+import { useTellWorking } from "@/widgets/working";
 
 // The router's id and the model a mate with none runs on
 // (apps/web/convex/lib/ai/routing.ts CASURO_AUTO, convex/mates/defaults.ts
@@ -150,24 +152,9 @@ function Chat({ mate }: { mate: Doc<"mates"> }) {
   const phoneAsk = usePhoneAsk();
   useOwnerPresence(mate._id);
 
-  // Busy while the newest submission is unsettled: a browser task spends
-  // its time in tool calls with no text, and a reopened chat would otherwise
-  // show it as idle.
-  const lastMessage = conversation.messages[conversation.messages.length - 1];
-  const unsettled =
-    lastMessage?.submissionId !== undefined &&
-    !conversation.settlements.some((s) => s.submissionId === lastMessage.submissionId);
-  const busy =
-    conversation.status === "submitted" ||
-    conversation.status === "streaming" ||
-    unsettled ||
-    onItsWay(conversation.messages, conversation.failedSends);
-
-  const lastSettlement = conversation.settlements[conversation.settlements.length - 1];
-  const failure =
-    !busy && lastSettlement && lastSettlement.outcome !== "completed"
-      ? { outcome: lastSettlement.outcome, reason: settlementReason(lastSettlement.error) }
-      : null;
+  const busy = mateBusy(conversation);
+  useTellWorking(mate._id, conversation.historyReady, busy);
+  const failure = mateFailure(conversation, busy);
 
   const messages = useThrottledValue(conversation.messages, 300);
 
@@ -312,7 +299,7 @@ function Chat({ mate }: { mate: Doc<"mates"> }) {
     busy,
     step: status,
     reply: latestReply(conversation.messages),
-    failure: failure ? (failure.reason ?? `The turn ${failure.outcome === "aborted" ? "was stopped" : "failed"}`) : "",
+    failure: callFailure(conversation, busy),
     send: (words) => {
       setSendError(null);
       setSends((count) => count + 1);
@@ -326,6 +313,7 @@ function Chat({ mate }: { mate: Doc<"mates"> }) {
 
   // The owner types: it goes out at once, or waits while the mate works.
   const blocked = standing ? !standing.canSpend : false;
+  useTalkAsked(mate._id, ready, standing === undefined ? undefined : blocked, voice);
   const say = (text: string, images: PickedImage[] = [], options?: { follow?: boolean; key?: string }) => {
     if (text) voice.typed(text);
     return send(text, images, options);

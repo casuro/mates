@@ -1,4 +1,4 @@
-import { useEffect, useLayoutEffect, useRef } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { ClerkProvider, getClerkInstance, useAuth, useUser } from "@clerk/expo";
 import { useHostedAuth } from "@clerk/expo/hosted-auth";
 import { tokenCache } from "@clerk/expo/token-cache";
@@ -15,7 +15,34 @@ import { CLOUD } from "./env-cloud";
 // somebody is signed in (connection.ts). Signed in to a server, or on a Mac,
 // Clerk is never asked anything.
 
+//
+// The phone's screens and the car's (src/car) each hold one, since either may
+// be there without the other. The first is the one that works, for as long as
+// it is there: two would each have a sign-in of their own.
+
+const held: object[] = [];
+const listeners = new Set<() => void>();
+const subscribe = (listener: () => void) => {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+};
+const tell = () => listeners.forEach((listener) => listener());
+
 export function CloudAuth() {
+  const [me] = useState(() => ({}));
+  useLayoutEffect(() => {
+    held.push(me);
+    tell();
+    return () => {
+      held.splice(held.indexOf(me), 1);
+      tell();
+    };
+  }, [me]);
+  const first = useSyncExternalStore(subscribe, () => held[0] === me);
+  return first ? <Working /> : null;
+}
+
+function Working() {
   const { connection } = useConnection();
   const person = usePerson();
   const elsewhere = connection?.kind === "mac" || (connection?.kind === "server" && person !== null);

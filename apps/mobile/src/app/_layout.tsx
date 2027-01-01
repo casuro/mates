@@ -15,6 +15,7 @@ import { useConnection } from "@/lib/connection";
 import "@/lib/leaving";
 import { useTheme } from "@/lib/theme";
 import { MacProvider } from "@/mac/provider";
+import { WidgetsSignedOut } from "@/widgets/signed-out";
 
 void SplashScreen.preventAutoHideAsync();
 
@@ -99,6 +100,7 @@ export default function RootLayout() {
   return (
     <>
       <CloudAuth />
+      <WidgetsSignedOut />
       <StatusBar style="auto" />
       <Screens />
     </>

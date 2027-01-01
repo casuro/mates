@@ -21,6 +21,8 @@ class NotificationService: UNNotificationServiceExtension {
 
     // Expo's push service carries the notification's own data under "body".
     let data = request.content.userInfo["body"] as? [String: Any]
+    // First, since iOS may stop this as soon as the notification is handed back. It is a small local write.
+    WidgetNews(data: data, body: request.content.body)?.write()
     guard
       let sender = data?["sender"] as? String,
       let address = data?["image"] as? String,

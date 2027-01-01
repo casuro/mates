@@ -11,17 +11,20 @@ export type { Doc, Id } from "../../../web/convex/_generated/dataModel";
 export const api = anyApi as unknown as typeof webApi;
 
 // One client for the place the phone is connected to, made with the screens
-// behind the sign-in and closed with them (convex-provider.tsx).
-let current: ConvexReactClient | null = null;
+// behind the sign-in and closed with them (convex-provider.tsx). The car's
+// screen has one of its own (src/car), which may outlive the phone's or not.
+const clients: ConvexReactClient[] = [];
 
 export function openConvex(url: string): ConvexReactClient {
-  current = new ConvexReactClient(url, { unsavedChangesWarning: false });
-  return current;
+  const client = new ConvexReactClient(url, { unsavedChangesWarning: false });
+  clients.push(client);
+  return client;
 }
 export function closeConvex(client: ConvexReactClient): void {
-  if (current === client) current = null;
+  const at = clients.indexOf(client);
+  if (at >= 0) clients.splice(at, 1);
   void client.close().catch(() => undefined);
 }
 
 /** For what is asked outside the screens; null while nobody is signed in. */
-export const currentConvex = (): ConvexReactClient | null => current;
+export const currentConvex = (): ConvexReactClient | null => clients.at(-1) ?? null;

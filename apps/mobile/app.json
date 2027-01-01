@@ -15,7 +15,10 @@
         "usesNonExemptEncryption": false
       },
       "entitlements": {
-        "com.apple.developer.usernotifications.communication": true
+        "com.apple.developer.usernotifications.communication": true,
+        "com.apple.security.application-groups": [
+          "group.com.example.mates"
+        ]
       },
       "infoPlist": {
         "CFBundleDisplayName": "Mates",
@@ -92,7 +95,8 @@
           "cameraPermission": "Mates uses the camera to scan the code your Mac or server shows.",
           "microphonePermission": "Mates listens while you are on a call with a mate."
         }
-      ]
+      ],
+      "./plugins/with-carplay"
     ],
     "experiments": {
       "typedRoutes": true,

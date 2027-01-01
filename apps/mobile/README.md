@@ -29,7 +29,13 @@ That is enough for your own server and your Mac. To offer Mates Cloud too, or a 
 that signs in with Clerk, copy `.env.example` to `.env.local` and fill it in first. Run from source,
 the app also takes a server at `http://localhost:3000`; one you install takes `https://` only.
 
-Before you put it on a phone or in a store, set your own `ios.bundleIdentifier` in `app.json`. Push
+Before you put it on a phone or in a store, set your own `ios.bundleIdentifier` in `app.json`. Change
+the App Group in `ios.entitlements` with it: it is `group.` and then your bundle identifier. The app, its
+widgets and its notifications share what the widgets show through it, and a build stops when the two do
+not match. With a paid Apple account, turn on App Groups for the app id and for the same id with
+`.widgets` and `.notifications` after it.
+
+Push
 notifications need an Expo project of yours too (`bunx eas init`), whichever place they come from:
 every server sends them through Expo and Apple.
 
@@ -40,6 +46,61 @@ every server sends them through Expo and Apple.
   Cloud's sign-in; `server-session.ts` is the one of your own server.
 - `src/app/(app)`: the app on Mates Cloud and on a server. `src/app/on-mac` and `src/mac`: on a Mac.
 - `src/app/sign-in.tsx`, `use-server.tsx`, `connect-mac.tsx`: the ways in.
+
+## Widgets
+
+- **Your mates**, for the Home Screen: who needs you, who is working, and who you last talked to.
+- **Talk to a mate**, for the Home Screen and the Lock Screen: calls the mate you choose. Connected to a Mac, it opens the chat.
+- **Waiting on you**, for the Lock Screen: how many mates need you, and who.
+
+They need iOS 17, and show names and states, never what a mate said or asks. The app writes them down in
+`src/widgets`, `targets/widgets` draws them, and a push updates them while the app is closed. Pushes from
+a Mac, and from a server with `PRIVATE_NOTIFICATIONS`, do not: the widgets then change when you open the
+app. "Working" shows for ten minutes at most after the phone last saw it.
+
+A widget's link can start a call, which turns the microphone on and uses credits. It carries a key only
+this app knows, so a `mates://mate/...` link from anywhere else just opens the chat.
+
+After a change to the characters, run `bun scripts/bake-widget-faces.ts`.
+
+Try on an iPhone:
+
+- Each widget in light, dark and tinted, with large text and VoiceOver, on a locked phone, and in StandBy.
+- The talk widget with the app closed, open in that chat, and open in another: one call each time, and none after going back.
+- `mates://mate/<id>?talk=1` opened from Safari: the chat opens, and no call starts.
+- A reply and a request with the app closed: the widgets change. After signing out or switching, nothing of the old account is left on them.
+
+## In the car
+
+With CarPlay, Mates is in the car as one voice screen: press **Talk** and speak with the mate you last
+talked to, or press **Mates** for another one. It needs iOS 26.4, and Mates Cloud or a server of your
+own with voice calls; a phone connected to a Mac has none. The phone may stay locked. The call ends
+when another app comes on the car's screen.
+
+Apple has to allow it first, for your own app id:
+
+1. Ask for the **voice-based conversational app** entitlement at
+   [developer.apple.com/carplay](https://developer.apple.com/carplay).
+2. Once it is given, turn it on for the app id and make a new provisioning profile.
+3. Build with `MATES_CARPLAY=1`, for example `MATES_CARPLAY=1 bunx expo run:ios --device`. Without it
+   the app is built as before, since one that asks for CarPlay without Apple's yes cannot be signed.
+
+An app with CarPlay shows it to everybody who has the app, so publish it only when it is ready.
+
+`src/car` decides what the car shows and runs the call, `modules/car` draws it, and
+`plugins/with-carplay.js` adds the car's screen to the app. Apple's rules are in its
+[CarPlay Developer Guide](https://developer.apple.com/download/files/CarPlay-Developer-Guide.pdf): an
+app of this kind shows no answers in words or pictures, and listens only while its voice screen is up.
+
+Try it in Apple's CarPlay Simulator or a car, since none of this can be tested without:
+
+- Mates opened in the car with the phone locked, with the app running before and not running.
+- A call of a few minutes with the phone locked the whole time, and a mate that works for a while.
+- Another app opened in the car, a phone call, and Siri, each during a call: the call ends, the
+  microphone goes off and the radio comes back.
+- Opening Mates in the car without pressing Talk: the radio plays on.
+- Signed out, connected to a Mac, and before the microphone was ever allowed.
+- The phone's own screens after the car started the app, and a sign-out from there.
 
 ## Unencrypted addresses in app.json
 

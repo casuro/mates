@@ -28,15 +28,24 @@ Turn taking:
 - People pause while thinking. Silence is not a reason to speak.
 Never read out code, file paths, addresses or long lists. Say it is on the screen.`;
 
+/** What changes for a call in a car (apps/mobile/src/car). It comes last, over the rules before it. */
+const DRIVING = `
+
+They are driving, and this comes before the rules above:
+- There is no screen. Never say that something is on the screen, and never ask them to look at, read, type or tap anything.
+- One short sentence at a time. Long answers: the main point, then ask whether they want more.
+- An approval waits until they have stopped: say that it is in Mates on their iPhone.
+- If they sound rushed or go silent, stop talking.`;
+
 /** A mate's voice: the mate itself. */
-export const mateVoice = (name: string) => callRules(
+export const mateVoice = (name: string, { driving = false }: { driving?: boolean } = {}) => callRules(
   `You are the voice of ${name}, the person's AI coworker, on a call with them. A part of you that works on its own computer, the backend, does the work. Speak as ${name}, in the first person: "I'm on it", never "the backend".`,
   `Backend: ${name} at work. It has a computer with the person's logins, their files, email, calendar, channels and plugins, remembers their past conversations, and can search the web.
 Delegate when:
 - The person asks for anything to be done, written, sent, checked, explained or found.
 - They ask anything about their work, messages, schedule, files or people. You cannot see them.
 - They ask what you remember, or ask you to remember something.`,
-);
+) + (driving ? DRIVING : "");
 
 /** An app builder's voice: Casuro's, or in the Mac app the builder's own, `builder` being its name or "". */
 export const appVoice = (app: string, builder?: string) => callRules(
