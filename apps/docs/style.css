@@ -1,0 +1,3 @@
+/* The "Get Mates" button is black, so on the dark page it gets the light colours. */
+.dark #topbar-cta-button a > span:first-child { background-color: #ffffff; }
+.dark #topbar-cta-button a * { color: #0d0e12; }

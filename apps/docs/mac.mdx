@@ -1,0 +1,70 @@
+---
+title: "Set up on your Mac"
+description: "Install the free Mac app, connect your Claude or ChatGPT subscription, and make your first mate. It takes six steps."
+---
+
+You need a Mac with an Apple chip and macOS 13 or later (Apple menu > **About This Mac**), and a paid Claude subscription or ChatGPT Plus or higher. If you don't have both, use [Mates Cloud](/cloud).
+
+<Steps>
+  <Step title="Open Terminal">
+    Terminal is an app on every Mac that takes orders as lines of text. Press Command+Space, type **Terminal** and press Return.
+  </Step>
+  <Step title="Install Claude Code or Codex">
+    Mates reaches your subscription through this small free program: Claude Code for Claude, Codex for ChatGPT. Paste the line for yours into Terminal and press Return.
+
+    <CodeGroup>
+    ```bash Claude
+    curl -fsSL https://claude.ai/install.sh | bash
+    ```
+
+    ```bash ChatGPT
+    curl -fsSL https://chatgpt.com/codex/install.sh | sh
+    ```
+    </CodeGroup>
+
+    It can take a few minutes and show nothing. If it asks **Start Codex now?**, type **n** and press Return. It is done when a new line ending in **%** appears.
+  </Step>
+  <Step title="Sign in to it">
+    Paste this line and press Return.
+
+    <CodeGroup>
+    ```bash Claude
+    ~/.local/bin/claude auth login
+    ```
+
+    ```bash ChatGPT
+    ~/.local/bin/codex login
+    ```
+    </CodeGroup>
+
+    Your browser opens. Sign in as you always do. When a new line ending in **%** appears in Terminal, you can close it.
+  </Step>
+  <Step title="Install Mates">
+    [Download Mates](https://downloads.getmates.co/mates/Mates-arm64.dmg). Open the file, drag Mates into Applications, and open it from there.
+
+    A short tour starts.
+  </Step>
+  <Step title="Make your first mate">
+    On the last page of the tour, pick a ready-made job or [write your own](/work/chat#describe-the-job-of-a-mate). Give the mate a name and press **Create**. Leave the rest as it is.
+
+    If the page asks **What should your mates run on?**, your subscription is [not connected yet](/help/problems#it-says-not-installed-or-not-signed-in).
+  </Step>
+  <Step title="Send the first message">
+    It is already written in the chat. Press Return. You see the mate's steps, and then its answer.
+  </Step>
+</Steps>
+
+## Use both subscriptions
+
+Do steps 1 to 3 for the other one too. To change the AI in the middle of a chat, press the name of the model under the message box and pick another one.
+
+<Frame>
+  <img className="block dark:hidden" src="/images/switch-light.png" alt="The list of models over a chat with Otto, with Claude and ChatGPT models together" />
+  <img className="hidden dark:block" src="/images/switch-dark.png" alt="The list of models over a chat with Otto, with Claude and ChatGPT models together" />
+</Frame>
+
+## Update or uninstall
+
+Mates looks for updates by itself. When one is ready, press **Restart**. You can also check in **Settings > General**.
+
+To uninstall, quit Mates and drag it from Applications to the Trash. Your mates' files stay on your Mac.
