@@ -1,5 +1,5 @@
 import { ConvexError } from "convex/values";
-import type { MutationCtx, QueryCtx } from "../_generated/server";
+import type { ActionCtx, MutationCtx, QueryCtx } from "../_generated/server";
 import type { Doc, Id } from "../_generated/dataModel";
 
 // A mate's own avatar as everything else sees it: what a mate is drawn
@@ -66,4 +66,51 @@ export async function releaseAvatar(ctx: MutationCtx, avatarId: Id<"mateAvatars"
     .withIndex("by_org_owner", (q) => q.eq("organizationId", avatar.organizationId).eq("ownerId", avatar.userId))
     .collect();
   if (!mates.some((mate) => mate.avatarId === avatarId)) await deleteAvatar(ctx, avatar);
+}
+
+// ---- a mate's pictures that go along with its link (mates/links.ts) ----
+
+/** One file for each state; one not made yet is left out. */
+export type Pictures = NonNullable<Doc<"mateLinks">["pictures"]>;
+
+/** What the mate wears now, or null for an animal. */
+export async function picturesOf(ctx: Pick<QueryCtx, "db">, mate: Pick<Doc<"mates">, "avatarId">): Promise<Pictures | null> {
+  const states = mate.avatarId ? (await ctx.db.get(mate.avatarId))?.states : undefined;
+  if (!states?.standing.storageId) return null;
+  const { laptop, phone } = states;
+  return { standing: states.standing.storageId, ...(laptop.storageId ? { laptop: laptop.storageId } : {}), ...(phone.storageId ? { phone: phone.storageId } : {}) };
+}
+
+/** New files with the same pictures, so that neither side's end is the other's. Null when `standing` is gone. */
+export async function copyPictures(ctx: Pick<ActionCtx, "storage">, from: Pictures): Promise<Pictures | null> {
+  const copy = async (id: Id<"_storage"> | undefined) => {
+    const file = id && (await ctx.storage.get(id));
+    return file ? await ctx.storage.store(file) : undefined;
+  };
+  const standing = await copy(from.standing);
+  if (!standing) return null;
+  const [laptop, phone] = [await copy(from.laptop), await copy(from.phone)];
+  return { standing, ...(laptop ? { laptop } : {}), ...(phone ? { phone } : {}) };
+}
+
+export async function deletePictures(ctx: Pick<MutationCtx, "db" | "storage">, pictures: Pictures | null | undefined): Promise<void> {
+  for (const id of Object.values(pictures ?? {})) if (await ctx.db.system.get(id)) await ctx.storage.delete(id);
+}
+
+/** A link with the pictures it holds. */
+export async function deleteMateLink(ctx: Pick<MutationCtx, "db" | "storage">, link: Doc<"mateLinks">): Promise<void> {
+  await deletePictures(ctx, link.pictures);
+  await ctx.db.delete(link._id);
+}
+
+/** An avatar of a person from pictures that are theirs from here on, for a mate they are given. */
+export async function avatarFrom(ctx: MutationCtx, { standing, laptop, phone }: Pictures, organizationId: Id<"organizations">, userId: Id<"users">): Promise<Id<"mateAvatars">> {
+  const now = Date.now();
+  // One that was not made yet can be asked for, as after a failed call.
+  const state = (storageId: Id<"_storage"> | undefined) => (storageId ? { status: "ready" as const, storageId } : { status: "failed" as const });
+  return await ctx.db.insert("mateAvatars", {
+    organizationId, userId, by: "mac", words: "", references: [], drafts: [], master: standing,
+    states: { standing: state(standing), laptop: state(laptop), phone: state(phone) },
+    status: "ready", usedAt: now, createdAt: now, updatedAt: now,
+  });
 }

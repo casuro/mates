@@ -6,6 +6,7 @@ import { macRingOf } from "../lib/macRings";
 import { ownedMate } from "./index";
 import { callReport, lineOf, recentCallsOf } from "./phone";
 import { flueTarget } from "./routines";
+import { requireAllowed } from "./locked";
 
 // A call placed by a mate at work on its owner's Mac, from its own number.
 // The Flue host places it with the code its phone_call tool runs, so every rule
@@ -44,6 +45,7 @@ export const begin = internalMutation({
   handler: async (ctx, { mateId, key, ring, to }): Promise<Begun> => {
     const owned = await ownedMate(ctx, mateId);
     if (!owned) throw new ConvexError("Not authorized");
+    requireAllowed(owned.mate);
     if (!key || key.length > 64) throw new ConvexError("Not a call's key");
     const have = await ringBy(ctx, mateId, key);
     if (have) return { answer: have.answer ?? null, asked: true, to: "" };

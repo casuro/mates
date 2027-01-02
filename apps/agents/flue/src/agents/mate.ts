@@ -16,7 +16,7 @@ import {
   useSubagent,
   useTool,
 } from "@flue/runtime";
-import { HELPER, matePrompt } from "../prompts/mate";
+import { HELPER, lockedPrompt, matePrompt } from "../prompts/mate";
 import { joinsRunningReply, useJoinedDeliveries } from "../joined-deliveries";
 import { readMacChat, useMacChat } from "../mac-chat";
 import { ON_MAC_TOO, macFileTools, noteSentFrom, useMacComputer } from "../mac-computer";
@@ -42,6 +42,8 @@ import {
 } from "../mate-tools";
 import { appTools, type PendingDelete } from "../app-tools";
 import { boardTools } from "../board-tools";
+import { lessonTools } from "../lesson-tools";
+import { shareTools } from "../share-tools";
 import { PLUGIN_SKILLS, type PluginSkillId } from "../skills";
 import { e2b } from "../sandboxes/e2b";
 import { connectDesktop, liveDesktop, noteActivity, pauseWorkspace } from "../sandboxes/desktop";
@@ -127,7 +129,12 @@ interface MateSeed {
   approval?: Approval;
   timezone: string;
   owner: { name: string; email: string };
-  workspace: { key: string; sandboxId: string | null };
+  /** Added from a link and not allowed by its owner yet (convex/mates/locked.ts): it only talks. */
+  locked?: boolean;
+  /** Its instructions are somebody else's words (convex/schema.ts mates.jobFromLink). */
+  fromLink?: boolean;
+  /** Null while it is locked. */
+  workspace: { key: string; sandboxId: string | null } | null;
   /** Plugins the owner added that a skill backs (../skills). */
   plugins?: string[];
   /** Remote MCP servers the owner signed in to (convex/mates/pluginConnections.ts). */
@@ -500,6 +507,7 @@ function ChannelMate({ id }: AgentProps, conversation: Exclude<Conversation, { k
     name: seed?.name ?? "a mate",
     owner,
     instructions: seed?.instructions ?? "",
+    fromLink: seed?.fromLink,
     ownersOnly,
     request: Boolean(wake?.requestId),
     reportsBack: reportsBack(conversation.mateId, channel),
@@ -795,7 +803,11 @@ function OneToOneMate({ id }: AgentProps) {
   // The delivery too, not only the flag: the render that starts a turn
   // runs before any start hook, and it is the one that fixes the plugins'
   // MCP connections for the whole turn.
-  const narrowed = readShared || fromSharedSlack(delivery);
+  // A mate that is locked is narrowed on every turn: what it was told to do is a
+  // stranger's text, and its owner has not allowed it anything yet. Its seed
+  // names nothing of theirs either, and Convex refuses what it asks for.
+  const locked = seed?.locked === true;
+  const narrowed = locked || readShared || fromSharedSlack(delivery);
   // The plugins' mcp__ tools stay mounted until the turn ends (Flue reads
   // MCP connections once per turn), so their calls are refused on the way
   // to the server instead (../mate-tools.ts coreToolsFetch).
@@ -882,7 +894,7 @@ function OneToOneMate({ id }: AgentProps) {
     return page;
   };
 
-  const browseOn = async (workspace: MateSeed["workspace"], op: BrowserOp, args?: Record<string, unknown>) => {
+  const browseOn = async (workspace: NonNullable<MateSeed["workspace"]>, op: BrowserOp, args?: Record<string, unknown>) => {
     if (!computer) setComputer(true);
     const onReady = (sandbox: Parameters<typeof ensureMateView>[0], created: boolean) => {
       if (created && workspace.sandboxId) toTell.add(id);
@@ -1266,7 +1278,7 @@ function OneToOneMate({ id }: AgentProps) {
           title: string;
           status: string;
           nextRunAt: number;
-          schedule: { kind: "interval"; minutes: number } | { kind: "daily"; hour: number; minute: number; timezone: string };
+          schedule: { kind: "interval"; minutes: number } | { kind: "daily"; hour: number; minute: number; timezone: string; on?: string };
         }[];
         if (routines.length === 0) return { output: "No routines." };
         return {
@@ -1275,7 +1287,7 @@ function OneToOneMate({ id }: AgentProps) {
               const when =
                 r.schedule.kind === "interval"
                   ? `every ${r.schedule.minutes} min`
-                  : `daily at ${String(r.schedule.hour).padStart(2, "0")}:${String(r.schedule.minute).padStart(2, "0")} ${r.schedule.timezone}`;
+                  : `${r.schedule.on ? `every ${r.schedule.on}` : "daily"} at ${String(r.schedule.hour).padStart(2, "0")}:${String(r.schedule.minute).padStart(2, "0")} ${r.schedule.timezone}`;
               return `${r._id} · ${r.title} · ${when} · ${r.status} · next ${new Date(r.nextRunAt).toISOString()}`;
             })
             .join("\n"),
@@ -1335,7 +1347,7 @@ function OneToOneMate({ id }: AgentProps) {
   // offered at all: everything the mate writes is relayed there already
   // (channels/telegram.ts), and a model given the tool anyway sends the
   // answer twice and then narrates having sent it.
-  const telegramChatId = seed?.telegram?.chatId;
+  const telegramChatId = locked ? undefined : seed?.telegram?.chatId;
   if (telegramChatId !== undefined && !fromTelegram)
     // eslint-disable-next-line react-hooks/rules-of-hooks -- a Flue tool, declared conditionally on purpose
     useTool(postTelegramMessage(telegramChatId, id, seed?.name ?? "Mate"));
@@ -1357,7 +1369,7 @@ function OneToOneMate({ id }: AgentProps) {
   // back other people's messages narrows the rest of the turn (above); the
   // read and send tools stay, so the mate can still answer the owner there.
   const fromSlack = isRelayingToSlack(id);
-  const inSlack = seed?.apps?.includes("slack") ?? false;
+  const inSlack = !locked && (seed?.apps?.includes("slack") ?? false);
   if (inSlack) {
     const sharedRead = () => {
       setReadShared(true);
@@ -1400,6 +1412,14 @@ function OneToOneMate({ id }: AgentProps) {
   const boards = narrowed ? [] : boardTools({ convex: convexClient, secret: glueSecret, mateId: id });
   // eslint-disable-next-line react-hooks/rules-of-hooks -- Flue tools, one per board tool on purpose
   for (const tool of boards) useTool(tool);
+  // Its owner's lessons. Not on a narrowed turn: a shared one is read by everyone with its link.
+  const lessons = narrowed ? [] : lessonTools({ convex: convexClient, secret: glueSecret, mateId: id });
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- Flue tools, one per lesson tool on purpose
+  for (const tool of lessons) useTool(tool);
+  // A copy of itself for its owner to share: only when they ask in their own conversation, not on the phone or in a routine.
+  const sharing = narrowed || delivery.kind !== "user" || phoneTurnPin(delivery.body) ? [] : shareTools({ convex: convexClient, secret: glueSecret, mateId: id });
+  // eslint-disable-next-line react-hooks/rules-of-hooks -- Flue tools, one per share tool on purpose
+  for (const tool of sharing) useTool(tool);
 
   const owner = seed?.owner.name ?? "your owner";
   // The prompt must not change between renders (the runtime announces
@@ -1423,10 +1443,13 @@ function OneToOneMate({ id }: AgentProps) {
     return names.length > 0 ? [`${plugin}: ${names.join(", ")}`] : [];
   });
 
+  if (locked) return lockedPrompt({ name: seed.name, owner, instructions: seed.instructions, fromLink: seed.fromLink, today, timezone: seed.timezone });
+
   return matePrompt({
     name: seed?.name ?? "an assistant",
     owner,
-    instructions: seed?.instructions?.trim() ?? "",
+    instructions: seed?.instructions ?? "",
+    fromLink: seed?.fromLink,
     approval: seed?.approval,
     connected,
     connectedNames,

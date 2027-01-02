@@ -49,6 +49,10 @@ function AppContent({ children }: { children: ReactNode }) {
     // What an invitation and a new-password link open.
     pathname.startsWith("/join/") ||
     pathname.startsWith("/new-password/") ||
+    // A lesson somebody shared by link, for whoever has it.
+    pathname.startsWith("/lesson/") ||
+    // The same of a mate. What its Add leads to is behind the sign-in.
+    /^\/mate\/[^/]+\/?$/.test(pathname) ||
     // Screens with stand-in data, in development only (app/dev).
     (process.env.NODE_ENV === "development" && pathname.startsWith("/dev/"))
   ) {

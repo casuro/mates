@@ -99,6 +99,8 @@ export function localWork() {
 
   beforeAll(() => {
     process.env.PATH = PATH;
+    // Again: a test file that ran since this one was read may have set its own.
+    process.env.FLUE_AGENT_SECRET = "server-secret";
     savedEnv = process.env.MICRO_APPS_PROVIDERS;
     process.env.MICRO_APPS_PROVIDERS = "fake";
     shared = providersFromEnv();

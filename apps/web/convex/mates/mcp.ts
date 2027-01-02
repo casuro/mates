@@ -5,6 +5,7 @@ import { requireServerSecret } from "../lib/serverSecret";
 import { ownedMateOf, sendTargetFor } from "./index";
 import { activeAccountsOf, userForClerkId } from "../lib/clerkCaller";
 import { decideAs, pendingRequestsFor } from "./approvals";
+import { isLocked } from "./locked";
 import { matchApp, managedApps, overviewsOf, statusOf } from "../microApps/forMates";
 import { microAppsEnabled } from "../microApps/flag";
 
@@ -37,7 +38,7 @@ export const matesForMcp = query({
         .query("mates")
         .withIndex("by_org_owner", (q) => q.eq("organizationId", account._id).eq("ownerId", user._id))
         .collect();
-      for (const mate of mates) owned.push({ mate, account });
+      for (const mate of mates) if (!isLocked(mate)) owned.push({ mate, account });
     }
     // As the sidebar orders them (mates.list): never-used mates after, newest first.
     const sortAt = ({ mate }: { mate: Doc<"mates"> }) => mate.lastMessageAt ?? mate._creationTime;

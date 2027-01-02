@@ -58,10 +58,10 @@ const latest = (text: string) => (text.length <= 32 ? text : `…${text.slice(te
 
 const Slot = ({ children }: { children: ReactNode }) => <span style={{ width: SIDE }} className="flex shrink-0 items-center justify-center">{children}</span>;
 
-type BarDoes = { /** Stays the same function. */ onLevel: BarApi["onLevel"]; onStop: () => void; onAllow: (what: NonNullable<Wingmate["what"]>) => void; onAnswer: (yes: boolean) => void; /** Stays the same function. */ onSize?: (width: number, height: number) => void };
+type BarDoes = { /** Stays the same function. */ onLevel: BarApi["onLevel"]; onStop: () => void; onAllow: (what: NonNullable<Wingmate["what"]>) => void; onAnswer: (yes: boolean) => void; onMove: BarApi["move"]; /** Stays the same function. */ onSize?: (width: number, height: number) => void };
 
 /** null: it folds up. */
-export function BarView({ state, onLevel, onStop, onAllow, onAnswer, onSize }: { state: BarState | null } & BarDoes) {
+export function BarView({ state, onLevel, onStop, onAllow, onAnswer, onMove, onSize }: { state: BarState | null } & BarDoes) {
   const [box, setBox] = useState<HTMLDivElement | null>(null), [size, setSize] = useState({ width: 0, height: 0 }), last = useRef<BarState | null>(null), still = useReducedMotion();
   // As large as what is in it, whatever changes that.
   useEffect(() => {
@@ -74,10 +74,10 @@ export function BarView({ state, onLevel, onStop, onAllow, onAnswer, onSize }: {
   if (state) last.current = state;
   const now = last.current;
   if (!now) return null;
-  const { phase, text = "", what, notch } = now, open = !!state && size.width > 0;
+  const { phase, text = "", what, notch } = now, lesson = ["starting", "listening", "working", "done"].includes(phase!) ? now.lesson : undefined, open = !!state && size.width > 0;
   const said = phase === "downloading" ? `Downloading ${Math.round((now.progress ?? 0) * 100)}%` : phase === "starting" ? "Starting" : phase === "listening" || now.words ? latest(text) || "Listening" : phase === "done" ? "Done" : text;
   const line = phase === "working" || (phase === "listening" && !!text), message = phase === "failed" || phase === "asking" || phase === "allow";
-  const words = <m.p key={phase === "listening" || now.words ? "words" : said} role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }} className={cn(message ? "max-h-32 max-w-56 overflow-y-auto text-balance wrap-break-word [scrollbar-width:none]" : line ? "truncate" : "sr-only")}>{said}</m.p>;
+  const words = <m.p key={phase === "listening" || now.words ? "words" : said} role="status" initial={{ opacity: 0 }} animate={{ opacity: 1 }} transition={{ duration: 0.18 }} className={cn(message ? "max-h-52 max-w-56 overflow-y-auto text-balance wrap-break-word whitespace-pre-line [scrollbar-width:none]" : line ? "truncate" : "sr-only")}>{said}</m.p>;
   return (
     <m.div role="group" aria-label="Wingmate" initial={{ width: Math.max(0, notch.width - 2), height: notch.width && notch.height }} transition={still ? { duration: 0 } : open ? GROWS : FOLDS}
       animate={open ? size : { width: notch.width ? notch.width - 2 : size.width * 0.6, height: notch.width && notch.height }} className="absolute top-0 left-1/2 -translate-x-1/2 text-white select-none">
@@ -86,10 +86,18 @@ export function BarView({ state, onLevel, onStop, onAllow, onAnswer, onSize }: {
         <div ref={setBox} style={{ minWidth: notch.width + 2 * SIDE }} className={cn("absolute top-0 left-1/2 w-max -translate-x-1/2 text-xs leading-4 font-medium transition-opacity duration-150", !open && "opacity-0")}>
           <div style={{ height: notch.height }} className="flex items-center justify-between">
             <Slot>{phase === "failed" ? <CircleAlert size={15} className="text-destructive" /> : <span className={cn(phase === "working" && "animate-[glide_1.8s_ease-in-out_infinite]")}><Wing size={15} /></span>}</Slot>
-            {line && !notch.width && <span className="max-w-[220px] min-w-0 text-white/85">{words}</span>}
+            {line && !lesson && !notch.width && <span className="max-w-[220px] min-w-0 text-white/85">{words}</span>}
             <Slot><End {...now} onLevel={onLevel} onStop={onStop} /></Slot>
           </div>
-          {line ? !!notch.width && <div style={{ width: notch.width + 2 * SIDE }} className="px-4 pb-2 text-center text-white/85">{words}</div> : !message ? words : (
+          {lesson ? (
+            <div style={{ width: Math.max(260, notch.width + 2 * SIDE) }} className="flex flex-col items-center gap-2 px-5 pt-0.5 pb-3 text-center">
+              <div role="status" className="w-full">
+                <p className="truncate text-white/85 tabular-nums">{lesson.over ? "Lesson finished" : latest(text) || `Step ${lesson.at + 1} of ${lesson.of}`}</p>
+                <p className="max-h-32 overflow-y-auto text-balance wrap-break-word [scrollbar-width:none]">{lesson.over ? lesson.title : lesson.do}</p>
+              </div>
+              {!lesson.over && <span className="flex gap-1.5"><Button small kind="quiet" disabled={!lesson.at} onClick={() => void onMove("back")}>Back</Button><Button small onClick={() => void onMove("next")}>Next</Button></span>}
+            </div>
+          ) : line ? !!notch.width && <div style={{ width: notch.width + 2 * SIDE }} className="px-4 pb-2 text-center text-white/85">{words}</div> : !message ? words : (
             <div className="flex flex-col items-center gap-2 px-5 pt-0.5 pb-3 text-center">
               {words}
               {what && <Button small onClick={() => onAllow(what)}>Allow</Button>}

@@ -5,6 +5,7 @@ import type { Id } from "../_generated/dataModel";
 import { requireServerSecret } from "../lib/serverSecret";
 import { ownedMate } from "./index";
 import { pictureModelLabel } from "../lib/ai/imageModel";
+import { requireAllowed } from "./locked";
 
 // The pictures a mate made with generate_image (schema: mateImages; the
 // tool is apps/agents/flue src/image-tools.ts). The
@@ -26,6 +27,7 @@ async function mateOf(ctx: MutationCtx, mateId: string) {
   const id = ctx.db.normalizeId("mates", mateId);
   const mate = id ? await ctx.db.get(id) : null;
   if (!mate) throw new Error("No such mate");
+  requireAllowed(mate);
   return mate;
 }
 

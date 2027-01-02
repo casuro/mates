@@ -422,6 +422,8 @@ export function useClipLaptopOut(character: CharacterId | null, wearer: string):
   );
 }
 
+const noChange = () => () => {};
+
 /**
  * A character as a mate's or an agent's face. Live, it breathes and
  * fidgets, and opens its laptop while `working`; not live (lists, the
@@ -458,7 +460,10 @@ export function ClipMascot({
   const still = useReducedMotion();
   const moving = live && !still && isAnimated(character);
   // Multiplying the white away turns the mascot black on a dark page.
-  const dark = useTheme().resolvedTheme === "dark";
+  // Not before the page is hydrated: the server cannot know the theme, and
+  // what it drew would keep its blend.
+  const hydrated = useSyncExternalStore(noChange, () => true, () => false);
+  const dark = useTheme().resolvedTheme === "dark" && hydrated;
 
   useEffect(() => {
     if (!moving) return;

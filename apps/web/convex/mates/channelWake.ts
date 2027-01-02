@@ -8,6 +8,7 @@ import { audienceFor, type AudienceMember } from "../lib/matePolicy";
 import { walletStanding } from "../billing/credits";
 import { isActiveMember } from "./index";
 import { recordDenied } from "./channels";
+import { isLocked } from "./locked";
 
 /**
  * The trusted context of a channel conversation, merged into the mate's
@@ -213,6 +214,7 @@ export async function wakeAddressed(ctx: MutationCtx, cause: WakeCause): Promise
     const candidate = member && mateId ? await ctx.db.get(mateId) : null;
     const mate =
       candidate &&
+      !isLocked(candidate) &&
       senderOwnerId &&
       candidate.organizationId === channel.organizationId &&
       (await isActiveMember(ctx, channel.organizationId, senderOwnerId)) &&

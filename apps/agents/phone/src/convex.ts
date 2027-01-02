@@ -16,6 +16,8 @@ export interface ResolvedLine {
   route: "livekit" | "openai";
   mateName: string;
   instructions: string;
+  /** Somebody else wrote those, and shared the mate by link. Absent is the owner's own. */
+  fromLink?: boolean;
   /** How the mate sounds, one of GPT-Live's voices. */
   voice: string;
   timezone: string | null;

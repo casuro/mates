@@ -47,7 +47,7 @@ function MatesPage() {
   const route = useAction(api.mates.quickStart.route);
   const mates = useQuery(
     api.mates.index.list,
-    orgId ? { organizationId: orgId as Id<"organizations"> } : "skip"
+    orgId ? { organizationId: orgId as Id<"organizations">, withLocked: true } : "skip"
   );
   const [creating, setCreating] = useState(false);
   const [browsing, setBrowsing] = useState(false);
@@ -218,7 +218,7 @@ function MatesPage() {
         <>
           <PluginBrowser
             organizationId={orgId as Id<"organizations">}
-            mates={mates ?? []}
+            mates={mates?.filter((mate) => !mate.locked) ?? []}
             open={browsing}
             onOpenChange={setBrowsing}
           />

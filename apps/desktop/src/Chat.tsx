@@ -14,6 +14,7 @@ import { BELOW, COLUMN, GUTTER, Prompt } from "./Prompt";
 import { Prose } from "./Prose";
 import { replyTo, reveal, type Sought } from "./replies";
 import { hush, ReadOut, useReading } from "./speech";
+import { SharePrepared } from "./ShareMate";
 import { Doing, Steps, Worked, type Talker } from "./Steps";
 import type { Item, Mate, Need, State } from "./types";
 
@@ -87,7 +88,7 @@ function Open({ mate, needs, agents, active, offline }: { mate: Mate; needs: Nee
 // ---- The conversation
 
 /** What a person asked, and everything that came of it, in order: a run of steps, or one other thing. `jobs`: the tasks it gave to outside agents. `apps`: the ones it worked on. `time` when it began well after what was before. */
-type Turn = { id: string; time: number | null; asked?: Item; parts: (Item | Item[])[]; jobs: Item[]; apps: string[]; worked: number };
+type Turn = { id: string; time: number | null; asked?: Item; parts: (Item | Item[])[]; jobs: Item[]; apps: string[]; /** It made its copy to share ready. */ share?: true; worked: number };
 
 function turnsOf(items: Item[]): Turn[] {
   const out: Turn[] = [];
@@ -100,8 +101,10 @@ function turnsOf(items: Item[]): Turn[] {
     else if (item.kind !== "note" && item.kind !== "job") turn.worked += item.at - before;
     const last = turn.parts.at(-1);
     if (item.app && !turn.apps.includes(item.app)) turn.apps.push(item.app);
+    if (item.share) turn.share = true;
     if (item.kind === "user") turn.asked = item;
     else if (item.kind === "job") turn.jobs.push(item);
+    else if (item.share) { /* under the reply, with its button */ }
     else if (item.kind !== "step") turn.parts.push(item);
     else if (Array.isArray(last)) last.push(item);
     else turn.parts.push([item]);
@@ -188,6 +191,7 @@ export function Transcript({ mate, items, needs = NOTHING, replies = false, onBr
   useEffect(() => { if (cleared) replyTo(mate.id, null); }, [cleared, mate.id]);
 
   const { turns, queued, runs } = useMemo(() => ({ runs: runsIn(items ?? []), turns: turnsOf((items ?? []).filter((i) => !i.queued)), queued: (items ?? []).filter((i) => i.queued) }), [items]);
+  const shared = turns.map((t) => !!t.share).lastIndexOf(true);
   const empty = loaded && items.length === 0 && needs.length === 0;
   const pill = "appear flex h-[26px] items-center gap-2 rounded-full border border-chat-composer-border bg-popover px-3 text-xs text-chat-foreground transition-colors hover:text-foreground";
   // What waits is only pointed to while none of it can be seen. A sliver at the edge does not count.
@@ -211,7 +215,7 @@ export function Transcript({ mate, items, needs = NOTHING, replies = false, onBr
             <div className={cn(COLUMN, "flex flex-1 flex-col", empty && "justify-end")}>
               {empty ? start : (
                 <div className="flex flex-col gap-5" role="log" aria-label={`Chat with ${mate.name}`}>
-                  {turns.map((t, i) => <TurnView key={t.id} turn={t} mate={mate} last={i === turns.length - 1} replies={replies} runs={runs} />)}
+                  {turns.map((t, i) => <TurnView key={t.id} turn={t} mate={mate} last={i === turns.length - 1} shares={i === shared} replies={replies} runs={runs} />)}
                   {needs.length > 0 && <div ref={asks} className="scroll-my-8 space-y-2">{needs.map((n) => <NeedCard key={n.id} need={n} mate={mate} onBrowser={onBrowser} />)}</div>}
                   {queued.length > 0 && <div ref={queue} className="scroll-my-8 space-y-2">{queued.map((q) => <Message key={q.id} item={q} who={mate.name} />)}</div>}
                 </div>
@@ -235,7 +239,7 @@ export function Transcript({ mate, items, needs = NOTHING, replies = false, onBr
 }
 
 /** The last turn shows its steps, the ones before it fold them away. */
-function TurnView({ turn: t, mate, last, replies, runs }: { turn: Turn; mate: Talker; last: boolean; replies: boolean; runs: Set<string> }) {
+function TurnView({ turn: t, mate, last, shares, replies, runs }: { turn: Turn; mate: Talker; last: boolean; /** The newest copy to share was made ready here. */ shares: boolean; replies: boolean; runs: Set<string> }) {
   const [picked, setPicked] = useState<boolean | null>(null), open = picked ?? last;
   const live = last && mate.status !== "idle", steps = t.parts.some(Array.isArray);
   const reply = t.parts.filter((p): p is Item => !Array.isArray(p) && p.kind === "mate").at(-1);
@@ -248,6 +252,7 @@ function TurnView({ turn: t, mate, last, replies, runs }: { turn: Turn; mate: Ta
       {(live || steps || (t.asked && reply)) && <Worked mate={mate} worked={t.worked} live={live} open={open} onToggle={steps ? () => setPicked(!open) : undefined} />}
       {t.parts.map((p) => Array.isArray(p) ? open && <Steps key={p[0].id} items={p} /> : <Message key={p.id} item={p} jobs={p === reply ? jobs : undefined} apps={p === reply ? apps : undefined} who={mate.name} first={runs.has(p.id)} chat={replies ? mate.id : undefined} actions={p === reply ? (last ? "shown" : "hover") : undefined} />)}
       {!reply && (jobs || apps) && <Cards jobs={jobs} apps={apps} />}
+      {t.share && <SharePrepared mateId={mate.id} open={shares} />}
       {live && mate.status === "working" && <Doing mate={mate} said={t.parts.flat().at(-1)?.text} />}
     </div>
   );

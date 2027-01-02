@@ -89,9 +89,11 @@ const tabs = () => app.run(`[...document.querySelectorAll("main [role=tab]")].ma
 const cloud = (js) => app.inMain(`const s = global.e2eCloud; ${js}`);
 /** The mates of one home, by name. */
 const names = async (home) => (await app.state()).mates.filter((m) => m.home === home).map((m) => m.name);
-/** A section of the sidebar ("Mates", "Apps"): whether it is folded, and pressing its name. */
+/** A section of the sidebar ("Mates", "Library"): whether it is folded, and pressing its name. */
 const folded = (title) => app.run(`document.querySelector("section[aria-label=${title}] button[aria-expanded]")?.ariaExpanded === "false"`);
 const fold = (title) => app.clickOn(`section[aria-label=${title}] button[aria-expanded]`);
+/** From the + of the Library. */
+const add = async (what) => { await app.click("Add to Library"); await app.click(what); };
 /** The usage strip at the foot of the window: "Claude34% ChatGPT56%", always in this order. */
 const strip = () => app.run(`[...(document.querySelector("footer button[aria-haspopup=dialog]")?.children ?? [])].slice(1).map((e) => e.textContent).join(" ")`);
 const used = (words, ms) => until(`the usage strip to say ${words}`, async () => (await strip()).startsWith(words), ms);
@@ -533,7 +535,7 @@ const PARTS = {
       assert.equal(await seen(), "0", "the wave is there before it hears"); await until("the wave, with the first level", async () => (await seen()) === "1"); assert.ok(flat(await wave()), "it moves in silence"); await sleep(300); assert.ok(flat(await wave()), "it moves by itself");
       await until("the wave to be as high as the sound", async () => (await wave()).every((h) => h >= 11)); await until("the wave to be flat again", async () => flat(await wave())); await says("put it in my calendar"); await says("Opening the timetable"); await says(ASKS);
       await press("Yes"); await says("Listening"); await says("Closing Safari"); assert.equal(await inBar("!!document.querySelector('[data-wave]')"), false); const high = () => inBar("document.querySelector('[role=group]').offsetHeight"), before = (await sleep(600), await high()); await says("wait, keep it open"); await until("the wave while it works", async () => (await wave()).some((h) => h >= 11)); assert.equal(await high(), before, "the bar grew for the words"); await says("Closing Safari"); await says("Done"); await says("Listening"); assert.ok(!(await inBar("document.body.innerText")).includes("08:12"), "the bar shows the answer"); assert.deepEqual(toWingmate("answer").map((l) => l.yes), [true]);
-      await until("the wave, with words and no level", async () => (await seen()) === "1"); await says("Music is not on this Mac."); await says("Open Notes"); await press("Stop"); await gone(); assert.equal(toWingmate("stop").length, 1); assert.deepEqual(toWingmate("talk").at(-1).names.slice(0, 3), ["Mates", "Wingmate", "Mates"]); assert.ok(toWingmate("talk").at(-1).names.includes("Mia"), "a mate's name is not there");
+      await until("the wave, with words and no level", async () => (await seen()) === "1"); await says("Music is not on this Mac."); await says("Open Notes"); await press("Stop"); await gone(); assert.equal(toWingmate("stop").length, 1); assert.deepEqual(toWingmate("talk").at(-1).names.slice(0, 3), ["Casuro", "Wingmate", "Mates"]); assert.ok(toWingmate("talk").at(-1).names.includes("Mia"), "a mate's name is not there");
       for (const dark of [false, true]) { await app.dark(dark); await app.shot(`sidebar-row-${dark ? "dark" : "light"}`); }
       const keys = () => app.inMain("[...global.e2eShortcuts.values()][0](); return true");
       await keys(); await says("Listening"); await keys(); await gone(); assert.equal(toWingmate("start").length, 1); await app.dark(false);
@@ -541,6 +543,60 @@ const PARTS = {
       const row = () => app.run(`document.querySelector("${ROW}").innerText.trim()`), press2 = async () => { await app.clickOn(ROW); await until("the bar", on); await app.clickOn(STOP); await gone(); assert.equal(await app.run(`!!document.querySelector("${STOP}")`), false); };
       await until("the row to show the keys", async () => /Space/.test(await row())); await app.inMain("global.e2eTaken = true; global.e2eShortcuts.clear(); return true"); await press2(); await until("the row without the keys", async () => (await row()) === "Wingmate");
       await app.inMain("global.e2eTaken = false; return true"); await press2(); await until("the row to show the keys", async () => /Space/.test(await row()));
+    });
+    await check("Wingmate teaches a lesson written on its page: a step is seen to be done, Next moves on, and it ends", async () => {
+      const at = path.join(app.data, "wingmate", "data"), bar = (js) => app.inMain(`const w = electron.BrowserWindow.getAllWindows().find((w) => w.getTitle() === "Wingmate"); return w ? w.webContents.executeJavaScript(${JSON.stringify(js)}) : null`);
+      const says = (text) => until(`the bar to say "${text}"`, async () => (await bar("document.querySelector('[role=group]')?.innerText"))?.includes(text)), press = (name) => bar(`[...document.querySelectorAll("button")].find((b) => b.innerText === "${name}").click()`);
+      fs.mkdirSync(at, { recursive: true }); fs.writeFileSync(path.join(at, "allowed.json"), "{}"); fs.rmSync(path.join(at, "told.jsonl"), { force: true });
+      fs.writeFileSync(path.join(at, "plays.json"), JSON.stringify([[600, { is: "done", ok: true, why: "begin", text: "" }], [1500, { is: "looking" }, 400, { is: "done", ok: true, why: "acted", lesson: "next", text: "" }], [{ is: "done", ok: true, why: "begin", text: "" }]]));
+      await app.sees("Make a checklist in Notes"); await add("New lesson"); await until("the editor", () => app.run(`!!document.querySelector(".lesson-text li")`));
+      await app.type("input[aria-label=Title]", "Send a mail"); await app.key("Enter"); await app.key("Enter"); await app.type(".lesson-text", "Open Mail"); await app.key("Enter"); await app.type(".lesson-text", "Press New Message"); await app.key("Enter"); await app.shot("lesson-editor"); await app.click("Save");
+      await until("it to be kept", () => fs.existsSync(path.join(app.data, "wingmate", "lessons", "send-a-mail.md"))); assert.equal(fs.readFileSync(path.join(app.data, "wingmate", "lessons", "send-a-mail.md"), "utf8"), "---\ntype: lesson\ntitle: Send a mail\n---\n\n1. Open Mail\n2. Press New Message\n"); await app.shot("lessons");
+      await app.click("Start"); await says("Step 1 of 2"); await says("Open Mail"); assert.equal(await bar("[...document.querySelectorAll('button')].find((b) => b.innerText === 'Back').disabled"), true); await says("Step 2 of 2"); await says("Press New Message");
+      await until("it to wait", () => toWingmate("talk").length === 4); assert.deepEqual(toWingmate("talk").map((l) => [l.autopilot, l.teach.at, l.teach.why]), [[false, 0, "begin"], [false, 0, "wait"], [false, 1, "begin"], [false, 1, "wait"]]);
+      await press("Next"); await says("Lesson finished"); await until("the bar to close", async () => !(await bar("1"))); await app.click("Close Send a mail");
+    });
+    await check("a lesson is shared by a link, one of somebody else is looked at before it is added, and those of the account are here", async () => {
+      const at = path.join(app.data, "wingmate"), kept = (id) => path.join(at, "lessons", `${id}.md`), arrive = (rest) => app.inMain(`electron.app.emit("open-url", { preventDefault() {} }, "ai.casuro.app://${rest}")`), link = (url) => arrive(`lesson?link=${encodeURIComponent(url)}`);
+      const front = (name) => until(`the tab ${name}`, () => app.run(`document.querySelector("main [role=tab][aria-selected=true]")?.innerText.trim() === ${JSON.stringify(name)}`)), noDialog = () => until("the dialog to close", () => app.run(`!document.querySelector("dialog[open]")`));
+      if ((await app.state()).cloud.link !== "ready") { await signIn(); await cameBack(); }
+      await until("the lesson to be in the account", () => cloud(`return [...s.lessons.values()].some((l) => l.title === "Send a mail")`)); assert.equal(await cloud("return s.lessons.size"), 1, "the sample went along");
+      await app.click("Send a mail"); await front("Send a mail"); await app.shot("lesson-share"); await app.click("Share"); await app.sees("Link copied");
+      const mine = await app.inMain("return global.e2eCopied"); assert.match(mine, /^https:\/\/app\.test\/lesson\/[\w-]{43}$/);
+      await link(mine); await until("the lesson behind the link", () => app.run(`document.querySelector("dialog[open]")?.innerText.includes("Press New Message")`)); await app.click("Add to Library"); await noDialog(); assert.equal(fs.existsSync(kept("send-a-mail-2")), false, "one's own is there twice");
+      // Somebody else's, typed in. Nothing is kept of it before a button is pressed.
+      const token = "m".repeat(43), picture = kept("put-a-picture-in-an-email"); await cloud(`s.othersLessons.push({ token: "${token}", title: "Put a picture in an email", description: "For the weekly offer.", body: "1. Open Mail\\n2. Press New Message\\n3. Drag the picture into the message" }); return 1`);
+      await add("Add from link"); await app.type("dialog[open] input", `https://evil.test/lesson/${token}`); await app.key("Enter"); await app.sees("on a server that this app is not connected to");
+      await app.type("dialog[open] input", `https://app.test/lesson/${token}`, { replace: true }); await app.key("Enter"); await app.sees("Drag the picture into the message"); await app.shot("lesson-add");
+      await link(mine); await sleep(400); assert.ok(await app.run(`document.querySelector("dialog[open]").innerText.includes("Drag the picture into the message")`), "another link changed the open dialog");
+      await app.key("Escape"); await noDialog(); assert.equal(fs.existsSync(picture), false, "looked at, and it was added");
+      fs.writeFileSync(path.join(at, "data", "plays.json"), JSON.stringify([[600, { is: "done", ok: true, why: "begin", text: "" }]])); const turns = toWingmate("talk").length;
+      await link(`https://app.test/lesson/${token}`); await app.sees("Drag the picture into the message"); await app.click("Start"); await until("the lesson to be taught", () => toWingmate("talk").length > turns); assert.equal(toWingmate("talk").at(-1).teach.title, "Put a picture in an email");
+      await app.clickOn("nav [aria-label='Stop Wingmate']"); await front("Put a picture in an email"); assert.ok(fs.existsSync(picture));
+      // Written in the web app, and opened from there.
+      await cloud(`s.saveLesson({ key: "from-the-web", title: "Close the till", body: "1. Open Numbers" }); return 1`); await app.sees("Close the till"); await arrive("lesson?key=from-the-web"); await front("Close the till");
+      // What the document would lose opens as the file, until nothing of it would be lost.
+      const more = () => app.clickOn("form[aria-label=Lesson] button[aria-label=More]"), file = () => app.run(`document.querySelector("textarea[aria-label=Markdown]")?.value ?? null`);
+      for (const [n, lost] of ["Press <kbd>Cmd</kbd>", "Go <!-- mine -->", "Look\n\n| Key | Does |\n|---|---|\n| A | B |"].entries()) {
+        const title = `Lossy ${n}`; await cloud(`s.saveLesson(${JSON.stringify({ key: `lossy-lesson-${n}`, title, body: `1. ${lost}` })}); return 1`); await app.sees(title); await app.click(title); await front(title); await until("the file", async () => (await file())?.includes(lost));
+        await more(); await app.sees("Delete"); assert.ok(!(await app.text()).includes("Edit as document"), lost); await app.key("Escape"); if (n === 2) await app.shot("lesson-lossy");
+      }
+      await app.type("textarea[aria-label=Markdown]", "---\ntitle: Lossy 2\n---\n\n1. Look", { replace: true }); await more(); await app.click("Edit as document"); await until("the document", () => app.run(`document.querySelector("[aria-label=Lesson][role=textbox]")?.innerText.trim() === "Look"`));
+      await app.run(`document.querySelector("[aria-label=Lesson][role=textbox]").focus()`); await app.key("End"); await app.type("[aria-label=Lesson][role=textbox] p", " & 1 < 2");
+      await app.key("s", 4); await until("it to be saved", () => /\n1\. .*&.*\n$/.test(fs.readFileSync(kept("lossy-2"), "utf8"))); assert.ok(!/&(?:amp|lt);/.test(fs.readFileSync(kept("lossy-2"), "utf8")), "signs were written as names"); for (const n of [0, 1, 2]) await app.click(`Close Lossy ${n}`);
+      await app.click("Send a mail"); await front("Send a mail"); await app.clickOn("form[aria-label=Lesson] button[aria-label=More]"); await app.click("Stop sharing"); await app.sees("Stop sharing Send a mail?"); await app.shot("lesson-stop-sharing"); await app.click("Stop sharing"); await noDialog();
+      await link(mine); await app.sees("This lesson is no longer shared."); await app.shot("lesson-gone"); await app.clickOn("dialog[open] button[data-focus]"); await noDialog();
+      await arrive("callback?state=old"); await sleep(300); assert.ok(!(await app.text()).includes("newer version")); await arrive("something/new"); await app.sees("This link needs a newer version of Mates."); await app.click("Dismiss");
+      for (const name of ["Close the till", "Put a picture in an email", "Send a mail"]) await app.click(`Close ${name}`);
+    });
+    await check("a mate is shared by a link: the file is looked at, changed, sent out and taken back", async () => {
+      if ((await app.state()).cloud.link !== "ready") { await signIn(); await cameBack(); }
+      const share = async (name) => { await app.clickOn(`nav button[aria-label="More for ${name}"], button[aria-label="More for ${name}"]`); await app.click("Share"); }, file = "dialog[open] textarea";
+      await share("Mia"); await until("the file", () => app.run(`document.querySelector("${file}")?.value.includes("name: Mia")`)); await app.shot("mate-share");
+      await app.type(file, "---\nname: Mia\n---\n\nHelps students.", { replace: true }); await app.sees("Start over"); await app.click("Copy link"); await app.sees("Link copied");
+      assert.match(await app.inMain("return global.e2eCopied"), /^https:\/\/app\.test\/mate\/[\w-]{43}$/); assert.match(await cloud(`return s.mateLinks.get("m1").shared.text`), /Helps students/);
+      await app.click("Stop sharing"); await app.sees("Stop sharing Mia?"); await app.clickOn("dialog[open] dialog[open] button.bg-destructive, dialog[open] dialog[open] div:last-child > button:last-child"); await until("it to be taken back", () => cloud(`return !s.mateLinks.get("m1").shared`));
+      await app.key("Escape"); await until("the dialog to close", () => app.run(`!document.querySelector("dialog[open]")`));
     });
     await check("a mate of each home at work at once, side by side", async () => {
       await app.click("Follow-up"); await opened("Follow-up"); await say("Slow 4 beside"); await app.click("Open Mia beside"); await opened("Mia"); await app.type("textarea[aria-label='Message Mia']", "Any news from Dana?"); await app.key("Enter");
@@ -576,19 +632,23 @@ const PARTS = {
       assert.ok(rows.some((r) => r.mateId === id && r.kind === "done")); assert.ok(rows.some((r) => r.mateId === id && r.kind === "routine" && /By hand|Morning check/.test(r.title)), JSON.stringify(rows.map((r) => [r.kind, r.title])));
       await app.click("Activity"); await app.sees("Which colour?"); await app.shot("29-activity"); await app.run(`[...document.querySelectorAll("main button")].find((b) => b.innerText.includes("Which colour?")).click()`); await opened("Follow-up");
     });
-    await check("Mates and Apps fold, say that something waits, and stay folded over a restart", async () => {
+    await check("Mates and the Library fold, say that something waits, and stay folded over a restart", async () => {
       const shown = (name) => app.run(`(() => { const e = [...document.querySelectorAll("section[aria-label=Mates] li button")].find((b) => b.innerText.startsWith(${JSON.stringify(name)})); return !!e && getComputedStyle(e).visibility === "visible" && !e.closest("[inert]"); })()`);
       assert.equal(await folded("Mates"), false); assert.ok(await shown("Mia")); await fold("Mates"); await until("Mates to fold", () => folded("Mates")); await sleep(300); assert.ok(!(await shown("Mia")));
       const dot = () => app.run("!!document.querySelector('section[aria-label=Mates] [aria-label=\"Waiting for you\"]')"); assert.ok(!(await dot())); await say("Which colour?"); await until("its dot", dot); await sleep(700); await app.shot("30-folded"); await app.click("White"); await idle("Follow-up"); await until("the dot to go", async () => !(await dot()));
-      await fold("Apps"); await until("Apps to fold", () => folded("Apps")); const open = await tabs(); await restart(); await signedIn(); assert.ok(await folded("Mates")); assert.ok(await folded("Apps")); assert.deepEqual(await tabs(), open); await fold("Mates"); await fold("Apps"); await until("both to unfold", async () => !(await folded("Mates")) && !(await folded("Apps")));
+      await fold("Library"); await until("the Library to fold", () => folded("Library")); const open = await tabs(); await restart(); await signedIn(); assert.ok(await folded("Mates")); assert.ok(await folded("Library")); assert.deepEqual(await tabs(), open); await fold("Mates"); await fold("Library"); await until("both to unfold", async () => !(await folded("Mates")) && !(await folded("Library")));
+    });
+    await check("a lesson's link that comes as the app starts waits until Wingmate is there", async () => {
+      await restart(); await app.inMain(`electron.app.emit("open-url", { preventDefault() {} }, "ai.casuro.app://lesson?link=" + encodeURIComponent("https://app.test/lesson/${"n".repeat(43)}"))`); await app.sees("This lesson is no longer shared."); assert.ok(!(await app.text()).includes("Lessons need Wingmate"));
+      await app.clickOn("dialog[open] button[data-focus]"); await until("the dialog to close", () => app.run(`!document.querySelector("dialog[open]")`));
     });
     await check("a new mate on a cloud model opens its chat, and the next one starts from the same pick", async () => {
       await make("Scheduler", "Nia", ["Mates", "Auto-mate"]); assert.deepEqual((await tabs()).find(([t]) => t === "Nia"), ["Nia", "true"]); assert.equal((await mate("Nia")).home, "cloud"); assert.equal(await cloud(`return s.called("mates/index:create")[0].name`), "Nia"); assert.deepEqual(await names("mac"), ["Follow-up", "Scheduler"]); await app.shot("31-cloud-new-mate");
       await app.click("New mate"); await ready(); assert.match(await model(FIELD), /^Model: Auto-mate/); await app.key("Escape"); await until("the dialog to close", () => app.run("!document.querySelector('dialog[open]')"));
     });
     await check("an app is made from a prompt, built in its own tab, renamed, published, paused and deleted", async () => {
-      const want = "An app where customers order bread for Saturday.", row = () => app.run("document.querySelector('section[aria-label=Apps]').innerText"), called = (name) => cloud(`return s.called("microApps/${name}").at(-1)`), chat = `s.chat.of("s-a2")`;
-      assert.match(await row(), /Guest list/); await app.click("New app"); await app.type("dialog[open] textarea", want); await runAt("Mates Cloud"); await app.shot("32-new-app"); await app.click("Create"); await until("the dialog to close", () => app.run("!document.querySelector('dialog[open]')"));
+      const want = "An app where customers order bread for Saturday.", row = () => app.run("document.querySelector('section[aria-label=Library]').innerText"), called = (name) => cloud(`return s.called("microApps/${name}").at(-1)`), chat = `s.chat.of("s-a2")`;
+      assert.match(await row(), /Guest list/); await add("New app"); await app.type("dialog[open] textarea", want); await runAt("Mates Cloud"); await app.shot("32-new-app"); await app.click("Create"); await until("the dialog to close", () => app.run("!document.querySelector('dialog[open]')"));
       await until("the builder to be given the prompt", () => cloud(`return ${chat}.sends.length`)); assert.equal(await cloud(`return ${chat}.sends[0].body`), want); const id = "a2", its = async () => (await app.state()).apps.find((a) => a.id === id);
       await until("it to be building", async () => (await its())?.status === "building"); assert.equal((await tabs()).find(([, on]) => on === "true")[0], (await its()).name); await app.shot("33-app-building");
       await cloud(`const sub = ${chat}.sends[0].submissionId; s.chat.answer("s-a2", sub, "The order page **works**."); s.chat.end("s-a2", sub); s.built("a2")`); await app.sees("The order page works."); await until("it to rest", async () => (await its()).status === "ready");
@@ -701,7 +761,7 @@ const PARTS = {
       await app.shot("44-settings-member"); await settings(false);
     });
     await check("somebody else's app is only opened by a member, never worked on", async () => {
-      const its = (id) => app.run(`window.api.state().then((s) => s.apps.find((a) => a.id === "${id}").mine)`), row = (name) => `[...document.querySelectorAll("section[aria-label=Apps] li button")].find((b) => b.title === "${name}")`; assert.deepEqual([await its("a1"), await its("a3"), await its("a4")], [true, false, false]);
+      const its = (id) => app.run(`window.api.state().then((s) => s.apps.find((a) => a.id === "${id}").mine)`), row = (name) => `[...document.querySelectorAll("section[aria-label=Library] li button")].find((b) => b.title.split(", ")[0] === "${name}")`; assert.deepEqual([await its("a1"), await its("a3"), await its("a4")], [true, false, false]);
       assert.equal(await app.run("document.querySelectorAll('[aria-label=\"More for Potluck\"], [aria-label=\"Open Potluck beside\"], [aria-label=\"More for Door list\"]').length"), 0); assert.equal(await app.run(`${row("Door list")}.disabled`), true); await app.shot("49-apps-member");
       const there = await tabs(); await app.inMain("global.e2eLinks.length = 0"); await app.run(`${row("Potluck")}.click()`); await until("it in the browser", () => app.inMain("return global.e2eLinks.length")); assert.deepEqual(await app.inMain("return global.e2eLinks"), ["https://potluck.casuro.test/"]); assert.deepEqual(await tabs(), there);
       await assert.rejects(app.run(`window.api.apps.rename("a3", "Mine now")`), /Only its maker or an admin/); await cloud(`s.set("core/auth/index:isOrgAdmin", true)`); await until("the admin to have them", () => its("a3"));
@@ -791,17 +851,17 @@ const PARTS = {
       await app.click("Follow-up"); await opened("Follow-up"); await ends("Follow-up", "Signed out here"); assert.equal(await last("Follow-up"), "You said: Signed out here"); await app.click("Mia"); await offline("Mia");
     });
     await check("signed out, a restart changes nothing of that", async () => { await restart(); await lookedAt(); await app.shot("45c-signed-out-restarted"); });
-    await check("the + in Apps needs no sign-in: an app can be made on this Mac", async () => { const were = await cloud("return s.opened.length"); await app.click("New app"); await until("the form", () => app.run("!!document.querySelector('dialog[open] textarea')")); assert.equal(await cloud("return s.opened.length"), were); await app.key("Escape"); await until("the dialog to close", () => app.run("!document.querySelector('dialog[open]')")); });
+    await check("the + in the Library needs no sign-in: an app can be made on this Mac", async () => { const were = await cloud("return s.opened.length"); await add("New app"); await until("the form", () => app.run("!!document.querySelector('dialog[open] textarea')")); assert.equal(await cloud("return s.opened.length"), were); await app.key("Escape"); await until("the dialog to close", () => app.run("!document.querySelector('dialog[open]')")); });
     await check("the same person signing in has it all live again", async () => {
       if ((await app.state()).cloud.link !== "signing-in") await signIn(); await cameBack(); await signedIn(); assert.deepEqual((await app.state()).mates.map((m) => [m.name, m.home]), left.mates); assert.deepEqual(await tabs(), left.tabs); await app.click("Mia"); await opened("Mia");
       await say("Are you back?"); await until("it to arrive", () => cloud(`return s.chat.of("m1").sends.some((x) => x.body.startsWith("Are you back?"))`)); await cloud(`const sub = s.chat.of("m1").sends.at(-1).submissionId; s.chat.answer("m1", sub, "Here again."); s.chat.end("m1", sub)`); await app.sees("Here again."); await idle("Mia");
     });
     await check("another person signing in finds nothing of the first, and this Mac's as it was", async () => {
       await app.run("window.api.signOut()"); await until("the sign-in to be over", async () => (await app.state()).cloud.link === "ended"); await signIn();
-      await cloud(`s.person = { ...s.person, id: "user_2", first_name: "Bo", last_name: "Berg", email_addresses: [{ id: "e1", email_address: "bo@example.com" }] }; Object.assign(s.db, { "core/users/main:getUser": { _id: "u2", firstName: "Bo", lastName: "Berg", email: "bo@example.com" }, "mates/index:list": [], "microApps/apps:list": [] })`);
+      await cloud(`s.lessons = new Map(); s.person = { ...s.person, id: "user_2", first_name: "Bo", last_name: "Berg", email_addresses: [{ id: "e1", email_address: "bo@example.com" }] }; Object.assign(s.db, { "core/users/main:getUser": { _id: "u2", firstName: "Bo", lastName: "Berg", email: "bo@example.com" }, "mates/index:list": [], "microApps/apps:list": [] })`);
       await cameBack(); await until("Bo's account", () => app.run(`!!document.querySelector("button[aria-label^='Bo Berg']")`)); await until("the tabs of the first to go", async () => !(await tabs()).some(([t]) => t === "Mia")); await sleep(1200);
       const s = await app.state(); assert.deepEqual(s.mates.map((m) => [m.name, m.home]), left.mates.filter(([, home]) => home === "mac")); assert.deepEqual(s.apps, []); const text = await app.text(); for (const words of ["Ada Lee", "Mia", "Max", "Guest list", SAID]) assert.ok(!text.includes(words), `"${words}" is still in the window`);
-      const kept = fs.readdirSync(path.join(app.data, "cloud"), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), "utf8")).join("\n"); for (const words of ["Ada", "ada@example.com", "Mia", "Guest list", SAID]) assert.ok(!kept.includes(words), `"${words}" is still on the disk`); await app.shot("46-another-person");
+      const kept = fs.readdirSync(path.join(app.data, "cloud"), { recursive: true, withFileTypes: true }).filter((f) => f.isFile()).map((f) => fs.readFileSync(path.join(f.parentPath, f.name), "utf8")).join("\n"); for (const words of ["Ada", "ada@example.com", "Mia", "Guest list", SAID]) assert.ok(!kept.includes(words), `"${words}" is still on the disk`); assert.equal(await cloud("return s.lessons.size"), 0, "the lessons of the first went into the account of the second"); await app.shot("46-another-person");
     });
   },
   // A mate that can answer on this Mac and in Mates Cloud, in one chat.
@@ -1153,7 +1213,7 @@ const PARTS = {
     const hosts = async (where) => { await app.click("Manage"); await app.clickOn(HOST); await app.click(where); await until(`the host ${where}`, async () => (await host()).startsWith(where)); await app.key("Escape"); await until("the window to close", () => app.run("!document.querySelector('dialog[open]')")); };
     let id;
     await check("* a new app, signed out: its tools come once, and it is built and shown on this Mac", async () => {
-      await app.click("New app"); await app.type("dialog[open] textarea", "A guest list"); await app.shot("98-app-here-new"); await app.click("Create"); await until("the dialog to close", () => app.run("!document.querySelector('dialog[open]')")); await app.sees("Tools for building apps");
+      await add("New app"); await app.type("dialog[open] textarea", "A guest list"); await app.shot("98-app-here-new"); await app.click("Create"); await until("the dialog to close", () => app.run("!document.querySelector('dialog[open]')")); await app.sees("Tools for building apps");
       ({ id } = (await app.state()).apps[0]); assert.equal((await said()).at(-1), "user: A guest list"); assert.equal(calls().filter((c) => c.run && /finish/.test(c.system)).length, 0); await app.shot("99-app-here-tools"); await app.click("Download"); await app.sees("Downloading");
       await rests("mac"); await app.sees("Built: A guest list"); await shows("A guest list"); await app.shot("100-app-here"); assert.deepEqual(await cloud("return s.asked.length"), 0, "something was asked of Mates");
       assert.equal(await app.run("document.querySelector('aside [aria-label=\"Page of the preview\"]').value.replace(/\\d+$/, '')"), "localhost:");

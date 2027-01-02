@@ -25,6 +25,7 @@ import { screenText, type Held } from "./channelAgents";
 import { isActiveMember, ownedMate } from "./index";
 import { requireOrganizationAdmin } from "../lib/auth";
 import { enqueuePost } from "./feed";
+import { isLocked, requireAllowed } from "./locked";
 
 // Requests and the
 // router that starts them. A request is a row moved only here: created by
@@ -910,11 +911,13 @@ export function pickReceiving<M extends Pick<Doc<"mates">, "receivesRequests" | 
   return used[0] ?? [...open].sort((a, b) => a._creationTime - b._creationTime)[0] ?? null;
 }
 
+/** Those that can take a request at all: one added from a link cannot until it is allowed. */
 async function matesOf(ctx: Ctx, organizationId: Id<"organizations">, userId: Id<"users">): Promise<Doc<"mates">[]> {
-  return await ctx.db
+  const mates = await ctx.db
     .query("mates")
     .withIndex("by_org_owner", (q) => q.eq("organizationId", organizationId).eq("ownerId", userId))
     .take(50);
+  return mates.filter((mate) => !isLocked(mate));
 }
 
 export async function receivingMate(ctx: Ctx, organizationId: Id<"organizations">, userId: Id<"users">): Promise<Doc<"mates"> | null> {
@@ -1015,6 +1018,7 @@ export const askPersonForAgent = mutation({
     requireServerSecret(secret);
     const asker = await ctx.db.get(mateId);
     if (!asker) throw new ConvexError("Mate not found");
+    requireAllowed(asker);
     if ((await ctx.db.get(asker.organizationId))?.mateRouting !== "requests") {
       return { ok: false as const, reason: "Asking people through their mates is not on for this organization yet. Use find_agents and open_channel." };
     }
@@ -1110,6 +1114,7 @@ export const replyForAgent = mutation({
     const req = id ? await ctx.db.get(id) : null;
     const mate = await ctx.db.get(mateId);
     if (!req || !mate) throw new ConvexError("No such request.");
+    requireAllowed(mate);
     if (!req.open || req.state !== "input_required") throw new ConvexError(`This request is not waiting on an answer (${req.state}).`);
     const text = cleanText(answer, REQUEST_LIMITS.ANSWER_MAX, "An answer");
     if (!text) throw new ConvexError("Write the answer first.");

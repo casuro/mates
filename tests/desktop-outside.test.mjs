@@ -25,7 +25,8 @@ describe("a conversation as items", () => {
       tool("project_list", {}, { output: "[]" }), tool("board_list", { project: "Test project" }, { output: "[]" }), tool("board_add_card", { title: "New\n website" }, { output: "{}" }),
       tool("board_update_card", { card: "k17abc" }, { output: "{}" }), ask("ap1"), tool("ask_outside_agent", { agent: "Muse", task: "x" }, { output: "Not asked: no such agent." }),
       tool("board_add_card", { title: "Again" }, { output: "Not done: no such project." }), tool("ask_outside_agent", { agent: "Muse" }, undefined, "input-available"), tool("board_list", {}, undefined, "input-available"),
-    )).toEqual(["Looked at your projects", "Looked at the board: Test project", "Added a card: New website", "Updated a card", "Asked Grok Bot", "Asked Muse (failed)", "Added a card: Again (failed)", "Asking Muse", "Looking at the board"]);
+      tool("lesson_list", {}, { output: "[]" }), tool("lesson_write", { title: "Send an invoice" }, { output: "{}" }), tool("lesson_write", { title: "Again" }, { output: "Not done: The title is empty." }),
+    )).toEqual(["Looked at your projects", "Looked at the board: Test project", "Added a card: New website", "Updated a card", "Asked Grok Bot", "Asked Muse (failed)", "Added a card: Again (failed)", "Asking Muse", "Looking at the board", "Looked at your lessons", "Wrote a lesson: Send an invoice", "Wrote a lesson: Again (failed)"]);
   });
 
   test("a task stands once, under the message that first asked for it, with the steps shown or not", () => {

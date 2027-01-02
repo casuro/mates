@@ -6,9 +6,11 @@ import { endBillingOf } from "../../billing/periods";
 import { stillPays } from "../../billing/plans";
 import { authenticatedUser } from "../../lib/auth";
 import { EDITION_ACCOUNT_TABLES, deleteEditionRowsOf } from "../../editionData";
+import { dropLessonsOf } from "../../lessons/lessons";
 import { deleteAvatar } from "../../lib/mateAvatar";
 import { dropSubscriptionsOf } from "../../mates/dotSubscriptions";
 import { removeMateRecords } from "../../mates/index";
+import { dropMateLinksOf } from "../../mates/links";
 import { forgetAccount, forgetPerson } from "../../mates/leaving";
 import { removeApp } from "../../microApps/apps";
 import { dropPlaybooksOf } from "../../microApps/playbooks";
@@ -281,6 +283,8 @@ async function deleteAccount(ctx: MutationCtx, user: Doc<"users">, plan: Plan) {
     await ctx.db.delete(device._id);
   }
   await dropSubscriptionsOf(ctx, user._id);
+  await dropLessonsOf(ctx, user._id);
+  await dropMateLinksOf(ctx, user._id);
   for (const greeting of await ctx.db
     .query("homeGreetings")
     .withIndex("by_user_org", (q) => q.eq("userId", user._id))

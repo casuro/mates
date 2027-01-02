@@ -204,6 +204,15 @@ dialog::backdrop { background: light-dark(rgb(16 18 26 / 0.25), rgb(0 0 0 / 0.5)
 .prose code { font-size: 12px; background: var(--quiet); border-radius: 5px; padding: 1px 5px; }
 .prose pre { background: var(--quiet); border-radius: 8px; padding: 8px 12px; overflow-x: auto; }
 .prose pre code { background: none; padding: 0; }
+.lesson-text { min-height: 100%; }
+/* A step: its number in a circle, and a line to the next one. */
+.lesson-text > ol { list-style: none; padding-left: 0; counter-reset: step; }
+.lesson-text > ol > li { position: relative; margin: 0; padding: 0 0 12px 30px; counter-increment: step; }
+.lesson-text > ol > li::before { content: counter(step); position: absolute; top: 0; left: 0; display: grid; place-items: center; width: 20px; height: 20px; border-radius: 9999px; background: color-mix(in srgb, var(--color-casuro-blue) 12%, transparent); color: light-dark(var(--color-casuro-blue), color-mix(in srgb, var(--color-casuro-blue) 62%, white)); font-size: 11px; font-weight: 500; font-variant-numeric: tabular-nums; }
+.lesson-text > ol > li:not(:last-child)::after { content: ""; position: absolute; top: 23px; bottom: 3px; left: 9px; width: 2px; border-radius: 1px; background: color-mix(in srgb, var(--ink) 9%, transparent); }
+.lesson-text > ol > li > p:first-child { font-weight: 500; }
+.lesson-text li > p + * { margin-top: 0; color: color-mix(in srgb, var(--ink) 65%, transparent); }
+.lesson-text li:first-child > p.is-empty:first-child::before { content: attr(data-placeholder); float: left; height: 0; font-weight: 400; color: color-mix(in srgb, var(--ink) 45%, transparent); pointer-events: none; }
 .prose blockquote { padding-left: 12px; border-left: 2px solid color-mix(in srgb, var(--ink) 15%, transparent); color: color-mix(in srgb, var(--ink) 70%, transparent); }
 .prose hr { border: 0; border-top: 1px solid color-mix(in srgb, var(--ink) 10%, transparent); }
 .prose .table-box { overflow-x: auto; }

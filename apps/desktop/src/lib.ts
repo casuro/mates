@@ -8,12 +8,14 @@ export const cn = (...parts: (string | false | null | undefined)[]) => parts.fil
 export const errorText = (e: unknown) =>
   (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']*':\s*/, "").replace(/^(\w*Error):\s*/, "") || "Something went wrong.";
 
-// ---- One line about something that went wrong, shown for a while (App.tsx draws it).
-let said: { text: string; at: number } | null = null;
+// ---- One line, mostly about something that went wrong, shown for a while (App.tsx draws it).
+let said: { text: string; at: number; fine?: true } | null = null;
 const listeners = new Set<() => void>();
 const tell = () => listeners.forEach((l) => l());
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export function complain(e: unknown) { said = { text: errorText(e), at: Date.now() }; tell(); }
+/** The same line for something that went well where nothing else shows it. */
+export function mention(text: string) { said = { text, at: Date.now(), fine: true }; tell(); }
 export function dismissComplaint() { said = null; tell(); }
 export const useComplaint = () => useSyncExternalStore(subscribe, () => said);
 /** Runs a call to the main process and says so if it fails. True when it worked. */

@@ -5,6 +5,7 @@ import { toast } from "sonner";
 import { Pause, Play, X } from "@phosphor-icons/react/ssr";
 import { api } from "../../../convex/_generated/api";
 import type { Doc, Id } from "../../../convex/_generated/dataModel";
+import { errorMessage } from "@/components/apps/logic";
 import { cn } from "@/lib/utils";
 import { NowPlaying } from "@/components/kokonutui/liquid-glass-card";
 
@@ -25,7 +26,7 @@ function describeSchedule(s: Doc<"mateRoutines">["schedule"]): string {
     minute: "2-digit",
     timeZone: "UTC",
   });
-  return `Daily at ${t}`;
+  return `${!s.on ? "Daily" : s.on === "weekday" ? "Weekdays" : `${s.on[0].toUpperCase()}${s.on.slice(1)}s`} at ${t}`;
 }
 
 function describeNext(at: number): string {
@@ -55,7 +56,7 @@ export function MateRoutines({ mateId, mateName, title = true }: { mateId: Id<"m
         status: routine.status === "active" ? "paused" : "active",
       });
     } catch (e) {
-      toast.error(e instanceof Error ? e.message.replace(/^.*Error: /, "") : "Could not update");
+      toast.error(errorMessage(e, "Could not update"));
     }
   };
 
@@ -87,65 +88,79 @@ export function MateRoutines({ mateId, mateName, title = true }: { mateId: Id<"m
         </div>
       )}
       {routines && routines.length > 0 && (
-        <ul className="space-y-1">
-          {routines.map((routine) => {
-            const paused = routine.status === "paused";
-            return (
-              <li
-                key={routine._id}
-                className="group flex items-start gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-muted/50"
-              >
-                <button
-                  type="button"
-                  onClick={() => void toggle(routine)}
-                  title={paused ? "Resume" : "Pause"}
-                  aria-label={paused ? `Resume ${routine.title}` : `Pause ${routine.title}`}
-                  className={cn(
-                    "mt-0.5 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors",
-                    paused
-                      ? "border-border text-muted-foreground hover:border-casuro-dark hover:text-casuro-dark"
-                      : "border-casuro-green/40 text-casuro-green hover:bg-casuro-green/10"
-                  )}
-                >
-                  {paused ? (
-                    <Play weight="fill" className="size-3" />
-                  ) : (
-                    <Pause weight="fill" className="size-3" />
-                  )}
-                </button>
-                <div className="min-w-0 flex-1">
-                  <p className="truncate text-[15px] leading-snug text-foreground">{routine.title}</p>
-                  <p className="text-sm text-muted-foreground">
-                    {paused ? (
-                      "Paused"
-                    ) : (
-                      <>
-                        {describeSchedule(routine.schedule)}
-                        <span className="text-muted-foreground/50"> · </span>
-                        next {describeNext(routine.nextRunAt)}
-                      </>
-                    )}
-                    {routine.lastError && (
-                      <span className="block text-xs text-destructive">
-                        Last run did not go out: {routine.lastError}
-                      </span>
-                    )}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  onClick={() => void remove({ routineId: routine._id })}
-                  title="Delete routine"
-                  aria-label={`Delete ${routine.title}`}
-                  className="mt-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground/60 opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
-                >
-                  <X className="size-3.5" />
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+        <RoutineList
+          routines={routines}
+          onToggle={(routine) => void toggle(routine)}
+          onRemove={(routine) => void remove({ routineId: routine._id })}
+        />
       )}
     </section>
+  );
+}
+
+type Shown = Pick<Doc<"mateRoutines">, "_id" | "title" | "prompt" | "schedule" | "status" | "nextRunAt" | "lastError">;
+
+export function RoutineList<R extends Shown>({ routines, onToggle, onRemove }: { routines: R[]; onToggle: (routine: R) => void; onRemove: (routine: R) => void }) {
+  return (
+    <ul className="space-y-1">
+      {routines.map((routine) => {
+        const paused = routine.status === "paused";
+        return (
+          <li
+            key={routine._id}
+            className="group flex items-start gap-3 rounded-xl px-2 py-2 transition-colors hover:bg-muted/50"
+          >
+            <button
+              type="button"
+              onClick={() => onToggle(routine)}
+              title={paused ? "Resume" : "Pause"}
+              aria-label={paused ? `Resume ${routine.title}` : `Pause ${routine.title}`}
+              className={cn(
+                "mt-0.5 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full border transition-colors",
+                paused
+                  ? "border-border text-muted-foreground hover:border-casuro-dark hover:text-casuro-dark"
+                  : "border-casuro-green/40 text-casuro-green hover:bg-casuro-green/10"
+              )}
+            >
+              {paused ? (
+                <Play weight="fill" className="size-3" />
+              ) : (
+                <Pause weight="fill" className="size-3" />
+              )}
+            </button>
+            <div className="min-w-0 flex-1">
+              <p className="truncate text-[15px] leading-snug text-foreground">{routine.title}</p>
+              <p className="text-sm text-muted-foreground">
+                {paused ? (
+                  `Paused · ${describeSchedule(routine.schedule)}`
+                ) : (
+                  <>
+                    {describeSchedule(routine.schedule)}
+                    <span className="text-muted-foreground/50"> · </span>
+                    next {describeNext(routine.nextRunAt)}
+                  </>
+                )}
+                {routine.lastError && (
+                  <span className="block text-xs text-destructive">
+                    Last run did not go out: {routine.lastError}
+                  </span>
+                )}
+              </p>
+              {/* Whoever resumes it should know what it does. */}
+              {paused && <p className="mt-1 max-h-40 overflow-y-auto text-sm break-words whitespace-pre-wrap text-foreground/80">{routine.prompt}</p>}
+            </div>
+            <button
+              type="button"
+              onClick={() => onRemove(routine)}
+              title="Delete routine"
+              aria-label={`Delete ${routine.title}`}
+              className="mt-1 flex size-6 shrink-0 cursor-pointer items-center justify-center rounded-full text-muted-foreground/60 opacity-0 transition-opacity hover:bg-muted hover:text-foreground group-hover:opacity-100 focus-visible:opacity-100"
+            >
+              <X className="size-3.5" />
+            </button>
+          </li>
+        );
+      })}
+    </ul>
   );
 }

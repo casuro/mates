@@ -15,6 +15,7 @@ import { isActiveMember } from "./index";
 import { OUTSIDE_LIMITS, approvalKey, closeTask, openJobFor, ownerStands, postTaskFor, titleOf } from "./outsideAgents";
 import { defaultProjectFor, projectNamed, projectsSeenBy, seesProject } from "./projects";
 import { mateImage, preview, pushToUser } from "./push";
+import { isLocked } from "./locked";
 
 // Handing work to an outside agent (docs/mcp-server.md, "Outside agents"):
 // the mate asks, its owner approves the whole brief (mates/approvals.ts) or
@@ -197,6 +198,7 @@ export const isWoken = (agent: Doc<"mateOutsideAgents">): boolean => OUTSIDE_KIN
 
 /** The outside agents a mate may hand work to: its owner's, turned on. */
 export async function outsideAgentsOf(ctx: QueryCtx | MutationCtx, mate: Doc<"mates">): Promise<Doc<"mateOutsideAgents">[]> {
+  if (isLocked(mate)) return [];
   const agents = await ctx.db
     .query("mateOutsideAgents")
     .withIndex("by_org_owner", (q) => q.eq("organizationId", mate.organizationId).eq("ownerId", mate.ownerId))

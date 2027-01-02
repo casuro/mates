@@ -7,6 +7,7 @@ import { BOARD_COLUMNS, type AssigneeInput, type BoardColumn, type BoardPeople, 
 import { createCardFor, listCardsFor, peopleFor, updateCardFor } from "./board";
 import { isActiveMember } from "./index";
 import { defaultOf, defaultProjectFor, projectNamed, projectsSeenBy } from "./projects";
+import { requireAllowed } from "./locked";
 
 // A mate's side of the project boards: what its
 // board tools in Flue call. A mate sees and does what its owner could, and
@@ -24,10 +25,11 @@ const cut = (text: string, max: number): string => (text.length > max ? `${text.
 const quoted = (names: string[]): string => names.map((name) => `"${name}"`).join(", ") || "none";
 
 /** The mate, once its secret holds and its owner is still an active member. */
-async function mateOf(ctx: QueryCtx | MutationCtx, secret: string, mateId: Id<"mates">): Promise<Doc<"mates">> {
+export async function mateOf(ctx: QueryCtx | MutationCtx, secret: string, mateId: Id<"mates">): Promise<Doc<"mates">> {
   requireServerSecret(secret);
   const mate = await ctx.db.get(mateId);
   if (!mate || !(await isActiveMember(ctx, mate.organizationId, mate.ownerId))) throw new ConvexError("Your owner is no longer in the organization.");
+  requireAllowed(mate);
   return mate;
 }
 

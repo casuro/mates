@@ -147,6 +147,8 @@ export type OutsideJob = {
   approvalId?: string;
 };
 
+/** A mate as the one file that is shared. `text`: as the mate is now. `start`: what its owner begins with, a copy the mate prepared or what is out, if there is one. */
+export type MateCopy = { text: string; start: string; shared: boolean };
 export type Item = {
   id: string;
   at: number;
@@ -156,6 +158,8 @@ export type Item = {
   job?: OutsideJob;
   /** On a "step": the app it was about, by its id here or in Mates Cloud. It may be deleted since. */
   app?: string;
+  /** On a "step": the mate made its copy to share ready. */
+  share?: true;
   /** On a "user" item: nobody wrote it. News that started this turn, such as an outside agent's result, for the mate alone. The turn is shown, this is not. */
   event?: true;
   queued?: boolean;
@@ -312,7 +316,14 @@ export type Wingmate = {
   words?: true;
   /** The display the step is on, where the program said so. */
   display?: number;
+  /** In a lesson: the step it is at, from 0, and what to do in it. `over`: all of it is done. */
+  lesson?: { title: string; at: number; of: number; do: string; over?: true };
 };
+/** What Wingmate can teach: a Markdown file (electron/lessons.cjs). `steps`: how many are found in its `body`. */
+export type LessonDraft = { title: string; description: string; body: string };
+/** One behind a link, `steps` as they are read. */
+export type LessonFound = LessonDraft & { steps: string[] };
+export type Lesson = LessonDraft & { id: string; steps: number; updatedAt: number };
 /** Its text on the screen. `stay`: seconds an answer stays, 0 until the next one. */
 export type WingmateText = { size: "small" | "medium" | "large"; stay: 10 | 30 | 0 };
 /** With what the bar grows from, in pixels. No `width`: that display has no notch, and it hangs from the edge, as high as `height`. */
@@ -328,6 +339,8 @@ export type BarApi = {
   stop(): Promise<void>;
   /** macOS asks, or its settings open. */
   allow(what: NonNullable<Wingmate["what"]>): Promise<void>;
+  /** In a lesson: to the step after or before this one. */
+  move(to: "next" | "back"): Promise<void>;
   answer(yes: boolean): Promise<void>;
   /** How large its shape is, in pixels: beside it the pointer is not for the bar. */
   size(width: number, height: number): Promise<void>;
@@ -1017,7 +1030,8 @@ export type Api = {
   onItem(cb: (mateId: string, item: Item) => void): Off;
   onCleared(cb: (mateId: string) => void): Off;
   /** A notification was clicked: show this mate, this app, or this card. Its row is in the state by then. */
-  onOpen(cb: (to: string | { projectId: string; cardId: string }) => void): Off;
+  /** Shares a mate by link. `copy` shares exactly this text and puts the link on the clipboard. */ mateShare: { get(mateId: string): Promise<MateCopy>; copy(mateId: string, text: string): Promise<void>; stop(mateId: string): Promise<void> };
+  onOpen(cb: (to: string | { projectId: string; cardId: string } | { /** Of a lesson somebody shared, to be looked at first. */ lessonLink: string } | { lessonId: string } | { /** What was to be opened is not there, in words. */ trouble: string }) => void): Off;
   /** The mates whose chats are on the screen now, all of them each time. */
   inView(ids: string[]): Promise<void>;
   setNotifications(mode: NotificationMode): Promise<void>;
@@ -1105,7 +1119,10 @@ export type Api = {
   screen?: ScreenApi;
 
   /** Wingmate. null: it is not offered here. Missing: a window without it. `toggle` opens its bar and listens, or ends all of it as `stop` does. */
-  mac?: { state(): Promise<Wingmate | null>; onState(cb: (state: Wingmate | null) => void): Off; toggle(): Promise<void>; stop(): Promise<void>; /** What `State.wingmate` says from then on. No `model`: the first there. */ choose(on: Agent | "casuro", model?: string): Promise<void>; /** Counts from what is said next. */ setAutopilot(on: boolean): Promise<void>; /** One of them or both. Counts from what is said next. */ setText(text: Partial<WingmateText>): Promise<void> };
+  mac?: { state(): Promise<Wingmate | null>; onState(cb: (state: Wingmate | null) => void): Off; toggle(): Promise<void>; stop(): Promise<void>; /** What `State.wingmate` says from then on. No `model`: the first there. */ choose(on: Agent | "casuro", model?: string): Promise<void>; /** Counts from what is said next. */ setAutopilot(on: boolean): Promise<void>; /** One of them or both. Counts from what is said next. */ setText(text: Partial<WingmateText>): Promise<void>;
+    /** The lessons on this Mac. What changes them gives all of them. No `id`: a new one. */ lessons: { list(): Promise<Lesson[]>; save(lesson: LessonDraft & { id?: string; /** What it was made from. Should another text be there by now, that one stays too. */ was?: LessonDraft }): Promise<Lesson[]>; remove(id: string): Promise<Lesson[]>; /** One as its file, and a file as one. */ file(lesson: LessonDraft): Promise<string>; read(text: string): Promise<LessonDraft>; /** Opens the bar with it. */ start(id: string): Promise<void>; /** They changed without the window: by a mate, or in the account. Also when others are shared. */ onLessons(cb: (lessons: Lesson[]) => void): Off;
+      /** The ids of those that are shared, as last known. */ shared(): Promise<string[]>; /** As it is saved. Its link is then on the clipboard. */ share(id: string): Promise<void>; stopSharing(id: string): Promise<void>; /** One was saved, and the shared one could not follow yet: what to say. */ onUnsent(cb: (why: string) => void): Off;
+      /** What a link leads to. Nothing is kept. */ look(link: string): Promise<LessonFound>; /** What was found there, in the Library from now on. */ add(link: string, found: LessonFound): Promise<{ id: string; list: Lesson[] }> } };
 
   // ---- Mates Cloud, always
 

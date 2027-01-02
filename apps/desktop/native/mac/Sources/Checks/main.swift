@@ -293,6 +293,65 @@ do {
     check("the next request takes it away as it starts to run", m.visible && m.bubble == nil)
 }
 
+// A lesson: when the person has done something, what stays on the screen meanwhile, and that no line acts.
+do {
+    func input(_ kind: ObservedInput.Kind, ours: Bool = false, posted: Bool = false) -> ObservedInput {
+        var e = ObservedInput(kind: kind, userData: ours ? Freefall.eventTag : 0, time: 0)
+        e.posted = posted
+        return e
+    }
+    var h = Hands()
+    for e in [input(.mouseMove), input(.scroll), input(.mouseUp), input(.mouseDown, ours: true), input(.keyDown, ours: true), input(.keyDown, posted: true)] { h.saw(e, at: 1) }
+    check("moving, scrolling and what programs post is nothing they did", h.left(at: 9) == nil)
+    h.saw(input(.mouseDown), at: 10)
+    let first = h.left(at: 10.5) ?? 0
+    h.saw(input(.scroll), at: 11); h.saw(input(.mouseMove), at: 12)
+    check("a click is, 1.2 s after the last input; moving the mouse is none", abs(first - 0.7) < 0.01 && h.left(at: 12.1) ?? 1 > 0 && h.left(at: 12.3) == 0, (first, h.left(at: 12.3) as Any))
+
+    let m = BuddyModel(), text = "Click the blue button"
+    (m.onlyActs, m.look, m.stays) = (true, .init(stay: 0), true)
+    m.mouse = { CGPoint(x: 100, y: 100) }
+    m.come(beside: CGPoint(x: 400, y: 300), screen: screen)
+    m.say(text); m.point(to: CGPoint(x: 900, y: 700)); m.leave()  // the turn ends before the pointer is there
+    var t = BuddyModel.now
+    func pass(_ s: Double) { for _ in 0..<Int(s / 0.05) { t += 0.05; m.advance(pointer: .zero, now: t) } }
+    func there() -> Bool { m.visible && m.wing == 1 && m.pose.tip == CGPoint(x: 900, y: 700) && m.bubble?.text == text && m.bubble?.opacity(at: t) == 1 }
+    pass(600)
+    var all = [there()]
+    m.come(); m.set(state: .listening); pass(1); all.append(there())
+    m.leave(); pass(60); all.append(there())
+    check("what to do and where stay between the turns of a step", all.allSatisfy { $0 }, (all, m.wing, m.pose.tip))
+    m.unpoint(); m.bubble = nil; m.stays = false; m.leave()
+    check("and both go with the step", !m.visible && m.bubble == nil)
+
+    let o = OverlayController()
+    o.model.onlyActs = true
+    var c = SessionConfig()
+    (c.mode, c.driveConsent, c.simulated, c.captureEnabled) = (.drive, true, true, false)
+    let s = ClientSession(config: c, overlay: o)
+    s.pretend()
+    var ran: [String: String] = [:], logs = ""
+    s.events.commandDone = { ran[$0.line] = $1.ok ? "ok" : $1.error ?? "failed" }
+    s.events.log = { logs += $0.publicText + "\n" }
+    let teach = Teach(["title": "Notes", "about": "For beginners", "steps": [["do": "Open the Notes app", "notes": "It is in the Dock"]], "at": 0, "why": "begin"])
+    check("a lesson is read", teach?.about == "For beginners" && teach?.steps.first?.notes == "It is in the Dock" && Teach(["steps": [["do": "x"]], "at": 0, "why": "wait"])?.steps.first?.notes == "" && Teach(["steps": [], "at": 0, "why": "begin"]) == nil && Teach(["steps": [["do": "x"]], "at": 1, "why": "wait"]) == nil)
+    func run(_ lines: [String], _ n: String) throws {
+        let cmds = lines.enumerated().map { ["cmd_id": "\(n)\($0.offset)", "line": $0.element, "mode": "drive"] }
+        s.handle(Envelope(type: EventType.commands, ts: 0, data: try JSONValue.from(["cmds": cmds])))
+        for _ in 0..<60 where !lines.allSatisfy({ ran[$0] != nil }) { RunLoop.main.run(until: Date() + 0.05) }
+    }
+    let acting = ["open \"Notes\"", "type \"my secret\"", "press cmd+q", "hold shift"], showing = ["wait 10"]
+    s.sendText("", teach: teach)
+    try run(acting + showing, "a")
+    check("no line acts in a lesson, whatever the brain sends", acting.allSatisfy { ran[$0] == "mode_unavailable" } && ran["wait 10"] == "ok", ran)
+    check("the log says so, without what was typed", logs.contains("refused, a lesson never acts: press cmd+q") && !logs.contains("my secret"), logs)
+    ran = [:]
+    s.sendText("open notes")
+    try run(["open \"Notes\""], "b")
+    check("the next request acts again", ran["open \"Notes\""] == "ok", ran)
+    s.close()
+}
+
 // Two real processes of one pretend app, the first headless. Without a window or Dock icon.
 let dir = FileManager.default.temporaryDirectory.appendingPathComponent("checks-\(getpid())")
 let app = dir.appendingPathComponent("Pretend.app"), bin = app.appendingPathComponent("Contents/MacOS/Pretend")
@@ -668,18 +727,29 @@ do {
 
 // The bubble at the edges, and painted. "--pictures <folder>" also saves the sheet.
 do {
-    let free = CGRect(x: 0, y: 37, width: 420, height: 143)
-    for body in [CGPoint(x: 5, y: 40), CGPoint(x: 415, y: 40), CGPoint(x: 100, y: 178), CGPoint(x: 415, y: 178)] {
+    let free = CGRect(x: 0, y: 37, width: 420, height: 363)
+    for body in [CGPoint(x: 5, y: 40), CGPoint(x: 415, y: 40), CGPoint(x: 100, y: 398), CGPoint(x: 415, y: 398)] {
         let box = BubblePlace(body: body, visible: free).box
         check("the bubble is wholly on screen at \(body)", free.contains(box), box)
     }
     let long = "Your next meeting is the design review at 14:00 in the blue room, and Sam asked to move it to 15:00 because the new pages are not ready."
+    // The longest line there is: 300 characters.
+    let longest = String((long + " " + long + " " + long).prefix(300))
+    for size in [BuddyModel.Look.Size.small, .medium, .large] {
+        let look = BuddyModel.Look(size: size), k = CGFloat(size == .small ? 12 : size == .large ? 16 : 13) / 13
+        let box = BubblePlace(body: CGPoint(x: 5, y: 40), visible: free, look: look).box
+        let text = NSAttributedString(string: longest, attributes: [.font: NSFont.systemFont(ofSize: 13 * k)])
+        let one = NSLayoutManager().defaultLineHeight(for: .systemFont(ofSize: 13 * k))
+        let tall = text.boundingRect(with: CGSize(width: box.width - 28 * k, height: .infinity), options: [.usesLineFragmentOrigin, .usesFontLeading]).height
+        let lines = (tall / one).rounded()
+        check("the longest line fits in the \(size.rawValue) bubble", lines * 18 * k + 16 * k <= box.height, "\(lines) lines, box \(box.height)")
+    }
     func scene(_ text: String, at body: CGPoint, dark: Bool, look: BuddyModel.Look = .init()) -> some View {
         let model = BuddyModel()
         model.look = look
         model.say(text, at: 0)
         return SpeechBubble(bubble: model.bubble!, time: 1, place: BubblePlace(body: body, visible: free, look: look))
-            .frame(width: 420, height: 180)
+            .frame(width: 420, height: 400)
             .background(dark ? Color(red: 0.09, green: 0.1, blue: 0.12) : Color(red: 0.93, green: 0.94, blue: 0.96))
             .overlay(alignment: .top) { Color.black.opacity(dark ? 0.5 : 0.12).frame(height: 37) }
             .environment(\.colorScheme, dark ? .dark : .light)
@@ -694,7 +764,7 @@ do {
         }
         let two = "The design review is at 14:00, in the blue room."
         let shots = [paint("It is 14:00.", at: CGPoint(x: 106, y: 100), dark: false), paint(two, at: CGPoint(x: 106, y: 90), dark: false),
-                     paint(long, at: CGPoint(x: 106, y: 80), dark: false), paint("It is in your Downloads folder.", at: CGPoint(x: 400, y: 160), dark: false),
+                     paint(longest, at: CGPoint(x: 106, y: 80), dark: false), paint("It is in your Downloads folder.", at: CGPoint(x: 400, y: 380), dark: false),
                      paint("It is 14:00.", at: CGPoint(x: 106, y: 100), dark: true), paint(long, at: CGPoint(x: 106, y: 80), dark: true)].compactMap { $0 }
         check("the bubble can be painted", shots.count == 6)
         let sizes = [BuddyModel.Look.Size.small, .medium, .large].flatMap { size in

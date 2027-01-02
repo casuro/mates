@@ -27,8 +27,8 @@ export function SidebarSection({ id, title, count, waiting, actions, least, chos
         <div className="relative flex h-full min-w-0 flex-1 items-center gap-1.5 pl-2">
           <button type="button" aria-label={words} title={words} aria-expanded={!folded} aria-controls={body} className={cn("peer absolute inset-x-0 inset-y-0.5 cursor-pointer rounded-md", sideRing)}
             onClick={() => remember.set(`fold:${id}`, folded ? "no" : "yes")} />
-          <h2 className="pointer-events-none min-w-0 truncate text-xs font-semibold text-muted-foreground dark:text-muted-foreground/80">{title}</h2>
-          {!!count && <span className="pointer-events-none text-3xs text-muted-foreground tabular-nums">{count}</span>}
+          <span className="pointer-events-none flex min-w-0 items-baseline gap-1.5"><h2 className="min-w-0 truncate text-xs font-semibold text-muted-foreground dark:text-muted-foreground/80">{title}</h2>
+          {!!count && <span className="text-3xs text-muted-foreground tabular-nums">{count}</span>}</span>
           {folded && waiting && <span role="img" aria-label="Waiting for you" className="pointer-events-none size-1.5 shrink-0 rounded-full bg-casuro-orange" />}
           {/* An open section needs no arrow at rest. A folded one keeps it, so that what is in it can be found. */}
           <span aria-hidden className={cn("pointer-events-none flex size-5 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-[color,background-color,opacity] duration-150 peer-hover:bg-accent/50 peer-hover:text-foreground motion-reduce:transition-none", !folded && "opacity-0 group-hover/heading:opacity-100 group-has-[:focus-visible]/heading:opacity-100")}>

@@ -66,11 +66,17 @@ export function AccountButton({ account }: { account: Account }) {
   );
 }
 
-/** Beside the account, when Mates Cloud is not as it should be. */
+/** At the end of the bottom bar: whether Mates Cloud is in reach. */
+export function LinkStatus({ state: { cloud: { link, account } } }: { state: State }) {
+  const said = !account ? undefined : ({ ready: "Online", connecting: "Connecting", offline: "Offline" } as Partial<Record<typeof link, string>>)[link];
+  return said ? <span role="status" className="flex items-center gap-1.5"><span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", link === "ready" ? "bg-casuro-green" : "bg-muted-foreground/60")} />{said}</span> : null;
+}
+
+/** Beside the account, when something of it waits for the person. */
 export function CloudNote({ state: { cloud: { link, account } } }: { state: State }) {
-  const said = link === "offline" ? "Offline" : link === "connecting" ? "Connecting" : account?.blocked;
+  const said = link === "ready" ? account?.blocked : undefined;
   // What somebody new is to do is here, and why is in the account's menu.
   const [label, act] = link !== "ready" ? [] : account?.retry ? ["Try again", () => void window.api.makeOrganization?.().catch(complain)] as const : account?.step ? [account.step, takeStep] as const : [];
   if (label) return <button type="button" title={account?.blocked ?? undefined} onClick={act} className="ml-auto h-6 shrink-0 rounded-md px-1.5 text-xs text-muted-foreground outline-none transition-colors hover:bg-accent/50 hover:text-foreground focus-visible:ring-2 focus-visible:ring-worktree-sidebar-ring">{label}</button>;
-  return said ? <span role="status" title={said} className="ml-auto flex min-w-0 items-center gap-1.5 pr-1 text-xs text-muted-foreground"><span aria-hidden className={cn("size-1.5 shrink-0 rounded-full", link === "ready" ? "bg-casuro-orange" : "bg-muted-foreground/60")} /><span className="truncate">{said}</span></span> : null;
+  return said ? <span role="status" title={said} className="ml-auto flex min-w-0 items-center gap-1.5 pr-1 text-xs text-muted-foreground"><span aria-hidden className="size-1.5 shrink-0 rounded-full bg-casuro-orange" /><span className="truncate">{said}</span></span> : null;
 }

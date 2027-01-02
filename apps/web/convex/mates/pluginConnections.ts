@@ -10,6 +10,7 @@ import { decryptSecret, encryptSecret } from "../lib/keycrypto";
 import { exchangeMcpCode, needsRefresh, refreshMcpTokens, verifyMcpOauthSource } from "../lib/mcpOauth";
 import { requireOauthAppConnection } from "../lib/oauthApps";
 import { requireServerSecret } from "../lib/serverSecret";
+import { isLocked } from "./locked";
 
 // An owner's sign-in to a plugin: its remote MCP server, or the product's
 // own OAuth app for a plugin with `signIn: "app"` (lib/matePlugins). The
@@ -145,7 +146,7 @@ export const connectionForAgent = internalQuery({
     if (!mate) throw new ConvexError("Mate not found");
     // A removed member's sign-ins stop with their membership, for every
     // plugin at once: this is the one read every token goes through.
-    if (!(await isActiveMember(ctx, mate.organizationId, mate.ownerId))) return null;
+    if (!(await isActiveMember(ctx, mate.organizationId, mate.ownerId)) || isLocked(mate)) return null;
     return await connectionFor(ctx, mate.organizationId, mate.ownerId, pluginId);
   },
 });
@@ -171,10 +172,11 @@ export const resolveForAgent = mutation({
     if (!row || !(await isActiveMember(ctx, row.organizationId, row.ownerId))) return { reason: "not_connected" };
     const plugin = await pluginRowFor(ctx, row.organizationId, row.ownerId, pluginId);
     if (plugin?.status !== "added") return { reason: "needs_auth" };
-    const mates = await ctx.db
+    const all = await ctx.db
       .query("mates")
       .withIndex("by_org_owner", (q) => q.eq("organizationId", row.organizationId).eq("ownerId", row.ownerId))
       .collect();
+    const mates = all.filter((m) => !isLocked(m));
     const mate = mates.find((m) => m._id === row.mateId) ?? (mates.length === 1 ? mates[0] : undefined);
     if (!mate) return { reason: mates.length ? "choose_mate" : "no_mate" };
     // A message here is a metered turn, held to the rule a send from the

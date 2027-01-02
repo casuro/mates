@@ -1,6 +1,6 @@
 // Ported from Orca (MIT, Copyright (c) 2026 Lovecast Inc.): src/renderer/src/components/tab-group, tab-bar, pane-resize. See THIRD_PARTY_NOTICES.md.
 import { useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent, type ReactNode } from "react";
-import { Bell, Columns, Ellipsis, Eraser, Kanban, PanelRight, Pencil, Plus, Rows, SquarePen, Trash, X, type Icon } from "./icons";
+import { Bell, Columns, Ellipsis, Eraser, Kanban, Lesson, PanelRight, Pencil, Plus, Rows, Share, SquarePen, Trash, X, type Icon } from "./icons";
 import { Activity } from "./Activity";
 import { AppCover, AppTab, AppTools } from "./apps";
 import { Avatar } from "./Avatar";
@@ -9,12 +9,15 @@ import { canOf, isEnded, isOffline } from "./cloud";
 import { useScene } from "./first/scene";
 import { Home } from "./Home";
 import { Menu } from "./kit";
+import { useLessons } from "./lessons/data";
+import { LessonTab } from "./lessons/LessonTab";
 import { cn, useCover } from "./lib";
-import { ask, close, focus, isApp, isMate, isProject, PANE_LEAST, setRoom, share, togglePanel, useAppState, usePanel, usePanes, useSidebar, type PageName, type Pane, type Tab } from "./panes";
+import { ask, close, focus, isApp, isLesson, isMate, isProject, PANE_LEAST, setRoom, share, togglePanel, useAppState, usePanel, usePanes, useSidebar, type PageName, type Pane, type Tab } from "./panes";
 import { openNotes } from "./panels/NotesDialog";
 import { Board } from "./projects/ProjectBoard";
 import { Corner, frameButton } from "./Shell";
-import type { State } from "./types";
+import { shareMate } from "./ShareMate";
+import type { Lesson as LessonOf, State } from "./types";
 
 const PAGES: Record<PageName, { name: string; icon: Icon }> = { activity: { name: "Activity", icon: Bell } };
 const tool = "flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-accent/50 hover:text-foreground aria-expanded:bg-accent/50 aria-expanded:text-foreground";
@@ -74,7 +77,7 @@ function Edge({ what, at }: { what: "columns" | "rows"; at: number }) {
 }
 
 function PaneView({ pane, first, last, front, split }: { pane: Pane; /** At the top left, and at the top right, of them all. */ first: boolean; last: boolean; front: boolean; split: boolean }) {
-  const state = useAppState(), { shown: sidebar } = useSidebar(), panel = usePanel(), row = useRef<HTMLDivElement>(null), scene = useScene(), told = !!scene;
+  const state = useAppState(), { list: lessons } = useLessons(), { shown: sidebar } = useSidebar(), panel = usePanel(), row = useRef<HTMLDivElement>(null), scene = useScene(), told = !!scene;
   const tab = pane.tabs.find((t) => t.id === pane.active), mateId = tab && isMate(tab) ? tab.mateId : undefined, appId = tab && isApp(tab) ? tab.appId : undefined, can = canOf(state, mateId);
   useLayoutEffect(() => { if (!told) row.current?.querySelector("[aria-selected=true]")?.scrollIntoView({ block: "nearest", inline: "nearest" }); }, [pane.active, pane.tabs.length, told]);
   const arrows = (e: KeyboardEvent) => {
@@ -87,6 +90,7 @@ function PaneView({ pane, first, last, front, split }: { pane: Pane; /** At the 
   else if (isMate(tab)) body = <Chat key={tab.mateId} mateId={tab.mateId} active={front} />;
   else if (isApp(tab)) body = <AppTab key={tab.appId} appId={tab.appId} active={front} />;
   else if (isProject(tab)) body = <Board key={tab.projectId} projectId={tab.projectId} />;
+  else if (isLesson(tab)) body = <LessonTab key={tab.lessonId} lessonId={tab.lessonId} />;
   else body = <Activity />;
   const mate = state.mates.find((m) => m.id === mateId), broken = !!mate?.problem, still = mate?.home === "cloud" && isEnded(state);
   const tools = (mateId || appId) && (
@@ -95,7 +99,7 @@ function PaneView({ pane, first, last, front, split }: { pane: Pane; /** At the 
       <button type="button" aria-label="Open another below" title="Open another below" onClick={() => { focus(pane.id); ask({ what: "switch", where: "below" }); }} className={tool}><Rows size={14} /></button>
       {appId && <AppTools appId={appId} />}
       {mateId && !still && <Menu label="More" align="right" className={tool} trigger={<Ellipsis size={16} />} items={[
-        ...(broken ? [] : [{ label: "Edit", icon: <Pencil size={16} />, onPick: () => ask({ what: "edit" as const, mateId }) }]),
+        ...(broken ? [] : [{ label: "Edit", icon: <Pencil size={16} />, onPick: () => ask({ what: "edit" as const, mateId }) }, { label: "Share", icon: <Share size={16} />, onPick: () => void shareMate(mateId) }]),
         ...(can.notes && !broken ? [{ label: "Notes", icon: <SquarePen size={16} />, onPick: () => openNotes(mateId) }] : []),
         ...(can.clearChat ? [{ label: "Clear chat", icon: <Eraser size={16} />, onPick: () => ask({ what: "clear" as const, mateId }) }] : []),
         "line",
@@ -104,7 +108,7 @@ function PaneView({ pane, first, last, front, split }: { pane: Pane; /** At the 
     </div>
   );
   return (
-    <section aria-label={tab ? nameOf(tab, state) : "Empty"} onPointerDownCapture={() => focus(pane.id)} onFocusCapture={() => focus(pane.id)} className="flex min-h-0 min-w-0 flex-1 flex-col">
+    <section aria-label={tab ? nameOf(tab, state, lessons) : "Empty"} onPointerDownCapture={() => focus(pane.id)} onFocusCapture={() => focus(pane.id)} className="flex min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex h-9 shrink-0 items-stretch border-b border-sidebar-border" data-unfocused-split-group={split && !front ? "" : undefined}>
         {first && !sidebar && <Corner over={false} />}
         <div className="drag flex min-w-0 flex-1 items-center pr-1 pl-1.5">
@@ -124,11 +128,11 @@ function PaneView({ pane, first, last, front, split }: { pane: Pane; /** At the 
   );
 }
 
-const nameOf = (tab: Tab, { mates, apps, projects }: State) => ("page" in tab ? PAGES[tab.page].name : isProject(tab) ? projects?.find((p) => p._id === tab.projectId)?.name ?? "" : (isMate(tab) ? mates : apps)?.find((x) => x.id === tab.id)?.name ?? "");
+const nameOf = (tab: Tab, { mates, apps, projects }: State, lessons?: LessonOf[]) => (isLesson(tab) ? (tab.lessonId ? lessons?.find((l) => l.id === tab.lessonId)?.title ?? "" : "New lesson") : "page" in tab ? PAGES[tab.page].name : isProject(tab) ? projects?.find((p) => p._id === tab.projectId)?.name ?? "" : (isMate(tab) ? mates : apps)?.find((x) => x.id === tab.id)?.name ?? "");
 
 function TabView({ tab, on }: { tab: Tab; on: boolean }) {
-  const state = useAppState(), mate = isMate(tab) ? state.mates.find((m) => m.id === tab.mateId) : undefined, app = isApp(tab) ? state.apps?.find((a) => a.id === tab.appId) : undefined, project = isProject(tab) ? state.projects?.find((p) => p._id === tab.projectId) : undefined, name = nameOf(tab, state), still = app?.where === "cloud" && isEnded(state), offline = !!mate && isOffline(mate, state);
-  const I = "page" in tab ? PAGES[tab.page].icon : null, working = (mate?.status === "working" && !offline) || (app?.status === "building" && !still), waiting = (mate?.status === "waiting" && !offline) || (app?.status === "waiting" && !still);
+  const state = useAppState(), mate = isMate(tab) ? state.mates.find((m) => m.id === tab.mateId) : undefined, app = isApp(tab) ? state.apps?.find((a) => a.id === tab.appId) : undefined, project = isProject(tab) ? state.projects?.find((p) => p._id === tab.projectId) : undefined, name = nameOf(tab, state, useLessons().list), still = app?.where === "cloud" && isEnded(state), offline = !!mate && isOffline(mate, state);
+  const I = "page" in tab ? PAGES[tab.page].icon : isLesson(tab) ? Lesson : null, working = (mate?.status === "working" && !offline) || (app?.status === "building" && !still), waiting = (mate?.status === "waiting" && !offline) || (app?.status === "waiting" && !still);
   return (
     <div role="tab" data-tab={tab.id} aria-selected={on} tabIndex={on ? 0 : -1} title={name} onClick={() => focus(tab.id)}
       onMouseDown={(e) => { if (e.button === 1) e.preventDefault(); }} onAuxClick={(e) => { if (e.button === 1) close(tab.id); }}

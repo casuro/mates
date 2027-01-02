@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { CircleAlert, X } from "./icons";
+import { Check, CircleAlert, X } from "./icons";
 import { AppDialogs } from "./apps";
 import { hostName, isBare, isWhole } from "./cloud";
 import { Confirm, Dialog, IconButton, onTop } from "./kit";
@@ -11,6 +11,9 @@ import { ask, close, closeSettings, keepOpen, lastMate, open, openSettings, Stat
 import { HOME, restoreDrafts, write } from "./Prompt";
 import { openCard } from "./projects/card-to-open";
 import { useRememberProject } from "./projects/data";
+import { ShareMate } from "./ShareMate";
+import { LessonDialogs } from "./lessons/Dialogs";
+import { askLesson, readLessons } from "./lessons/data";
 import { ProjectDialogs } from "./projects/Dialogs";
 import { QuickSwitch } from "./QuickSwitch";
 import { hush } from "./speech";
@@ -25,6 +28,16 @@ export function App() {
   useEffect(() => {
     let heard = false, last: State | null = null, wanted: Parameters<Parameters<typeof window.api.onOpen>[0]>[0] | null = null;
     const show = (id: NonNullable<typeof wanted>) => {
+      if (typeof id !== "string" && !("projectId" in id)) {
+        if (!last) return false;
+        if ("trouble" in id) complain(id.trouble);
+        else if (!last.wingmate) {
+          if (!last.agents) return false; // it is known once the AI apps were looked for, which a link that starts the app comes before
+          complain("Lessons need Wingmate, which is not on this Mac.");
+        } else if ("lessonLink" in id) askLesson({ what: "link", link: id.lessonLink });
+        else void readLessons().then(() => open(id)); // a tab without its lesson in the list would close
+        return true;
+      }
       if (typeof id !== "string") {
         if (!last?.projects?.some((p) => p._id === id.projectId)) return false;
         open({ projectId: id.projectId }); openCard(id.projectId, id.cardId);
@@ -73,7 +86,7 @@ export function App() {
 
   useEffect(() => {
     if (!complaint) return;
-    const t = setTimeout(dismissComplaint, 7000);
+    const t = setTimeout(dismissComplaint, complaint.fine ? 2500 : 7000);
     return () => clearTimeout(t);
   }, [complaint]);
 
@@ -109,18 +122,20 @@ export function App() {
       {asked?.what === "switch" && <QuickSwitch state={state} where={asked.where} onClose={done} />}
       {asked?.what === "new" && !bare && <Dialog title="New mate" form onClose={done}><NewMate state={state} template={asked.template} onMade={(id) => { done(); if (asked.words) setFirst({ id, words: asked.words }); open({ mateId: id }, asked.where); }} /></Dialog>}
       {asked?.what === "edit" && target && <Dialog title="Edit" form onClose={done}><EditMate state={state} mate={target} onDone={done} onRemove={() => ask({ what: "remove", mateId: target.id })} /></Dialog>}
+      {asked?.what === "share" && target && <ShareMate mate={target} copy={asked.copy} onClose={done} />}
       {asked?.what === "clear" && target && <Confirm title="Clear this chat?" yes="Clear" onClose={done} onYes={async () => { hush(); if (await attempt(window.api.clearChat(target.id))) done(); }} />}
       {asked?.what === "remove" && target && <Confirm title={`Remove ${target.name}?`} yes="Remove" onClose={done} onYes={async () => { hush(); if (await attempt(window.api.remove(target.id))) { write(target.id, ""); done(); } }}><p>It goes from {target.removes.map((s) => (s === "cloud" ? hostName(state) : "this Mac")).sort().join(" and ")}, with its {target.removes.includes("mac") ? "chat, routines and notes" : "chat and routines"}.</p></Confirm>}
 
       <FirstRun state={state} />
       <AppDialogs />
       <ProjectDialogs />
+      <LessonDialogs />
 
       {/* Where no live page can be over it: at the foot of the sidebar's side, or over the window of the first start. */}
       <div role="status">
         {complaint && (
           <div ref={onTop} popover="manual" className={cn("fixed inset-auto bottom-8 left-2 m-0 w-[244px]", "in-[body:has([data-first-run])]:inset-x-0 in-[body:has([data-first-run])]:top-2 in-[body:has([data-first-run])]:bottom-auto in-[body:has([data-first-run])]:mx-auto in-[body:has([data-first-run])]:w-fit in-[body:has([data-first-run])]:max-w-[640px] appear flex items-start gap-2 rounded-lg bg-casuro-dark py-[1px] pr-1 pl-2.5 text-casuro-dark-foreground")}>
-            <CircleAlert size={16} className="mt-[5px] shrink-0" />
+            {complaint.fine ? <Check size={16} className="mt-[5px] shrink-0" /> : <CircleAlert size={16} className="mt-[5px] shrink-0" />}
             <span data-selectable title={complaint.text} className="min-w-0 flex-1 py-1 break-words">{complaint.text}</span>
             <IconButton label="Dismiss" onClick={dismissComplaint} className="text-inherit! hover:bg-casuro-dark-foreground/15!"><X size={14} /></IconButton>
           </div>

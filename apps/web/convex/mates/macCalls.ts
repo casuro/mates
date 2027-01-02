@@ -3,6 +3,7 @@ import { internalMutation, mutation, query, type MutationCtx } from "../_generat
 import type { Doc, Id } from "../_generated/dataModel";
 import { requireServerSecret } from "../lib/serverSecret";
 import { currentUser, isActiveMember, ownedMate } from "./index";
+import { requireAllowed } from "./locked";
 
 // The steps a mate answered by Casuro takes on its owner's Mac (schema:
 // mateMacCalls). A message sent from the desktop app names that running app,
@@ -38,6 +39,7 @@ export const callForAgent = mutation({
     requireServerSecret(secret);
     const mate = await ctx.db.get(mateId);
     if (!mate) throw new ConvexError("Mate not found");
+    requireAllowed(mate);
     const { ownerId, organizationId } = mate;
     return await ctx.db.insert("mateMacCalls", { mateId, ownerId, organizationId, macId, op, args, status: "waiting", createdAt: Date.now() });
   },

@@ -1126,6 +1126,124 @@ html {
   }
 }
 
+/* ===== A lesson's editor (components/lessons): each step has its number in a
+   circle and a line to the next, as in the Mac app; overrides the base
+   .tiptap gutters ===== */
+.lesson-editor .tiptap.lesson-text {
+  min-height: 100%;
+  padding: 0;
+  /* As the chat; on a phone 16px, below which iOS zooms in on what is written. */
+  font-size: 16px;
+  line-height: 24px;
+  color: var(--color-casuro-dark);
+  @media (width >= 48rem) {
+    font-size: 14px;
+    line-height: 21px;
+  }
+
+  p {
+    margin: 0 0 0.5rem;
+    min-height: 0;
+  }
+  h1,
+  h2,
+  h3,
+  h4 {
+    margin: 1rem 0 0.25rem;
+    font-size: inherit;
+    font-weight: 600;
+    line-height: inherit;
+  }
+  > :first-child {
+    margin-top: 0;
+  }
+  ul,
+  ol {
+    margin: 0 0 0.5rem;
+    padding-left: 1.25rem;
+  }
+  li p {
+    margin: 0;
+  }
+  li > p + * {
+    margin-top: 0;
+    color: color-mix(in srgb, var(--color-casuro-dark) 65%, transparent);
+  }
+  > ol {
+    padding-left: 0;
+    list-style: none;
+    counter-reset: step;
+  }
+  > ol > li {
+    position: relative;
+    margin: 0;
+    padding: 0 0 12px 30px;
+    list-style: none;
+    counter-increment: step;
+  }
+  > ol > li::before {
+    content: counter(step);
+    position: absolute;
+    top: 2px;
+    left: 0;
+    display: grid;
+    place-items: center;
+    width: 20px;
+    height: 20px;
+    border-radius: 9999px;
+    background: color-mix(in srgb, var(--color-casuro-blue) 12%, transparent);
+    color: var(--color-casuro-blue);
+    font-size: 11px;
+    font-weight: 600;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+  > ol > li:not(:last-child)::after {
+    content: "";
+    position: absolute;
+    top: 25px;
+    bottom: 1px;
+    left: 9px;
+    width: 2px;
+    border-radius: 1px;
+    background: color-mix(in srgb, var(--color-casuro-dark) 9%, transparent);
+  }
+  @media (width >= 48rem) {
+    > ol > li::before {
+      top: 0;
+    }
+    > ol > li:not(:last-child)::after {
+      top: 23px;
+      bottom: 3px;
+    }
+  }
+  > ol > li > p:first-child {
+    font-weight: 500;
+  }
+  li:first-child > p.is-empty:first-child::before {
+    content: attr(data-placeholder);
+    float: left;
+    height: 0;
+    font-weight: 400;
+    color: color-mix(in srgb, var(--color-casuro-dark) 35%, transparent);
+    pointer-events: none;
+  }
+  a {
+    color: inherit;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+  }
+  code {
+    border-radius: 0.3rem;
+    background: var(--color-casuro-muted);
+    padding: 0.1rem 0.3rem;
+    font-size: 0.85em;
+  }
+}
+.dark .lesson-editor .tiptap.lesson-text > ol > li::before {
+  color: color-mix(in srgb, var(--color-casuro-blue) 62%, white);
+}
+
 /* Marks drawn in near-black, which vanish on a dark page:
    turned light, with their hues kept. Matched by file so every place that
    shows one (plugin browser, buttons, sign-in pages) gets it. */

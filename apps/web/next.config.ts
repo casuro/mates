@@ -76,6 +76,14 @@ const nextConfig: NextConfig = {
         has: [{ type: "header", key: "x-forwarded-proto", value: "https(,.*)?" }],
         headers: [{ key: "Strict-Transport-Security", value: "max-age=31536000" }],
       },
+      // A shared lesson's or mate's address is what opens it: no page it leads to is told it, and no search engine keeps it.
+      ...["/lesson/:token", "/api/lesson/:token", "/api/lesson/:token/picture", "/mate/:token", "/mate/:token/add", "/api/mate/:token/picture"].map((source) => ({
+        source,
+        headers: [
+          { key: "Referrer-Policy", value: "no-referrer" },
+          { key: "X-Robots-Tag", value: "noindex, nofollow" },
+        ],
+      })),
       // A cited site's icon is that site's own file. One that is an SVG may
       // hold a script, which must not run at this address when it is opened
       // as a page. Said here: a route's own policy gives way to the one above.

@@ -2,7 +2,7 @@ import { createContext, useContext, useEffect, useMemo, useSyncExternalStore } f
 import { useScene } from "./first/scene";
 import { remember } from "./lib";
 import type { PageId } from "./settings/pages";
-import type { Mate, OutsideKind, State } from "./types";
+import type { Mate, MateCopy, OutsideKind, State } from "./types";
 
 // What is open in the window, and where. Kept outside React so that any part can call `open(...)`.
 
@@ -11,10 +11,12 @@ const PAGES: string[] = ["activity"] satisfies PageName[];
 type MateTab = { id: string; mateId: string };
 type AppTab = { id: string; appId: string };
 type ProjectTab = { id: string; projectId: string };
+/** `lessonId` is empty for one that was never saved. */
+type LessonTab = { id: string; lessonId: string };
 type PageTab = { id: string; page: PageName };
-export type Tab = MateTab | AppTab | ProjectTab | PageTab;
-/** What to open: a mate's chat, an app, a project's board, or a page of ours. The tab's id follows from it. */
-export type Target = { mateId: string } | { appId: string } | { projectId: string } | { page: PageName };
+export type Tab = MateTab | AppTab | ProjectTab | LessonTab | PageTab;
+/** What to open: a mate's chat, an app, a project's board, a lesson, or a page of ours. The tab's id follows from it. */
+export type Target = { mateId: string } | { appId: string } | { projectId: string } | { lessonId: string } | { page: PageName };
 export type Where = "here" | "beside" | "below";
 /** `size` is a share of the room, beside the shares of its neighbours. */
 export type Pane = { id: string; tabs: Tab[]; active: string; size: number };
@@ -28,7 +30,8 @@ const MOST_PANES = 4, MOST_COLUMNS = 3;
 export const isMate = (tab: Tab): tab is MateTab => "mateId" in tab;
 export const isApp = (tab: Tab): tab is AppTab => "appId" in tab;
 export const isProject = (tab: Tab): tab is ProjectTab => "projectId" in tab;
-const tabOf = (to: Target): Tab => ("page" in to ? { id: to.page, page: to.page } : "appId" in to ? { id: to.appId, appId: to.appId } : "projectId" in to ? { id: to.projectId, projectId: to.projectId } : { id: to.mateId, mateId: to.mateId });
+export const isLesson = (tab: Tab): tab is LessonTab => "lessonId" in tab;
+const tabOf = (to: Target): Tab => ("lessonId" in to ? { id: `lesson:${to.lessonId}`, lessonId: to.lessonId } : "page" in to ? { id: to.page, page: to.page } : "appId" in to ? { id: to.appId, appId: to.appId } : "projectId" in to ? { id: to.projectId, projectId: to.projectId } : { id: to.mateId, mateId: to.mateId });
 
 let made = 0;
 const newId = () => `${Date.now().toString(36)}${(made++).toString(36)}`;
@@ -43,7 +46,7 @@ function saved(): Layout {
   try {
     const was = JSON.parse(remember.get("panes") ?? "") as Layout, panes = was.columns.flatMap((c) => c.panes);
     const right = panes.length > 0 && panes.length <= MOST_PANES && was.columns.every((c) => c.size > 0 && c.panes.length > 0)
-      && panes.every((p) => p.id && p.size > 0 && p.tabs.every((t) => typeof t.id === "string" && ("page" in t || "mateId" in t || "appId" in t || "projectId" in t)));
+      && panes.every((p) => p.id && p.size > 0 && p.tabs.every((t) => typeof t.id === "string" && ("page" in t || "mateId" in t || "appId" in t || "projectId" in t || "lessonId" in t)));
     // A page of an older version is left out.
     if (right) return evened(keeping({ columns: was.columns, focus: panes.some((p) => p.id === was.focus) ? was.focus : panes[0].id }, (t) => !("page" in t) || PAGES.includes(t.page)));
   } catch { /* nothing kept, or not something this version can read */ }
@@ -146,7 +149,7 @@ let known = new Set<string>(), complete = false;
  */
 export function keepOpen(ids: string[], isWhole: boolean) {
   const l = now(), list = new Set(ids), first = isWhole && !complete;
-  const had = known, gone = (t: Tab) => !("page" in t) && !list.has(t.id) && (first || had.has(t.id));
+  const had = known, gone = (t: Tab) => !("page" in t) && !isLesson(t) /* LessonTab.tsx closes its own */ && !list.has(t.id) && (first || had.has(t.id));
   known = list; complete ||= isWhole;
   if (all(l).some((p) => p.tabs.some(gone))) set(keeping(l, (t) => !gone(t)));
 }
@@ -158,7 +161,7 @@ export function usePanes() {
   const l = useMemo((): Layout => (tabs ? { columns: [{ id: "scene", size: 1, panes: [{ id: "scene", tabs, active: inFront, size: 1 }] }], focus: "scene" } : mine), [mine, tabs, inFront]);
   return useMemo(() => {
     const pane = front(l), tab = pane.tabs.find((t) => t.id === pane.active);
-    return { ...l, panes: all(l), /** The pane, the tab and the mate or app in front. */ pane, tab, mateId: tab && isMate(tab) ? tab.mateId : undefined, appId: tab && isApp(tab) ? tab.appId : undefined, projectId: tab && isProject(tab) ? tab.projectId : undefined };
+    return { ...l, panes: all(l), /** The pane, the tab and the mate or app in front. */ pane, tab, mateId: tab && isMate(tab) ? tab.mateId : undefined, appId: tab && isApp(tab) ? tab.appId : undefined, projectId: tab && isProject(tab) ? tab.projectId : undefined, lessonId: tab && isLesson(tab) ? tab.lessonId : undefined };
   }, [l]);
 }
 
@@ -219,7 +222,7 @@ export const useSettings = () => useSyncExternalStore(subscribe, () => settings)
 // ---- Dialogs any part can ask for; App.tsx draws them.
 
 /** `words`: what the new mate is told first. `template`: the ready-made one it begins as. */
-export type Asked = { what: "switch"; where?: Where } | { what: "new"; where?: Where; words?: string; template?: string } | { what: "edit" | "clear" | "remove"; mateId: string };
+export type Asked = { what: "switch"; where?: Where } | { what: "new"; where?: Where; words?: string; template?: string } | { what: "edit" | "clear" | "remove"; mateId: string } | { what: "share"; mateId: string; copy: MateCopy };
 let asked: Asked | null = null;
 export function ask(next: Asked | null) { asked = next; tell(); }
 export const useAsked = () => useSyncExternalStore(subscribe, () => asked);

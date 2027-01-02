@@ -24,7 +24,7 @@ export async function openApp({ dir, real = false, shots }) {
     await attach();
     // The first start lies over the app (src/first/FirstRun.tsx), and these runs go past it.
     if (await win.run(`localStorage.getItem("first-run") !== "done"`)) {
-      await win.run(`localStorage.setItem("first-run", "done"); window.e2eOld = true; setTimeout(() => location.reload()); 0`);
+      await win.run(`localStorage.setItem("first-run", "done"); window.e2eOld = true; 0`); await win.send("Page.reload");
       await until("the window without its first start", () => win.run(`!window.e2eOld && document.readyState === "complete" && document.body.innerText.length > 0`));
     }
   } catch (e) { child.kill("SIGKILL"); throw new Error(`${e.message}\n${out.slice(-2000)}`); }

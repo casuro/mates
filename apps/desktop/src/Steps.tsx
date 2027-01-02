@@ -10,7 +10,7 @@ import type { Item, Mate } from "./types";
 const ICONS: [RegExp, Icon][] = [
   [/^Ask(?:ed|ing) /, Bot], [/^(?:Look(?:ed|ing) at (?:your projects|the board)|Add(?:ed|ing) a card|Updat(?:ed|ing) a card)/, FileText],
   [/^Searched/, StillSearch], [/^(Noted|Tidied)/, StillPen], [/routine/, StillRoutine],
-  [/^(Wrote|Attached)|\.(pdf|docx?|xlsx?|csv|txt|md)$/, FileText], [/\bmail\.|\boutlook\.|\binbox\b|\bemails?\b/i, Mail], [/\bcalendar\b/i, Calendar], [/^Read (?!.*\w\.\w)/, FileText],
+  [/^(?:Look(?:ed|ing) at its|Prepar(?:ed|ing) a) copy to share/, FileText], [/^(Wrote|Attached)|\.(pdf|docx?|xlsx?|csv|txt|md)$/, FileText], [/\bmail\.|\boutlook\.|\binbox\b|\bemails?\b/i, Mail], [/\bcalendar\b/i, Calendar], [/^Read (?!.*\w\.\w)/, FileText],
 ];
 
 // An app's builder has sentences of its own (STEPS in electron/cloud/apps.cjs): what it did, then a file or a name, and whether it failed.

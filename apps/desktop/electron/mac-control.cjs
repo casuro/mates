@@ -2,6 +2,9 @@
 // listens, does what was said, and listens again; silence closes it, and another press stops all of it. The work is done by a program of its own (mac-engine.cjs), which speaks JSON lines: one `do` to it, one `is` from
 // it. It is started by the first press, and ended a few minutes after the bar was closed. No Electron in this file, so tests run it with a stand-in.
 //
+// It can also teach (`teach`): the person does each step of a lesson (lessons.cjs) themself, and the program says what came of each turn: the next
+// step, this one still, one back. A lesson never acts by itself: it shows a step only when the person asked for that, and never on Autopilot.
+//
 //   engine   mac-engine.cjs
 //   dir      the program's own folder
 //   here     () => whether there is an AI to ask (mac-choice.cjs)
@@ -21,6 +24,7 @@
 //   shows                ms: a job that is `done` or `failed` stays in the bar before it listens again
 //   silence, letGo       ms: it listens without hearing a word before the bar closes, and it may take to stop what it does before it is ended
 //   deaf                 ms: it listens without a sound level, which also silence has, before the microphone counts as dead
+//   alone, finished      ms: a lesson is open without anything happening before it closes, and its end is shown
 
 const { spawn } = require("node:child_process");
 const crypto = require("node:crypto");
@@ -34,6 +38,7 @@ const BROKE = "Wingmate stopped unexpectedly. Try again.";
 const EARLY = 5 * 60_000; // ms before its hour ends a new token is fetched
 const GRANTED = 10_000; // ms after something was allowed in which macOS may close the program to let it have it
 const REVIVALS = 3; // starts in a row after such an end, until something else is allowed
+const LOOKS = 12; // times it looks by itself whether one step of a lesson is done, each of which costs, until the person speaks
 const AGAIN = 300; // ms before listening again when nothing was said
 
 /** The words that speech recognition would not know, for a `talk`: ours, the mates and the projects, as they are said: of a name over three words the first two. */
@@ -46,13 +51,15 @@ function namesOf({ mates, projects }) {
   return [...seen.values()].slice(0, 30);
 }
 
-function createMacControl({ engine, dir, here, payer, open, shut, autopilot, text, names = () => [], warm = () => {}, problem = () => null, on, level = () => {}, log = () => {}, silence = 30_000, deaf = 3000, letGo = 2000, idle = 3 * 60_000, unused = 5 * 60_000, shows = { done: 600, failed: 2000 }, said = 1500, unsaid = 4000, start: patience = 60_000 }) {
+function createMacControl({ engine, dir, here, payer, open, shut, autopilot, text, names = () => [], warm = () => {}, problem = () => null, on, level = () => {}, log = () => {}, silence = 30_000, deaf = 3000, letGo = 2000, idle = 3 * 60_000, unused = 5 * 60_000, shows = { done: 600, failed: 2000 }, said = 1500, unsaid = 4000, alone = 10 * 60_000, finished = 5000, start: patience = 60_000 }) {
   let view = null; // what the bar shows; null: it is closed
   let press = 0; // counts the presses, so that what belongs to an earlier one is dropped
   let helper = null; // { child, allowed, began, up, until, payer, renewing, letsGo: { id, settle } of what was stopped }
   let job = null; // the id of what is said or done now
   let ask = null; // the question it waits with
+  const SHOW = Symbol("show"); // `ask`, when the question is its own: whether to do a step of the lesson
   let doing = null; // what the bar shows of the job when nobody speaks
+  let lesson = null; // what is taught: { title, about, steps, at, why: what its next turn is for ("begin", "wait" or "show"), looks, over: it is finished }
   let aside = null; // runs while words said in the middle of a job are shown in its place
   let pause = null, ending = null, quiet = null, waiting = null;
   let granted = 0, revivals = 0; // when something was last allowed, and how often the program was started again since
@@ -62,7 +69,8 @@ function createMacControl({ engine, dir, here, payer, open, shut, autopilot, tex
   let offered = false;
   /** The bar is open and it goes on by itself: not where it only says why it could not. */
   const live = () => Boolean(view && (helper || view.phase !== "failed"));
-  const state = () => (engine.available() && here() ? { on: Boolean(view), ...(live() && { live: true }), ...view } : null);
+  const state = () => (engine.available() && here() ? { on: Boolean(view), ...(live() && { live: true }), ...view, ...(view && lesson && { lesson: seen() }) } : null);
+  const seen = () => ({ title: lesson.title, at: lesson.at, of: lesson.steps.length, do: lesson.steps[lesson.at].do, ...(lesson.over && { over: true }) });
   function show(next) {
     view = next;
     if (!next?.words) { clearTimeout(aside); aside = null; }
@@ -127,7 +135,7 @@ function createMacControl({ engine, dir, here, payer, open, shut, autopilot, tex
         else heard(line, mine);
         if (ready && mine.allowed) { clearTimeout(late); mine.up = true; yes(); }
       });
-      const gone = () => { clearTimeout(late); mine.letsGo?.settle(); no(new Error(BROKE)); if (helper !== mine) return; clearTimeout(mine.renewing); helper = null; if (view && !revive()) fail(BROKE); };
+      const gone = () => { clearTimeout(late); mine.letsGo?.settle(); no(new Error(BROKE)); if (helper !== mine) return; clearTimeout(mine.renewing); helper = null; if (view && !lesson?.over && !revive()) fail(BROKE); };
       child.on("error", gone);
       child.on("exit", gone);
     });
@@ -139,7 +147,7 @@ function createMacControl({ engine, dir, here, payer, open, shut, autopilot, tex
 
   /** macOS closes a program it has just allowed something, and does not start it for us again. Then it goes on where it was. False: it ended for another reason. */
   function revive() {
-    const closed = view.phase === "allow" || (["starting", "listening"].includes(view.phase) && Date.now() - granted < GRANTED);
+    const closed = view.phase === "allow" || ((["starting", "listening"].includes(view.phase) || lesson?.why === "begin") && Date.now() - granted < GRANTED);
     if (!closed || revivals >= REVIVALS) return false;
     revivals++;
     hush();
@@ -163,6 +171,7 @@ function createMacControl({ engine, dir, here, payer, open, shut, autopilot, tex
     hush();
     clearTimeout(pause);
     job = ask = null;
+    if (lesson?.why === "show") lesson.why = "wait"; // another press goes on with the step, and does nothing by itself
     end();
     show({ phase: "failed", text });
   }
@@ -181,13 +190,19 @@ function createMacControl({ engine, dir, here, payer, open, shut, autopilot, tex
       if (mine.payer !== payer()) return listen(); // changed meanwhile
     }
     job = crypto.randomUUID();
+    if (lesson && lesson.why !== "wait") { // it does not listen now
+      show(doing = { phase: "working", text: "" });
+      // How its text looks it knows from the talk before.
+      return tell(lesson.why === "show" ? { do: "run", id: job, text: lesson.steps[lesson.at].do, autopilot: false } : talk());
+    }
     show({ phase: "listening", text: "" });
-    quiet ??= setTimeout(stop, silence);
-    tell({ do: "talk", id: job, on: true, autopilot: autopilot(), text: text(), names: names() });
+    quiet ??= setTimeout(stop, lesson ? alone : silence);
+    tell(talk());
     const id = job;
     clearTimeout(hears);
     hears = setTimeout(() => { if (job === id && view?.phase === "listening") fail("I can't hear the microphone"); }, deaf);
   }
+  const talk = () => ({ do: "talk", id: job, on: true, autopilot: !lesson && autopilot(), text: text(), names: names(), ...(lesson && { teach: { title: lesson.title, about: lesson.about, steps: lesson.steps, at: lesson.at, why: lesson.why, ...(lesson.looks >= LOOKS && { quiet: true }) } }) });
   const listenIn = (ms) => { clearTimeout(pause); pause = setTimeout(() => void listen(), ms); };
 
   function heard(line, mine) {
@@ -199,14 +214,17 @@ function createMacControl({ engine, dir, here, payer, open, shut, autopilot, tex
     }
     if (line.is === "drawn") { mine.drawn = line.count > 0; return endLater(); }
     if (line.is === "done" && line.id === mine.letsGo?.id) return mine.letsGo.settle();
-    if (!view) return;
+    if (!view || lesson?.over) return;
     if (line.is === "level") { clearTimeout(hears); if (["listening", "working"].includes(view.phase) && Number.isFinite(line.level)) level(Math.min(1, Math.max(0, line.level))); return; } // for the bar alone; it is no word
     if (line.is === "failed") return fail(problem() ?? line.text);
     if (!job || line.id !== job) return;
     clearTimeout(hears);
     const text = ((line.is === "done" && !line.ok && !line.stopped && problem()) || String(line.text ?? "")).trim();
     if (text && line.is !== "done") hush();
-    if (line.is === "heard" && view.phase !== "listening") { // said while it works
+    if (line.is === "looking") { // the person did something in a lesson
+      hush();
+      show(doing = { phase: "working", text: "" });
+    } else if (line.is === "heard" && view.phase !== "listening") { // said while it works
       if (ask) return;
       if (!text) return show(doing);
       show({ phase: "working", text, words: true });
@@ -227,10 +245,46 @@ function createMacControl({ engine, dir, here, payer, open, shut, autopilot, tex
       if (line.stopped) return stop();
       if (!line.ok && text === "busy") return listenIn(AGAIN); // it has not yet let go of what was stopped before
       hush();
+      if (lesson) return taught(line, text);
       if (line.ok && line.asks) return void listen(); // the person answers, or says nothing
       show(line.ok ? { phase: "done", text: "" } : { phase: "failed", text });
       listenIn(line.ok ? shows.done : shows.failed);
     }
+  }
+
+  // ---- a lesson ----
+
+  /** To the step `by` from this one, from its beginning. False: that was the last. */
+  function turn(by) {
+    if (lesson.at + by >= lesson.steps.length) return false;
+    Object.assign(lesson, { at: Math.max(0, lesson.at + by), why: "begin", looks: 0 });
+    return true;
+  }
+
+  /** What came of a turn. */
+  function taught(line, text) {
+    const showed = lesson.why === "show";
+    if (line.why === "acted") lesson.looks++; else if (line.why === "asked") lesson.looks = 0;
+    lesson.why = showed && line.ok ? "begin" : "wait"; // what it showed may have done the step
+    if (!line.ok) { show({ phase: "failed", text }); return listenIn(shows.failed); }
+    if (!showed && line.lesson === "next" && !turn(1)) return finish();
+    if (showed || line.lesson === "next") { show({ phase: "done", text: "" }); return listenIn(shows.done); }
+    if (line.lesson === "end") return stop();
+    if (line.lesson === "back" && line.why !== "begin") turn(-1); // else two steps could send each other back and on, with nobody there
+    if (line.lesson === "show" && line.why === "asked") {
+      // The step may be a stranger's words, and what they said was heard by the AI alone: only a yes to the step itself makes it theirs.
+      ask = SHOW;
+      return show({ phase: "asking", text: `Do this step for you?\n${lesson.steps[lesson.at].do}` });
+    }
+    void listen();
+  }
+
+  function finish() {
+    press++;
+    leave();
+    lesson.over = true;
+    show({ phase: "done", text: "" });
+    pause = setTimeout(stop, finished);
   }
 
   async function start() {
@@ -258,16 +312,22 @@ function createMacControl({ engine, dir, here, payer, open, shut, autopilot, tex
     });
   }
 
-  /** Ends what is said, done or fetched, and closes the bar. */
-  function stop() {
-    if (!view) return;
-    press++;
+  /** Ends what is said or done. */
+  function leave() {
     clearTimeout(pause);
     hush();
-    engine.stop();
     if (job && ["working", "asking"].includes(view.phase)) letItGo(helper, job);
     tell({ do: "stop" });
     job = ask = null;
+  }
+
+  /** Ends what is said, done, taught or fetched, and closes the bar. */
+  function stop() {
+    if (!view) return;
+    press++;
+    engine.stop();
+    leave();
+    lesson = null;
     show(null);
     endLater();
   }
@@ -277,6 +337,24 @@ function createMacControl({ engine, dir, here, payer, open, shut, autopilot, tex
     /** The shortcut, and the row in the sidebar where it is not live. */
     toggle() { if (live()) stop(); else if (state()) void start(); }, // where it could not go on, a press tries again
     stop,
+    /** Opens the bar with a lesson, in place of what it was doing. */
+    teach({ title, about = "", steps }) {
+      if (!state()) return;
+      stop();
+      lesson = { title, about, steps, at: 0, why: "begin", looks: 0 };
+      void start();
+    },
+    /** "next" or "back", pressed in the bar: nobody is asked whether the step is done. */
+    async move(to) {
+      if (!lesson || lesson.over || !["next", "back"].includes(to) || !["starting", "listening", "working", "done"].includes(view?.phase)) return;
+      if (!turn(to === "next" ? 1 : -1)) return finish();
+      if (view.phase === "starting") return show(view); // it begins with that one
+      const round = ++press;
+      leave();
+      show({ phase: "working", text: "" });
+      try { await stopping; if (round === press) await begin(); } catch { if (round === press) fail(BROKE); return; }
+      if (round === press) await listen();
+    },
     allow(what) {
       if (view?.phase !== "allow" || !Object.hasOwn(ALLOW, what)) return;
       granted = Date.now();
@@ -285,6 +363,11 @@ function createMacControl({ engine, dir, here, payer, open, shut, autopilot, tex
     },
     async answer(yes) {
       if (!ask) return;
+      if (ask === SHOW) {
+        ask = null;
+        if (yes === true) lesson.why = "show";
+        return listen();
+      }
       const line = { do: "answer", id: job, ask, yes: yes === true }, mine = helper;
       ask = null;
       show({ phase: "working", text: view.text });

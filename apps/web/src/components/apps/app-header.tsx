@@ -68,7 +68,7 @@ export function AppBar({
           <BreadcrumbList className="flex-nowrap">
             <BreadcrumbItem className="hidden shrink-0 md:block">
               <BreadcrumbLink asChild>
-                <Link href="/apps">Apps</Link>
+                <Link href="/library">Library</Link>
               </BreadcrumbLink>
             </BreadcrumbItem>
             <BreadcrumbSeparator className="hidden md:block" />

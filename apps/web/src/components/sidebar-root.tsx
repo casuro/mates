@@ -29,6 +29,8 @@ export function SidebarRoot({ children }: { children: React.ReactNode }) {
   const isReferral = parts[0] === "r";
   // An invitation or a new-password link: each a page that stands alone.
   const isSignIn = parts[0] === "join" || parts[0] === "new-password";
+  // A lesson or a mate somebody shared by link, which anyone who has it may read.
+  const isShared = parts[0] === "lesson" || parts[0] === "mate";
   // An app's sign-in hand-off (/apps/open/<slug>): a moment's spinner on
   // the way to the app, and what a builder's preview frame shows while it
   // signs in, so never the app's own chrome.
@@ -41,7 +43,7 @@ export function SidebarRoot({ children }: { children: React.ReactNode }) {
   const isDev = process.env.NODE_ENV === "development" && parts[0] === "dev";
 
   // If access is denied, render without sidebar for full-screen experience
-  if (isAccessDenied || isAuthRoute || isReferral || isSignIn || isAppHandoff || isPatterns || isChangelog || isDev) {
+  if (isAccessDenied || isAuthRoute || isReferral || isSignIn || isShared || isAppHandoff || isPatterns || isChangelog || isDev) {
     return <>{children}</>;
   }
 

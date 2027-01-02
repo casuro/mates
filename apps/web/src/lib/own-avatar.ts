@@ -29,6 +29,9 @@ export function avatarOf(row: object | null | undefined, field: "avatar" | "mate
   return isAvatar(value) ? value : null;
 }
 
+/** An own avatar of which only one picture is at hand. */
+export const avatarOfPicture = (picture: string | null): OwnAvatar | null => (picture ? { avatarId: "", standing: picture, laptop: picture, phone: picture } : null);
+
 // The animals have more poses than an own avatar: each is the nearest of
 // the three.
 const NEAREST: Record<string, AvatarState> = {

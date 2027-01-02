@@ -54,6 +54,17 @@ export function appCardPlaces(messages: readonly { role: string; content: string
   return places;
 }
 
+/** The last message in which the mate prepared a copy of itself to share, or -1. A refusal prepared none. */
+export function preparedCopyAt(messages: readonly { role: string; content: string | readonly Part[] }[]): number {
+  return messages.findLastIndex(({ role, content }) =>
+    role === "assistant" && typeof content !== "string" && content.some((part) => {
+      if (part.type !== "tool-call" || part.toolName !== "share_copy_write") return false;
+      const outer = record(part.result);
+      return (outer && "output" in outer ? record(outer.output) : outer)?.prepared === true;
+    }),
+  );
+}
+
 /** Whether the mate was asked to connect GitHub in this message: the button to press is then on the card. */
 export function askedForGitHub(content: string | readonly Part[]): boolean {
   if (typeof content === "string") return false;

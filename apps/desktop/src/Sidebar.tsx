@@ -1,19 +1,20 @@
 // Ported from Orca (MIT, Copyright (c) 2026 Lovecast Inc., see THIRD_PARTY_NOTICES.md): SidebarNav,
 // SidebarToolbar and BotSidebarRow, in src/renderer/src/components/sidebar and bots.
 import { useEffect, useState, type ReactNode } from "react";
-import { Bell, Columns, Ellipsis, Pencil, Plus, Search, Settings, Stop, Trash, Wing, type Icon } from "./icons";
+import { Bell, Columns, Ellipsis, Pencil, Plus, Search, Settings, Share, Stop, Trash, Wing, type Icon } from "./icons";
 import { MarkedFace } from "./Avatar";
 import { useScene } from "./first/scene";
 import { Menu } from "./kit";
 import { AccountButton, CloudNote, SignInRow } from "./Account";
-import { AppsSection } from "./apps";
 import { isBare, isEnded, isOffline, waitingApps } from "./cloud";
 import { ago, attempt, cn, firstLine, useLastWords, useNow } from "./lib";
 import { ask, open, openSettings, useAsked, usePanes, type PageName } from "./panes";
 import { connecting } from "./outside";
+import { LibrarySection } from "./library/LibrarySection";
 import { ProjectsButton } from "./projects/ProjectsButton";
 import { RunsMark, runsName, runsOf } from "./RunsOn";
 import { SideButton, sideButton, SidebarSection, sideRing as ring } from "./SidebarSection";
+import { shareMate } from "./ShareMate";
 import type { Mate, State, Wingmate } from "./types";
 import { UpdateCard } from "./UpdateCard";
 import { UpdateRow } from "./UpdateRow";
@@ -77,7 +78,7 @@ function MateRow({ mate, state, on, line, time }: { mate: Mate; state: State; on
       <div className={cn("pointer-events-none absolute right-1 flex text-muted-foreground opacity-0", line ? "top-0.5" : "inset-y-0 my-auto h-6", active)}>
         <SideButton label={`Open ${mate.name} beside`} icon={Columns} onClick={() => open({ mateId: mate.id }, "beside")} className="hover:text-foreground" />
         {(!offline || mate.home === "mac") && <Menu label={`More for ${mate.name}`} align="right" className={cn(sideButton, "hover:text-foreground")} trigger={<Ellipsis size={16} />} items={[
-          ...(mate.problem ? [] : [{ label: "Edit", icon: <Pencil size={15} />, onPick: () => ask({ what: "edit" as const, mateId: mate.id }) }]),
+          ...(mate.problem ? [] : [{ label: "Edit", icon: <Pencil size={15} />, onPick: () => ask({ what: "edit" as const, mateId: mate.id }) }, { label: "Share", icon: <Share size={15} />, onPick: () => void shareMate(mate.id) }]),
           { label: "Remove", icon: <Trash size={15} />, danger: true, onPick: () => ask({ what: "remove", mateId: mate.id }) },
         ]} />}
       </div>
@@ -113,7 +114,7 @@ export function Sidebar({ state }: { state: State }) {
             : <Menu label="Add" align="right" className={sideButton} trigger={<Plus size={14} />} items={[{ label: "New mate", icon: <Plus size={15} />, onPick: () => ask({ what: "new" }) }, "line", ...agents.map(({ label, icon, go }) => ({ label, icon, onPick: go }))]} />}>
             <ul>{rows.map((r) => <MateRow key={r.mate.id} {...r} state={state} on={mateId === r.mate.id} />)}</ul>
           </SidebarSection>
-          <AppsSection />
+          <LibrarySection />
         </div>
       </>}
       <UpdateCard update={state.update} fresh={!mates.length && !cloud.account}><UpdateRow update={state.update} /></UpdateCard>

@@ -16,8 +16,8 @@ const text = (t) => [{ type: "text", text: String(t) }];
 const obj = (properties, required = []) => ({ type: "object", properties, required, additionalProperties: false });
 const str = (description) => ({ type: "string", description });
 
-/** `engine` is engine.cjs, `browser` is browser.cjs; both by name so either can be a stand-in in a test. `boards` is board-tools.cjs, whose tools come and go with the sign-in to Casuro; `apps` is app-tools.cjs. `phone` is phone-tools.cjs, for a mate that has a number. */
-function createTools({ engine, store, browser, boards, apps, phone }) {
+/** `engine` is engine.cjs, `browser` is browser.cjs; both by name so either can be a stand-in in a test. `boards` is board-tools.cjs, whose tools come and go with the sign-in to Casuro; `apps` is app-tools.cjs, `lessons` is lesson-tools.cjs, `share` is share-tools.cjs. `phone` is phone-tools.cjs, for a mate that has a number. */
+function createTools({ engine, store, browser, boards, apps, phone, lessons, share }) {
   const files = (id) => store.files(id);
   const own = {
     list_files: {
@@ -125,7 +125,7 @@ function createTools({ engine, store, browser, boards, apps, phone }) {
     },
   };
 
-  const all = (id) => ({ ...own, ...(id && phone?.here(id) ? phone.tools : {}), ...(boards?.here() ? boards.tools : {}), ...(apps?.here() ? apps.tools : {}) });
+  const all = (id) => ({ ...own, ...(id && phone?.here(id) ? phone.tools : {}), ...(boards?.here() ? boards.tools : {}), ...(apps?.here() ? apps.tools : {}), ...(lessons?.here() ? lessons.tools : {}), ...(id && share?.here(id) ? share.tools : {}) });
   const list = (id) => [...browser.tools.map(({ name, description, inputSchema }) => ({ name, description, inputSchema })), ...Object.entries(all(id)).map(([name, { description, inputSchema }]) => ({ name, description, inputSchema }))];
   async function call(mateId, name, args, signal) {
     const a = args && typeof args === "object" ? args : {}, mine = Object.hasOwn(all(mateId), name) ? all(mateId)[name] : null;

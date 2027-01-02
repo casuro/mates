@@ -4,6 +4,7 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { internal } from "../_generated/api";
 import { requireServerSecret } from "../lib/serverSecret";
 import { ownedMate } from "./index";
+import { requireAllowed } from "./locked";
 
 // What was said to a Dynamic mate on its owner's Mac while that Mac
 // answered. The mate's conversation is Flue's
@@ -71,6 +72,8 @@ export const add = mutation({
       if ((await ctx.auth.getUserIdentity()) && !(await ctx.db.get(mateId))) return { gone: true };
       throw new ConvexError("Not authorized");
     }
+    // Said on a Mac is done on a Mac, where a locked mate does not run.
+    requireAllowed(owned.mate);
     if (items.length > MAX_ITEMS) throw new ConvexError(`At most ${MAX_ITEMS} items at a time`);
     const here = Date.now();
     const off = Math.abs(here - now) > CLOCK_SLACK_MS ? here - now : 0;

@@ -82,11 +82,23 @@ function createBackends({ mac, cloud, avatars, apps, preview, send, changed, pai
     on: () => send("on:activity"),
   });
 
+  /** The server's id of a mate of the window, or why it has none. */
+  function shareable(id) {
+    if (!cloud.signedIn()) throw new Error("Sign in to share this mate.");
+    const there = inCloud().mates.find((m) => pairs.idOf("cloud", m.id) === id)?.id ?? pairs.cloudOf(id);
+    if (!there) { homeOf(id); throw new Error("This mate is only on this Mac, so it cannot be shared."); }
+    return there;
+  }
+
   const handlers = {
     ...Object.fromEntries(MATE.map((channel) => [channel, async (id, ...args) => await (pairs.handle(channel, id, args) ?? at(homeOf(id), channel)(id, ...args))])),
     ...Object.fromEntries(CLOUD.map((channel) => [channel, async (...args) => await at(cloud, channel)(...args)])),
     ...Object.fromEntries(APPS.map((channel) => [channel, async (...args) => await at(apps ? { apps: apps.calls, appSettings: apps.settings } : cloud, channel)(...args)])),
     create: async (mate) => await pairs.create(mate ?? {}),
+    "mateShare.get": async (id) => await cloud.mateShare.get(shareable(id)),
+    /** Gives the link, which main.cjs puts on the clipboard. */
+    "mateShare.copy": async (id, text) => await cloud.mateShare.publish(shareable(id), String(text ?? "")),
+    "mateShare.stop": async (id) => await cloud.mateShare.stop(shareable(id)),
     standIn: async (id) => pairs.standIn(id),
     drafting: async (id, has) => { if (typeof id === "string") pairs.drafting(id, has); },
     /** A need that is not there any more was answered already, here or elsewhere. */

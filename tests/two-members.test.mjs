@@ -36,7 +36,7 @@ const NOT_REACHED = [
   // Refused to Bob before anything of Alice's is looked at, or only ever about whoever asks.
   "ai/models:setEnabled", "lib/ai/settings:setOverride", "mates/avatars:again", "mates/avatars:choose", "mates/avatars:redraft", "mates/avatars:start",
   "mates/board:create", "mates/board:start", "mates/channels:create", "mates/channels:destroy", "mates/channels:invite", "mates/channels:leave", "mates/channels:remove", "mates/channels:update",
-  "mates/greeting:forHome", "mates/index:createFromPlaybook", "mates/mac:openBuilder", "mates/phoneActions:approve", "mates/phoneActions:request", "mates/phoneActions:search",
+  "mates/greeting:forHome", "mates/index:createFromPlaybook", "mates/links:add", "mates/links:prepare", "mates/links:publish", "mates/mac:openBuilder", "mates/phoneActions:approve", "mates/phoneActions:request", "mates/phoneActions:search",
   "mates/pluginConnections:completeOAuth", "mates/pluginConnections:setMate", "mates/plugins:add", "mates/quickStart:route", "mates/requests:answerAsOwner",
   "mates/voice:open", "mates/voice:openForApp", "mates/voice:openForMac",
   "microApps/access:issueHandoff", "microApps/apps:resume", "microApps/github:accounts", "microApps/github:connect", "microApps/jobs:runNow", "microApps/localWork:save",

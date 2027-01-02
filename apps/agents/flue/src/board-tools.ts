@@ -21,7 +21,7 @@ const column = v.picklist(["todo", "in_progress", "in_review", "done"]);
 const notes = v.pipe(v.string(), v.maxLength(8000));
 
 /** Convex's refusal as the tool's answer; anything else is a failure and is thrown. */
-async function answered(call: () => Promise<string>): Promise<{ output: string }> {
+export async function answered(call: () => Promise<string>): Promise<{ output: string }> {
   try {
     return { output: await call() };
   } catch (error) {

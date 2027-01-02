@@ -15,6 +15,7 @@ import { defaultProjectFor, requireProject, seesProject, type ProjectDoc } from 
 import { reachableMate } from "./reach";
 import { receivingMate } from "./requests";
 import { PRODUCT_NAME } from "../lib/product";
+import { isLocked } from "./locked";
 
 // A project's board: what people do to its cards.
 // The rows, and how a card's column follows its work, are boardWork.ts.
@@ -399,10 +400,13 @@ async function chatMateFor(ctx: Ctx, card: CardDoc, user: Doc<"users">): Promise
   if (made && made.ownerId === user._id && made.organizationId === card.organizationId) return made;
   return (
     (await receivingMate(ctx, card.organizationId, user._id)) ??
-    (await ctx.db
-      .query("mates")
-      .withIndex("by_org_owner", (q) => q.eq("organizationId", card.organizationId).eq("ownerId", user._id))
-      .first())
+    (
+      await ctx.db
+        .query("mates")
+        .withIndex("by_org_owner", (q) => q.eq("organizationId", card.organizationId).eq("ownerId", user._id))
+        .collect()
+    ).find((mate) => !isLocked(mate)) ??
+    null
   );
 }
 

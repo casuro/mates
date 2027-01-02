@@ -71,8 +71,8 @@ export function Board({ projectId }: { projectId: string }) {
                 className={cn("group/lane flex min-h-0 min-w-0 flex-col overflow-hidden rounded-lg border border-t-2 border-border border-t-(--lane) bg-[color-mix(in_srgb,var(--lane)_4%,var(--chat-canvas))] transition-colors dark:bg-[color-mix(in_srgb,var(--lane)_5%,var(--chat-canvas))]", over >= 0 && "bg-[color-mix(in_srgb,var(--lane)_10%,var(--chat-canvas))]!")}>
                 <div className="flex h-9 shrink-0 items-center gap-1.5 pr-1.5 pl-2.5">
                   <LaneMark column={column} />
-                  <h2 className="min-w-0 truncate text-xs font-semibold">{name}</h2>
-                  {cards && <span className="text-2xs text-muted-foreground tabular-nums">{text.trim() && whole ? `${lane.length} / ${count}` : count}</span>}
+                  <span className="flex min-w-0 items-baseline gap-1.5"><h2 className="min-w-0 truncate text-xs font-semibold">{name}</h2>
+                  {cards && <span className="text-2xs text-muted-foreground tabular-nums">{text.trim() && whole ? `${lane.length} / ${count}` : count}</span>}</span>
                   {!still && <IconButton label={`New card in ${name}`} aria-expanded={adding === column} onClick={() => setAdding(adding === column ? null : column)} className="ml-auto"><Plus size={14} /></IconButton>}
                 </div>
                 <div data-list className="flex min-h-0 flex-1 flex-col overflow-y-auto px-1.5 pt-1 pb-2">

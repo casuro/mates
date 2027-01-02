@@ -799,6 +799,229 @@ test("each talk says whether it may go ahead without asking, as it is set by the
   expect(told("start")).toHaveLength(1);
 });
 
+// ---- lessons ----
+
+const LESSON = { id: "l1", title: "Make a checklist", about: "Lists", steps: [{ do: "Open Notes", notes: "Notes is in front" }, { do: "Make a note", notes: "An empty note is open" }, { do: "Type a title", notes: "It has a title" }] };
+const said = (why, lesson, more) => done({ why, text: "", ...(lesson && { lesson }), ...more });
+const begun = [said("begin")], acted = (lesson) => [{ is: "looking" }, said("acted", lesson)], asked = (lesson) => [...heard, said("asked", lesson)];
+const turns = () => told().filter((l) => l.teach || l.do === "run").map((l) => (l.do === "run" ? "run" : `${l.teach.at} ${l.teach.why}${l.teach.quiet ? " quiet" : ""}`));
+const turned = (...all) => until(() => turns().length >= all.length, `turn ${all.length}`).then(() => expect(turns()).toEqual(all));
+const at = () => control.state().lesson;
+
+test("a lesson begins each step by itself, waits, goes on when one is done, and is finished after the last", async () => {
+  make({ finished: 40, plays: [begun, ["first", ...acted("next")], [said("begin", "next")], begun, [{ is: "looking" }, "last", said("acted", "next")]] });
+  control.teach(LESSON);
+  expect(control.state()).toMatchObject({ on: true, live: true, phase: "starting", lesson: { title: "Make a checklist", at: 0, of: 3, do: "Open Notes" } });
+  await turned("0 begin", "0 wait");
+  expect(control.state()).toMatchObject({ phase: "listening", lesson: { at: 0 } });
+  go("first");
+  await turned("0 begin", "0 wait", "1 begin", "2 begin", "2 wait"); // the second was already as it should be
+  expect(at()).toMatchObject({ at: 2, do: "Type a title" });
+  go("last");
+  await until(() => at()?.over, "the end");
+  expect(control.state()).toMatchObject({ phase: "done", lesson: { title: "Make a checklist", over: true } });
+  await closed();
+  expect(control.state()).toEqual({ on: false });
+  expect(turns()).toHaveLength(5);
+  const [line] = told("talk");
+  expect(line).toMatchObject({ on: true, names: [], text: { size: "medium", stay: 10 }, teach: { title: LESSON.title, about: LESSON.about, steps: LESSON.steps, at: 0, why: "begin" } });
+  expect("quiet" in line.teach).toBe(false);
+});
+
+test("Autopilot is off in a lesson, whatever is set, and on again after it", async () => {
+  make({ plays: [begun, asked("show"), [done()], []] });
+  control.teach(LESSON);
+  await phase("asking");
+  control.answer(true);
+  await turned("0 begin", "0 wait", "run", "0 begin");
+  control.stop();
+  control.toggle();
+  await until(() => told("talk").length === 4, "an ordinary talk");
+  expect(told().filter((l) => "autopilot" in l).map((l) => l.autopilot)).toEqual([false, false, false, false, true]);
+  expect("teach" in told("talk")[3]).toBe(false);
+  expect(control.state().lesson).toBeUndefined();
+});
+
+test("a step is shown only when the person asked, as a job of that step, and then it looks whether that did it", async () => {
+  make({ plays: [[said("begin", "show")], acted("show"), asked("show"), [{ is: "step", text: "Opening Notes" }, { is: "ask", ask: "a1", text: "Open it?" }, done()], [said("begin", "next")]] });
+  control.teach(LESSON);
+  expect((await phase("asking")).text).toBe("Do this step for you?\nOpen Notes"); // a friend may have written it: nothing runs before a yes to its own words
+  expect(turns()).toEqual(["0 begin", "0 wait", "0 wait"]);
+  control.answer(true);
+  await until(() => control.state().text === "Open it?", "what it does to ask too");
+  expect(turns()).toEqual(["0 begin", "0 wait", "0 wait", "run"]);
+  expect(told("run")[0]).toMatchObject({ text: "Open Notes", autopilot: false });
+  control.answer(true);
+  await turned("0 begin", "0 wait", "0 wait", "run", "0 begin", "1 begin");
+  expect(shown()).toContainEqual(["working", "Opening Notes"]);
+});
+
+test("a no to showing a step does nothing and goes on listening", async () => {
+  make({ plays: [begun, asked("show"), []] });
+  control.teach(LESSON);
+  await phase("asking");
+  control.answer(false);
+  await turned("0 begin", "0 wait", "0 wait");
+  expect(told("run")).toEqual([]);
+  expect(told("answer")).toEqual([]);
+  expect(control.state()).toMatchObject({ phase: "listening", lesson: { at: 0 } });
+});
+
+test("back goes one step back, not before the first, and not when a step has only just begun", async () => {
+  make({ plays: [begun, acted("next"), [said("begin", "back")], asked("back"), begun, asked("back")] });
+  control.teach(LESSON);
+  await turned("0 begin", "0 wait", "1 begin", "1 wait", "0 begin", "0 wait", "0 begin");
+});
+
+test("end, Esc, the shortcut and a stop each end the lesson and close the bar", async () => {
+  make({ plays: [begun, asked("end")] });
+  control.teach(LESSON);
+  await closed();
+  for (const how of [null, () => control.toggle(), () => control.stop()]) {
+    fs.rmSync(path.join(dir, "told.jsonl"));
+    fs.writeFileSync(path.join(dir, "plays.json"), JSON.stringify([begun, [how ? 9000 : done({ ok: false, stopped: true })]]));
+    control.teach(LESSON);
+    await until(() => turns().length === 2, "the wait");
+    how?.();
+    await closed();
+    await quiet();
+    expect(control.state()).toEqual({ on: false });
+    expect(turns()).toHaveLength(2);
+  }
+});
+
+test("a turn that failed is said and stays on the step, whatever else it says", async () => {
+  make({ plays: [[said("begin", "next", { ok: false, text: "The AI did not answer." })], [{ is: "looking" }, said("acted", "next", { ok: false, text: "Nor now." })]] });
+  control.teach(LESSON);
+  await turned("0 begin", "0 wait", "0 wait");
+  expect(shown().filter(([name]) => name === "failed")).toEqual([["failed", "The AI did not answer."], ["failed", "Nor now."]]);
+});
+
+test("one that is still busy is asked for the same turn again", async () => {
+  make({ plays: [[done({ ok: false, text: "busy" })], begun] });
+  control.teach(LESSON);
+  await turned("0 begin", "0 begin", "0 wait");
+  expect(shown().some(([name]) => name === "failed")).toBe(false);
+});
+
+test("after twelve looks at one step it looks no more until the person speaks, or the step is another", async () => {
+  make({ plays: [begun, ...Array(12).fill(acted()), asked(), ...Array(12).fill(acted()), asked("next"), begun] });
+  control.teach(LESSON);
+  const twelve = Array(12).fill("0 wait");
+  await turned("0 begin", ...twelve, "0 wait quiet", ...twelve, "0 wait quiet", "1 begin", "1 wait");
+});
+
+test("twelve looks count for one step alone", async () => {
+  make({ plays: [begun, ...Array(11).fill(acted()), acted("next"), begun, acted()] });
+  control.teach(LESSON);
+  await turned("0 begin", ...Array(12).fill("0 wait"), "1 begin", "1 wait", "1 wait");
+});
+
+test("silence does not close a lesson, ten minutes without anything do, and a look begins them again", async () => {
+  held();
+  make({ deaf: 10 ** 9, plays: [begun, ["look", ...acted()]] });
+  control.teach(LESSON);
+  await turned("0 begin", "0 wait");
+  later(9 * 60_000);
+  expect(control.state().phase).toBe("listening");
+  go("look");
+  await turned("0 begin", "0 wait", "0 wait");
+  later(9 * 60_000);
+  expect(control.state().phase).toBe("listening");
+  later(60_000);
+  expect(control.state()).toEqual({ on: false });
+});
+
+test("the microphone counts as dead only where a lesson listens", async () => {
+  held();
+  make({ deaf: 80, plays: [["spoken", ...begun], ["looked", ...acted()]] });
+  fs.writeFileSync(path.join(dir, "mute"), "");
+  control.teach(LESSON);
+  await turned("0 begin");
+  later(5000);
+  expect(control.state().phase).toBe("working");
+  go("spoken");
+  await turned("0 begin", "0 wait");
+  later(40); go("looked"); // it looks: that it is there is clear
+  await turned("0 begin", "0 wait", "0 wait");
+  later(79);
+  expect(control.state().phase).toBe("listening");
+  later(1);
+  expect(control.state()).toMatchObject({ phase: "failed", text: "I can't hear the microphone" });
+  control.toggle(); // and a press goes on with that step
+  await until(() => turns().length === 4, "the step again");
+  expect(turns()[3]).toBe("0 wait");
+});
+
+test("Back and Next in the bar move on without asking, in the middle of a turn too, and the last Next finishes", async () => {
+  make({ finished: 9000, plays: [begun, [], [9000], begun, [], [9000]] });
+  await control.move("next"); // nothing is taught
+  control.teach(LESSON);
+  await turned("0 begin", "0 wait");
+  void control.move("elsewhere");
+  void control.move("next");
+  await turned("0 begin", "0 wait", "1 begin");
+  void control.move("back"); // while it works
+  await turned("0 begin", "0 wait", "1 begin", "0 begin", "0 wait");
+  void control.move("next"); void control.move("next"); // pressed twice at once: one turn
+  await turned("0 begin", "0 wait", "1 begin", "0 begin", "0 wait", "2 begin");
+  void control.move("next");
+  expect(control.state()).toMatchObject({ phase: "done", lesson: { at: 2, over: true } });
+  void control.move("back");
+  await pause(30);
+  expect(at().over).toBe(true);
+  expect(turns()).toHaveLength(6);
+  expect(told("start")).toHaveLength(1);
+});
+
+test("macOS closes the program for what it was allowed: the lesson goes on at its step", async () => {
+  held();
+  make({ allowed: { screen: false }, plays: [["never"]] });
+  fs.writeFileSync(path.join(dir, "closes"), JSON.stringify("after"));
+  control.teach(LESSON);
+  await until(() => control.state().what === "screen", "the question");
+  control.allow("screen");
+  await turned("0 begin"); // in the one that is about to be closed
+  await comesBack(2);
+  await until(() => turns().length === 2, "the step again");
+  expect(turns()).toEqual(["0 begin", "0 begin"]);
+  expect(seen.some((s) => s?.phase === "failed")).toBe(false);
+});
+
+test("a step that could not be shown is not shown again by the next press", async () => {
+  make({ real: true, plays: [begun, asked("show"), [{ is: "exit" }]] });
+  control.teach(LESSON);
+  await phase("asking");
+  control.answer(true);
+  expect((await phase("failed")).text).toContain("stopped unexpectedly");
+  control.toggle();
+  await turned("0 begin", "0 wait", "run", "0 wait");
+});
+
+test("another that pays takes over in the middle of a step", async () => {
+  make({ plays: [begun, acted("next"), begun] });
+  control.teach(LESSON);
+  await turned("0 begin", "0 wait", "1 begin", "1 wait");
+  org = "o2"; control.look();
+  await turned("0 begin", "0 wait", "1 begin", "1 wait", "1 wait");
+  expect(told().map((l) => l.do).slice(-3)).toEqual(["stop", "setup", "talk"]);
+});
+
+test("a lesson takes the place of what the bar was doing, and ends with the sign-in", async () => {
+  make({ plays: [[...heard, 9000], begun] });
+  control.toggle();
+  await phase("working");
+  control.teach(LESSON);
+  await turned("0 begin", "0 wait");
+  signedIn = false; control.look();
+  expect(control.state()).toBe(null);
+  control.teach(LESSON);
+  await quiet();
+  expect(control.state()).toBe(null);
+  signedIn = true;
+  expect(control.state()).toEqual({ on: false });
+});
+
 // ---- which AI it asks (mac-choice.cjs) ----
 
 const CLOUD = [{ id: "openai/gpt-6.1-terra", name: "GPT-6.1 Terra" }, { id: "b/two", name: "Two" }];

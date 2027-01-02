@@ -52,7 +52,7 @@ export default function AppsPage() {
     | AppSummary[]
     | undefined;
   // The page shows the few apps last worked on; every app is in the
-  // sidebar's panel beside it (components/apps/apps-sidebar-panel.tsx).
+  // sidebar's panel beside it (components/library/library-sidebar-panel.tsx).
   const recent = useMemo(() => recentApps(apps ?? [], RECENT_APPS), [apps]);
   const [naming, setNaming] = useState(false);
   // undefined while loading; the create mutation is the judge either way.

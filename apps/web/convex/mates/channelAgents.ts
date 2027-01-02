@@ -27,6 +27,7 @@ import { levelForMate } from "./policy";
 import { wakeAddressed, wakeOrigin, wakeOwner, type WakeOutcome } from "./channelWake";
 import { askFromOneToOne, routeAppended } from "./requests";
 import { PRODUCT_NAME } from "../lib/product";
+import { requireAllowed } from "./locked";
 
 // A mate's side of a channel, for Flue (the tool
 // contracts): the server-secret functions behind post_to_channel,
@@ -51,6 +52,7 @@ const READ_FOR_AGENT_DEFAULT = 30;
 async function callingMate(ctx: Ctx, mateId: Id<"mates">): Promise<{ mate: Doc<"mates">; principal: Principal }> {
   const mate = await ctx.db.get(mateId);
   if (!mate) throw new ConvexError("Mate not found");
+  requireAllowed(mate);
   return { mate, principal: { id: agentPrincipal(mate.organizationId, mate._id), kind: "agent" } };
 }
 

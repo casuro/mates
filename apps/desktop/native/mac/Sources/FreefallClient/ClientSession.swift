@@ -99,6 +99,8 @@ public struct SessionEvents {
     public var ask: ((ConfirmRequest) -> Void)?
     /// Esc twice, or `userStop`.
     public var userStopped: () -> Void = {}
+    /// The person's own input, whatever goes on: nothing we posted, and no click on the Wingmate bar.
+    public var input: (ObservedInput) -> Void = { _ in }
     /// A line is about to run.
     public var working: (WireCommand) -> Void = { _ in }
     public var connected: (SessionCreated) -> Void = { _ in }
@@ -153,7 +155,7 @@ public final class ClientSession {
     private var takeoverPending = false
     private var planned = false
     var acceptsTakeover: Bool {
-        config.interruptsOnInput && !takeoverPending && !stopped &&
+        config.interruptsOnInput && !teaching && !takeoverPending && !stopped &&
             (planning || busy || !executor.held.isEmpty)
     }
     var capturer: ScreenCapturer?
@@ -397,6 +399,12 @@ public final class ClientSession {
             t.onDecision = { [weak self] d, input in
                 DispatchQueue.main.async { self?.userInput(d, input) }
             }
+            t.onInput = { [weak self] input in
+                DispatchQueue.main.async {
+                    guard let self, input.kind != .mouseDown || !self.onBar(input) else { return }
+                    self.events.input(input)
+                }
+            }
             t.onEscape = { [weak self] in
                 DispatchQueue.main.async { self?.escapePressed() }
             }
@@ -497,13 +505,38 @@ public final class ClientSession {
         }
         brainVerified = true
         publishState(force: true)  // drawings can be older than the session: the first job hears of them
+        looks()
+        return true
+    }
+
+    private func looks() {
         if config.captureEnabled {
             startCapture()
         } else if config.blankFrames {
             startBlankFrames()
         }
         stateTimer = Timer.scheduledTimer(withTimeInterval: 0.5, repeats: true) { [weak self] _ in self?.publishState() }
-        return true
+    }
+
+    /// Mates: a lesson waits for the person. Nothing of the screen is taken or sent until `wake`; the brain keeps what was said.
+    public private(set) var asleep = false
+
+    public func sleep() {
+        guard brainVerified, !closed, !asleep else { return }
+        asleep = true
+        cancelCaptureRestart()
+        capturer?.stop()
+        capturing = true  // no more retries
+        stateTimer?.invalidate()
+        blankTimer?.invalidate()
+        events.log("asleep: the screen is not looked at")
+    }
+
+    public func wake() {
+        guard asleep, !closed else { return }
+        asleep = false
+        events.log("awake")
+        looks()
     }
 
     public static let unverifiedBrain = "Another program is answering on the brain's port and could not prove it is the brain Freefall started. Nothing was sent to it."
@@ -776,14 +809,31 @@ public final class ClientSession {
 
     /// Autopilot: asking for leave is not shown, it goes on without. A real question is.
     private var asksNothing = false
+    /// Since the last request, which was a turn of a lesson: nothing acts, and the person's own input is what it waits for.
+    private var teaching = false
+    private var onFrame: (() -> Void)?  // the next picture is out
 
     /// `replay: true` (History's replay) asks the brain to start it as a
     /// model task: the title may be model text, so it is never remembered.
-    public func sendText(_ text: String, replay: Bool = false, autopilot: Bool? = nil) {
+    /// `teach`: a turn of a lesson. What it says and marks takes the place of what the one before did, not sooner.
+    public func sendText(_ text: String, replay: Bool = false, autopilot: Bool? = nil, teach: Teach? = nil) {
+        teaching = teach != nil
+        let was = shown
         resumeInput()
         asksNothing = autopilot == true
-        overlay?.model.bubble = nil  // the answer to the request before
-        send(EventType.inputTextAppend, InputTextAppend(text: text, replay: replay ? true : nil, autopilot: autopilot))
+        if teach == nil { overlay?.model.bubble = nil }  // the answer to the request before
+        let request = InputTextAppend(text: text, replay: replay ? true : nil, autopilot: autopilot, teach: teach)
+        guard teach != nil, shown != was else { return send(EventType.inputTextAppend, request) }
+        // The picture goes to another display: a turn of a lesson has one reply, which would mark the old one.
+        let ticket = generation
+        onFrame = { [weak self] in
+            guard let self, self.onFrame != nil, self.generation == ticket else { return }
+            self.onFrame = nil
+            self.send(EventType.inputTextAppend, request)
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1) { [weak self] in
+            if self?.generation == ticket { self?.onFrame?() }
+        }
     }
 
     /// Mates: words heard while a task runs.
@@ -963,7 +1013,7 @@ public final class ClientSession {
     /// machine) they take a fixed 1440 x 900 point shape instead.
     func startBlankFrames() {
         publishState(force: true)
-        var seq: UInt32 = 0
+        var seq = lastFrameSeq
         let tick = { [weak self] in
             guard let self, !self.stopped, let display = self.shown ?? self.displays().first else { return }
             let map = Displays.mapping(for: display)
@@ -988,7 +1038,7 @@ public final class ClientSession {
     }
 
     func sendFrame(_ f: CapturedFrame) {
-        guard connection.isOpen, mayTalk, shown == nil || f.display == shown else { return }
+        guard connection.isOpen, mayTalk, !asleep, shown == nil || f.display == shown else { return }
         captureRecovered()
         lastFrameSeq = max(lastFrameSeq, f.seq)
         // A frame goes out: whatever held frames before (even a capture that
@@ -1002,6 +1052,7 @@ public final class ClientSession {
         latest = f.mapping
         events.frame(f)
         refreshElements(seq: f.seq, mapping: f.mapping)
+        onFrame?()
     }
 
     // MARK: element tables (ax.elements)
@@ -1422,7 +1473,7 @@ public final class ClientSession {
 
     // MARK: - Incoming
 
-    func handle(_ env: Envelope) {
+    package func handle(_ env: Envelope) {
         // Before the brain is verified only session.created counts: no
         // command, AX query or confirmation from it runs.
         guard mayTalk || env.type == EventType.sessionCreated else { return }
@@ -1549,7 +1600,7 @@ public final class ClientSession {
     /// out confirmation, a withdrawn line or Stop takes it back
     /// (`BuddyModel.cancelPreview`).
     func preview(_ s: SafetyEvent) {
-        guard !takeoverPending, !stopped, config.flyToTargets, let o = overlay,
+        guard !takeoverPending, !stopped, !teaching, config.flyToTargets, let o = overlay,
               let p = Self.previewPoint(s, mapping: s.frame_seq.flatMap { frames[$0] } ?? latest) else { return }
         o.model.preview(to: p)
     }
@@ -1726,7 +1777,7 @@ public final class ClientSession {
         inFlight = cmd
         busy = true
         ran = (clock.now(), frontLog)
-        events.working(cmd)
+        if !teaching { events.working(cmd) }
         // An Insert's `type` line, checked before any backend is picked.
         if insertPending, case .type? = CommandParser.parse(cmd.line)?.command {
             insertPending = false
@@ -1747,6 +1798,12 @@ public final class ClientSession {
             var reason = "unparsed"
             if case .rejected(let r)? = parsed?.result { reason = r }
             finish(cmd, ExecOutcome(ok: false, error: "bad_command: \(reason)", via: "none"))
+            return
+        }
+        // The brain refuses these too. A lesson can be another person's words, so this does not count on it.
+        if teaching, !command.isGuideSafe {
+            events.log("refused, a lesson never acts: \(public: Self.logged(cmd.line))")
+            finish(cmd, ExecOutcome(ok: false, error: "mode_unavailable", via: "none"))
             return
         }
         if command.point != nil || command.isShow, isGone(mapping) {
@@ -1828,6 +1885,7 @@ public final class ClientSession {
                 runDraw(cmd, d, mapping: mapping, element: nil, ticket: ticket)
                 return
             }
+            if out.ok, teaching, case .clearInk = command { overlay?.model.unpoint() }  // that is a mark too
             if out.ok, case .clearInk = command { return finish(cmd, takeAway(nil, mapping: mapping)) }
             if out.ok { show(command, mapping: mapping, outcome: out) }
             finish(cmd, out)
@@ -2147,6 +2205,7 @@ public final class ClientSession {
         inFlight = nil
         busy = false
         generation = UUID()
+        onFrame = nil
         let released = work.sync {
             simulation.releaseAll()
             return executor.releaseAll()

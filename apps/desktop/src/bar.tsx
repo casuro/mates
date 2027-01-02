@@ -16,7 +16,7 @@ function Bar() {
     window.bar.onState((s) => { heard = true; setState(s); });
     void window.bar.state().then((s) => { if (!heard) setState(s); });
   }, []);
-  return <BarView state={state} onLevel={onLevel} onSize={onSize} onStop={() => void window.bar.stop()} onAllow={(what) => void window.bar.allow(what)} onAnswer={(yes) => void window.bar.answer(yes)} />;
+  return <BarView state={state} onLevel={onLevel} onSize={onSize} onStop={() => void window.bar.stop()} onAllow={(what) => void window.bar.allow(what)} onMove={(to) => window.bar.move(to)} onAnswer={(yes) => void window.bar.answer(yes)} />;
 }
 
 createRoot(document.getElementById("root")!).render(<IconMotion><Bar /></IconMotion>);

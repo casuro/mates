@@ -16,7 +16,7 @@ export { shortModelName } from "../../web/src/lib/mate-chat/model-facts";
 export { SHARING_LEVEL_LABEL, channelName } from "../../web/src/lib/mate-chat/channels";
 export { KIND_LABELS, channelLabel, describe, entryBody, principalLabel } from "../../web/src/components/mate-audit/describe";
 export { canonicalScope, scopeName } from "../../web/convex/lib/mateChannels";
-export { appOfToolCall } from "../../web/src/lib/mate-chat/app-cards";
+export { appOfToolCall, preparedCopyAt } from "../../web/src/lib/mate-chat/app-cards";
 export { parseSkillFile, skillFile } from "../../web/convex/lib/skills";
 export { PHONE_CREDITS_PER_MINUTE, phonePriceCents } from "../../web/convex/lib/matePhone";
 export { answerText, openAsk } from "../../web/src/components/apps/builder-questions-logic";
