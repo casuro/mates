@@ -263,7 +263,8 @@ function Copy({ name, draft: given, onPublish, onPrepare, onStop, onAsk, onLeave
   );
 }
 
-function Row({ title, line, onOpen }: { title: string; line: string; onOpen: () => void }) {
+/** One part of the card, and the way to all of it. */
+export function Row({ title, line, onOpen }: { title: string; line: string; onOpen: () => void }) {
   return (
     <li>
       <button type="button" onClick={onOpen} className="flex w-full cursor-pointer items-center gap-3 px-4 py-2.5 text-left text-[14px] leading-5 transition-colors outline-none hover:bg-casuro-dark/[0.03] focus-visible:bg-casuro-dark/[0.05]">

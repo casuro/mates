@@ -10,6 +10,7 @@ import { errorMessage } from "@/components/apps/logic";
 import { AuthFrame, GO, Refused } from "@/components/auth/auth-frame";
 import { Button } from "@/components/ui/button";
 import { avatarOfPicture } from "@/lib/own-avatar";
+import { PRODUCT_NAME } from "@/lib/site";
 import { MateAvatar } from "./mate-avatar";
 
 // Adding a shared mate. Its page's Add leads behind the sign-in, to an address
@@ -27,8 +28,8 @@ export function AddLink({ token, seen }: { token: string; seen: string }) {
     }
   };
   return (
-    <Button asChild variant="casuroDark" className={GO}>
-      <a href={`/mate/${token}/add?seen=${seen}`} onClick={press}>Add</a>
+    <Button asChild variant="casuroDark" className="h-11 w-full rounded-full text-[14px]">
+      <a href={`/mate/${token}/add?seen=${seen}`} onClick={press}>Add to {PRODUCT_NAME}</a>
     </Button>
   );
 }
