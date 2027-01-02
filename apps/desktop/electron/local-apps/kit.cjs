@@ -117,15 +117,21 @@ function createKit({ dir, apps, idleMs = 15 * 60_000, able = process.platform ==
     fs.mkdirSync(apps, { recursive: true });
     fs.mkdirSync(env.DOCKER_CONFIG, { recursive: true });
     const more = { stop: signal, timeout: 10 * 60_000 };
-    const start = (timeout) => colima(["start", PROFILE, "--activate=false", "--ssh-config=false", "--template=false", "--runtime", "docker", "--vm-type", "vz", "--mount-type", "virtiofs", "--cpus", String(CPUS), "--memory", String(MEMORY), "--disk", String(DISK), "--mount", `${apps}:w`], { ...more, timeout });
-    // One that is there starts in seconds. An earlier Mates left the cut line in it (see folder()), with which a start may hang: then again, and the first that works takes the line out.
+    const start = (mount, timeout) => colima(["start", PROFILE, "--activate=false", "--ssh-config=false", "--template=false", "--runtime", "docker", "--vm-type", "vz", "--mount-type", "virtiofs", "--cpus", String(CPUS), "--memory", String(MEMORY), "--disk", String(DISK), "--mount", `${mount}:w`], { ...more, timeout });
+    // One that is there starts in seconds. An earlier Mates left the cut line in it (see folder()), and then it may hang, each time. A start with an
+    // empty folder that has no space in its path takes the line out, even one that hangs itself: the second of those is clean, and so is ours after it.
     const begin = async () => {
-      for (let n = fs.existsSync(path.join(base, "_lima", `colima-${PROFILE}`, "disk")) ? 4 : 0; n; n--) {
-        const r = await start(HANGS);
-        if (r.ok || signal?.aborted) return r;
-        await colima(["stop", PROFILE, "-f"], more);
-      }
-      return start(more.timeout);
+      const old = fs.existsSync(path.join(base, "_lima", `colima-${PROFILE}`, "disk")), r = await start(apps, old ? HANGS : more.timeout);
+      if (r.ok || !old || signal?.aborted) return r;
+      const plain = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mates-start-")));
+      try {
+        for (let n = 2, ok = false; n && !ok && !signal?.aborted; n--) {
+          await colima(["stop", PROFILE, "-f"], more);
+          ({ ok } = await start(plain, HANGS));
+        }
+        await colima(["stop", PROFILE], more);
+        return await start(apps, more.timeout);
+      } finally { fs.rmSync(plain, { recursive: true, force: true }); }
     };
     started = true;
     if (!(await raw(["version"], { stop: signal, timeout: 5000 })).ok) broken(await begin(), "Colima did not start");

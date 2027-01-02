@@ -54,17 +54,17 @@ test("the apps' folder is mounted by hand, as its path has a space", async () =>
   expect(script).toContain("sed -i '/ .*\\tvirtiofs\\t/s/^[^#]/#&/' /etc/fstab"); // or the next start hangs
 });
 
-test("one that hangs at its start is ended and started again", async () => {
+test("one that hangs at its start is started with an empty folder, and then with the apps'", async () => {
   const home = path.join(dir, "home"), homedir = os.homedir;
   fs.mkdirSync(path.join(home, ".colima/_lima/colima-mates"), { recursive: true });
   fs.writeFileSync(path.join(home, ".colima/_lima/colima-mates/disk"), "");
   os.homedir = () => home;
   try {
-    let first = true;
-    answer = (_c, a) => (a[0] === "start" && first ? ((first = false), no("It took too long and was ended.")) : null);
+    let hangs = 2;
+    answer = (_c, a) => (a[0] === "start" && hangs-- > 0 ? no("It took too long and was ended.") : null);
     await make().get();
-    const steps = said.filter((s) => /^colima (start|stop)/.test(s)).map((s) => s.replace(/ --activate.*--mount /, " "));
-    expect(steps).toEqual([`colima start mates ${apps}:w`, "colima stop mates -f", `colima start mates ${apps}:w`]);
+    const steps = said.filter((s) => /^colima (start|stop)/.test(s)).map((s) => s.replace(/ --activate.*--mount /, " ").replace(/\S*mates-start-\w+/, "EMPTY"));
+    expect(steps).toEqual([`colima start mates ${apps}:w`, "colima stop mates -f", "colima start mates EMPTY:w", "colima stop mates -f", "colima start mates EMPTY:w", "colima stop mates", `colima start mates ${apps}:w`]);
   } finally { os.homedir = homedir; }
 });
 
