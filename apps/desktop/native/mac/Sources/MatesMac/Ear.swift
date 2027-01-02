@@ -34,6 +34,12 @@ final class Ear {
     private static func ms(since t: Double) -> Int { Int((now - t) * 1000) }
     private var said: String { [earlier, words].filter { !$0.isEmpty }.joined(separator: " ") }
 
+    /// In the middle of a turn, or a voice has just begun, with its first word still to come.
+    var speaking: Bool {
+        guard on else { return false }
+        return !said.isEmpty || ending != nil || began.map { Self.now - $0 < 1.5 && Self.now - loud < 0.5 } == true
+    }
+
     /// Makes the next start quick. The microphone stays off.
     func prepare(microphone: Bool = true) {
         load()

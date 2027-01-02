@@ -26,7 +26,7 @@ const bar = (at: number): BarState | null => {
 const LOUD = [0.35, 0.8, 0.55, 0.95, 0.4, 0.7, 0.25, 0.85];
 /** Of a voice nobody hears. */
 const onLevel: BarApi["onLevel"] = (cb) => { let n = 0; const t = setInterval(() => cb(LOUD[n++ % LOUD.length]), 110); return () => clearInterval(t); };
-const nothing = () => {};
+const nothing = () => {}, still = async () => {};
 
 export default function Wingmate({ playing }: SceneProps) {
   const at = useFilm(FILM, playing), said = useTyped(SAID, at >= 6, 22);
@@ -43,7 +43,7 @@ export default function Wingmate({ playing }: SceneProps) {
       </div>
       <div style={{ zoom: LARGER }} className="absolute inset-0">
         <span style={NOTCH} className="absolute top-0 left-1/2 -translate-x-1/2 rounded-b-[8px] bg-black" />
-        <BarView state={bar(at)} onLevel={onLevel} onStop={nothing} onAllow={nothing} onAnswer={nothing} />
+        <BarView state={bar(at)} onLevel={onLevel} onStop={nothing} onAllow={nothing} onAnswer={nothing} onMove={still} />
       </div>
     </Stage>
   );

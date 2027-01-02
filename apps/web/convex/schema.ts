@@ -13,6 +13,7 @@ import { v } from "convex/values";
 import { appGithubRecord } from "./lib/appGithub";
 import { botVendor, browserOutcome } from "./lib/browserOutcomes";
 import { outsideKind } from "./lib/outsideKinds";
+import { mateSchedule } from "./mates/schedule";
 
 /** A lane of a project's board (mates/boardWork.ts). */
 export const boardColumn = v.union(v.literal("todo"), v.literal("in_progress"), v.literal("in_review"), v.literal("done"));
@@ -400,6 +401,14 @@ export default defineSchema({
     // ("owner", the default when absent), or anyone in the org ("org").
     // Findable grants no data; sharing is mateSharingPolicies.
     discoverable: v.optional(v.union(v.literal("owner"), v.literal("org"))),
+    // The link it was added from (mates/links.ts), which may be gone since.
+    // Such a mate is locked until its owner allows it (mates/locked.ts).
+    fromLink: v.optional(v.id("mateLinks")),
+    // When its owner did. Only said of a mate with fromLink.
+    allowedAt: v.optional(v.number()),
+    // Its instructions are still those of the link: somebody else's words. Its
+    // owner changing them makes them theirs.
+    jobFromLink: v.optional(v.literal(true)),
   })
     .index("by_org", ["organizationId"])
     .index("by_org_owner", ["organizationId", "ownerId"])
@@ -902,15 +911,9 @@ export default defineSchema({
     organizationId: v.id("organizations"),
     title: v.string(),
     prompt: v.string(),
-    schedule: v.union(
-      v.object({ kind: v.literal("interval"), minutes: v.number() }),
-      v.object({
-        kind: v.literal("daily"),
-        hour: v.number(),
-        minute: v.number(),
-        timezone: v.string(),
-      }),
-    ),
+    schedule: mateSchedule,
+    // It came with a mate added from a link: somebody else wrote it.
+    fromLink: v.optional(v.literal(true)),
     status: v.union(v.literal("active"), v.literal("paused")),
     nextRunAt: v.number(),
     // One occurrence keeps its identity and payload through HTTP retries.
@@ -2055,6 +2058,62 @@ export default defineSchema({
     timeToFirstTokenSeconds: v.optional(v.number()),
     fetchedAt: v.number(),
   }).index("by_model", ["modelId"]),
+
+  // A person's lessons, which Wingmate in the Mac app teaches (lessons/lessons.ts).
+  // They are the person's own, whichever organization they are in, and go with
+  // their account.
+  lessons: defineTable({
+    userId: v.id("users"),
+    /** The lesson's own id, made where it was written: the Mac app or the web. */
+    key: v.string(),
+    title: v.string(),
+    description: v.string(),
+    /** Markdown, as the Mac app reads it. */
+    body: v.string(),
+    /** What its link ends with, while it is shared (lessons/shared.ts): whoever has it reads the lesson. Never logged. */
+    token: v.optional(v.string()),
+    updatedAt: v.number(),
+  })
+    .index("by_user_key", ["userId", "key"])
+    .index("by_token", ["token"]),
+
+  // Mates shared by link (mates/links.ts), each as the text its owner chose
+  // to share: a snapshot, not the mate. Stopped, the row is gone.
+  mateLinks: defineTable({
+    userId: v.id("users"),
+    mateId: v.id("mates"),
+    /** What its link ends with: whoever has it reads the text. Never logged. */
+    token: v.string(),
+    /** Markdown (src/lib/mate-file.ts). */
+    text: v.string(),
+    /** Copies of the mate's own pictures, this link's alone, when the text says "picture: own". Deleted with it (lib/mateAvatar.ts deleteMateLink). */
+    pictures: v.optional(v.object({ standing: v.id("_storage"), laptop: v.optional(v.id("_storage")), phone: v.optional(v.id("_storage")) })),
+    updatedAt: v.number(),
+  })
+    .index("by_user", ["userId"])
+    .index("by_mate", ["mateId"])
+    .index("by_token", ["token"]),
+
+  // The lessons that came with a mate from a link, until its owner allows it
+  // and they go to the Library (mates/links.ts). Goes with the mate.
+  mateLinkLessons: defineTable({
+    mateId: v.id("mates"),
+    lessons: v.array(v.object({ key: v.string(), title: v.string(), description: v.string(), body: v.string() })),
+  }).index("by_mate", ["mateId"]),
+
+  // A file the mate prepared for its owner to share (mates/links.ts), until
+  // they do. Nobody else reads it. Goes with the mate.
+  mateCopies: defineTable({
+    mateId: v.id("mates"),
+    text: v.string(),
+    updatedAt: v.number(),
+  }).index("by_mate", ["mateId"]),
+
+  // When a person added a mate from a link, for the most in a day.
+  mateLinkAdds: defineTable({
+    userId: v.id("users"),
+    at: v.number(),
+  }).index("by_user_at", ["userId", "at"]),
 
   // What this edition keeps beyond the tables above (editionTables.ts).
   ...editionTables,

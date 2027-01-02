@@ -1,4 +1,5 @@
 // Ported from Orca (MIT, Copyright (c) 2026 Lovecast Inc.): src/renderer/src/app-shell/chrome/TitlebarLeftControls.tsx, components/status-bar/StatusBarSurface.tsx. See THIRD_PARTY_NOTICES.md.
+import { LinkStatus } from "./Account";
 import { PanelLeft } from "./icons";
 import { attempt, cn } from "./lib";
 import { toggleSidebar } from "./panes";
@@ -27,6 +28,7 @@ export function BottomBar({ state }: { state: State }) {
       <Usage state={state} />
       <span className="flex-1" />
       {working > 0 && <span className="tabular-nums">{working} working</span>}
+      <LinkStatus state={state} />
     </footer>
   );
 }

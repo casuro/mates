@@ -3,7 +3,7 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 contextBridge.exposeInMainWorld("bar", {
-  ...Object.fromEntries(["state", "stop", "allow", "answer", "size"].map((n) => [n, (...args) => ipcRenderer.invoke(`bar.${n}`, ...args)])),
+  ...Object.fromEntries(["state", "stop", "allow", "move", "answer", "size"].map((n) => [n, (...args) => ipcRenderer.invoke(`bar.${n}`, ...args)])),
   onLevel: (cb) => {
     const heard = (_e, level) => cb(level);
     ipcRenderer.on("on:level", heard);

@@ -161,6 +161,9 @@ run `bun scripts/local-apps-shared.mjs` in `apps/desktop`.
 `apps/desktop/electron/avatar-style.cjs` and `apps/web/convex/lib/avatarStyle.ts`
 hold the same words; a test compares them.
 
+`apps/web/src/lib/lesson-steps.ts` finds the steps of a lesson as `apps/desktop/electron/lessons.cjs`
+does, for the page of one shared by link (`/lesson/<token>`); a test compares those too.
+
 ## Keeping an edition of your own
 
 Merge from this repository and keep your version of the files you replaced:

@@ -269,11 +269,16 @@ def _language_hint(language: str) -> str:
     return LANGUAGE_PROMPT.format(name=language_name(language))
 
 
-def _guide_prompt(platform: str, draw: bool = True) -> str:
+def _guide_prompt(platform: str, draw: bool = True, lesson: bool = False) -> str:
     prompt = GUIDE_PROMPT if draw else GUIDE_PROMPT_V1
+    if lesson:
+        from .lesson import LESSON_PROMPT
+
+        prompt = LESSON_PROMPT if draw else LESSON_PROMPT.replace("box X Y W H      ", "highlight X Y W H")
     if platform == "macos":
         return prompt
-    return prompt.replace("things on their Mac", f"things on their {PLATFORM_NAMES[platform]} computer")
+    computer = f"{PLATFORM_NAMES[platform]} computer"
+    return prompt.replace("things on their Mac", f"things on their {computer}").replace("own Mac", f"own {computer}")
 
 
 def system_prompt(
@@ -289,6 +294,7 @@ def system_prompt(
     draw_visible: bool = False,
     autopilot: bool = False,
     displays: bool = False,
+    lesson: bool = False,
 ) -> str:
     """The planner prompt in the coordinate space the model writes.
 
@@ -309,9 +315,10 @@ def system_prompt(
     `draw.visible`): the prompt says which marks are the model's own.
     autopilot: nobody is there to answer.
     displays: this turn lists more than one display: add `look N`.
+    lesson: with guide, a turn of a lesson (lesson.py): its prompt in place of Guide's.
     """
     platform = resolve_platform(platform)
-    prompt = _guide_prompt(platform, draw) if guide else _platform_prompt(platform)
+    prompt = _guide_prompt(platform, draw, lesson) if guide else _platform_prompt(platform)
     if app_client and not guide and platform == "macos":
         prompt = prompt.replace(_MAC_SPOTLIGHT_LINE, _MAC_OPEN_LINES).replace(
             "wait MS ", OPEN_COMMAND_LINE + "wait MS ", 1
@@ -354,10 +361,14 @@ def build_context(
     app_notes: tuple[str, list[str]] | None = None,
     confirmed_names: bool = False,
     displays: list[str] | None = None,
+    lesson=None,
 ) -> str:
     d = frame.display
     grid = space == "norm1000"
-    lines = [f"{'User asks' if guide else 'Task'}: {task}"]
+    if lesson is not None:  # its own words in place of the request and the task list
+        lines, transcript, tasks_summary = lesson.lines(task), None, ""
+    else:
+        lines = [f"{'User asks' if guide else 'Task'}: {task}"]
     if transcript:
         lines.append("User said (latest last): " + " | ".join(transcript[-5:]))
     if tasks_summary and tasks_summary != "none":
@@ -407,7 +418,9 @@ def build_context(
         lines.append("Feedback: " + " | ".join(feedback[-6:]))
     for h in hints or []:
         lines.append(h)
-    if guide:
+    if lesson is not None:
+        lines.append("Mode: lesson. Nothing you write is executed in the app. The person does the steps.")
+    elif guide:
         lines.append(
             "Mode: guide. Nothing you write is executed in the app: answer, point and draw, then stop. "
             "The user does the steps."

@@ -30,6 +30,9 @@ const { createSpeechEngine } = require("./speech-engine.cjs");
 const { createMacEngine } = require("./mac-engine.cjs");
 const { createMacChoice } = require("./mac-choice.cjs");
 const { createMacControl, namesOf } = require("./mac-control.cjs");
+const { createLessons } = require("./lessons.cjs");
+const { createLessonTools } = require("./lesson-tools.cjs");
+const { createShareTools } = require("./share-tools.cjs");
 const { createMacPlans } = require("./mac-plans.cjs");
 const { createMacBar } = require("./mac-bar.cjs");
 const { windowMicrophone } = require("./microphone.cjs");
@@ -52,6 +55,7 @@ const { source, downloads, news } = require("../package.json"); // each may be m
 const { createNotices } = require("./notices.cjs");
 const { createPresence } = require("./presence.cjs");
 const { createCloud, SCHEME } = require("./cloud/index.cjs");
+const { lessonIn } = require("./cloud/lesson-links.cjs");
 const { createLocalApps } = require("./local-apps/index.cjs");
 const { createKit } = require("./local-apps/kit.cjs");
 const { createGit } = require("./local-apps/git.cjs");
@@ -71,7 +75,7 @@ protocol.registerSchemesAsPrivileged([{ scheme: AVATARS, privileges: { standard:
 const USAGE_EVERY = 10 * 60_000;
 
 let win = null, quitting = false;
-let engine = null, browser = null, store = null, door = null, backends = null, cloud = null, usage = null, models = null, summaries = null, preview = null, homes = null, logins = null, jobs = null, boards = null, appTools = null, phoneTools = null, control = null, choice = null, bar = null, avatars = null, apps = null, menuIcon = null, windowPlace = null;
+let engine = null, browser = null, store = null, door = null, backends = null, cloud = null, usage = null, models = null, summaries = null, preview = null, homes = null, logins = null, jobs = null, boards = null, appTools = null, lessonTools = null, shareTools = null, phoneTools = null, control = null, choice = null, lessons = null, bar = null, avatars = null, apps = null, menuIcon = null, windowPlace = null;
 const pages = new Map(); // mate id -> what its browser shows, as last told
 let macName = os.hostname().replace(/\.local$/, ""); // until the system has said how its owner calls it
 let agentStatus = null, grokStatus = null; // null until the first look has ended
@@ -314,6 +318,8 @@ function answerWindow() {
   for (const channel of ["browser.show", "apps.preview.show"]) backends.handlers[channel] = over(backends.handlers[channel]);
   const { send: write } = backends.handlers;
   backends.handlers.send = async (...args) => { const sent = await write(...args); notices.ask(); return sent; };
+  const { "mateShare.copy": linkOf } = backends.handlers;
+  backends.handlers["mateShare.copy"] = async (...args) => clipboard.writeText(await linkOf(...args));
   for (const [channel, fn] of Object.entries(backends.handlers)) handle(channel, fn);
   handle("textSize.get", () => textSize.now());
   handle("textSize.set", (id) => textSize.set(id));
@@ -337,6 +343,17 @@ function answerWindow() {
   handle("mac.choose", (on, model) => { choice.choose(on, model); changed(); });
   handle("mac.setAutopilot", (on) => { choice.setAutopilot(on); changed(); });
   handle("mac.setText", (text) => { choice.setText(text); changed(); });
+  handle("mac.lessons.list", () => { const all = lessons.list(); cloud.lessons.look(); return all; }); // asked whenever the window comes to the front: a file may have been changed by hand
+  handle("mac.lessons.save", (lesson) => lessons.save(lesson));
+  handle("mac.lessons.remove", (id) => { const left = lessons.remove(id); cloud.lessons.removed(id); return left; });
+  handle("mac.lessons.shared", () => cloud.lessons.shared());
+  handle("mac.lessons.share", async (id) => clipboard.writeText(await cloud.lessons.share(id)));
+  handle("mac.lessons.stopSharing", (id) => cloud.lessons.stop(id));
+  handle("mac.lessons.look", (link) => cloud.lessons.open(link));
+  handle("mac.lessons.add", (link, found) => { const id = cloud.lessons.add(link, found); return { id, list: lessons.list() }; });
+  handle("mac.lessons.file", (lesson) => lessons.file(lesson));
+  handle("mac.lessons.read", (text) => lessons.read(text));
+  handle("mac.lessons.start", (id) => control.teach(lessons.get(id)));
   // The sign-ins of this Mac's mates, wherever a mate lives now: never asked of Casuro.
   handle("logins.list", () => logins.list());
   handle("logins.remove", (site) => browser.signOut(String(site)));
@@ -352,10 +369,16 @@ app.on("second-instance", () => { if (engine) showWindow(); });
 app.on("activate", () => { if (engine) showWindow(); });
 app.on("window-all-closed", () => { /* mates and their routines go on without a window, until Quit */ });
 
-// The way back from a sign-in in the person's browser. The address can come before there is anything to give it to.
+// The way back from a sign-in in the person's browser, or the link of a lesson, which the window shows before anything is done with it. The address
+// can come before there is anything to give it to.
 let early = [];
 app.on("open-url", (e, url) => { e.preventDefault(); if (early) early.push(url); else void openUrl(url); });
 async function openUrl(url) {
+  const lesson = lessonIn(url, SCHEME);
+  if (lesson?.link !== undefined) return openIt({ lessonLink: lesson.link });
+  if (lesson) { showWindow(); return openIt(await cloud.lessons.find(lesson.key).then((lessonId) => ({ lessonId }), (e) => ({ trouble: cloud.naming(e.message) }))); }
+  // Another kind of address, which a later version may know. A sign-in that came back, however it did, is not one.
+  if (!new RegExp(`^${SCHEME}:/*callback`, "i").test(url)) return openIt({ trouble: "This link needs a newer version of Mates." });
   try { if (await cloud.openUrl(url)) showWindow(); } catch (e) { console.error(`[mates] the way back from the sign-in: ${e.message}`); }
 }
 /** The address is claimed when a sign-in starts and not before: another copy of the app on this Mac may be waiting for it. */
@@ -421,7 +444,7 @@ void app.whenReady().then(() => {
   usage = createUsage({ agents: { ...agents, grok }, status: () => agentStatus && { ...agentStatus, grok: grokStatus }, on: events("mac").usage, watched });
   models = createModels({ agents, on: changed });
   summaries = createSummaries({ agents, models, ready: (id) => agentStatus?.[id]?.ok !== false && !usage.full(id), keep: { read: store.summaries, write: store.saveSummaries }, on: { limits: usage.heard, spent: usage.spent } });
-  engine = createEngine({ store, agents, door, browser, models, notify: notify("mac"), elsewhere: async (...a) => backends?.elsewhere(...a) ?? null, tell: (id, what, signal) => summaries.tell(backends?.keyOf(id) ?? id, what, signal), speaker: () => cloud?.whose()?.person, boards: () => boards.here(), apps: () => appTools, phone: () => phoneTools, locale: app.getLocale(), on: { ...events("mac"), limits: usage.heard, spent: usage.spent } });
+  engine = createEngine({ store, agents, door, browser, models, notify: notify("mac"), elsewhere: async (...a) => backends?.elsewhere(...a) ?? null, tell: (id, what, signal) => summaries.tell(backends?.keyOf(id) ?? id, what, signal), speaker: () => cloud?.whose()?.person, boards: () => boards.here(), lessons: () => lessonTools.here(), share: (id) => shareTools.here(id), apps: () => appTools, phone: () => phoneTools, locale: app.getLocale(), on: { ...events("mac"), limits: usage.heard, spent: usage.spent } });
   const board = () => cloud?.projects.agent;
   // Every own server knows its first admin by the same id, so there the server is part of who it is.
   const personHere = () => { const who = cloud?.whose(); return who ? (who.server.startsWith("own ") ? `${who.server} ${who.person}` : who.person) : null; };
@@ -429,16 +452,19 @@ void app.whenReady().then(() => {
   boards = createBoardTools({ engine, board, jobs });
   appTools = createAppTools({ engine, store, apps: () => apps, hostOf: (id) => backends.hostHere(id) });
   phoneTools = createPhoneTools({ engine, store, phone: () => cloud.phone, cloudOf: (id) => backends.cloudOf(id), signedIn: () => Boolean(cloud?.signedIn()), person: personHere, onMac: (id) => backends.onMac(id) });
-  tools = createTools({ engine, store, browser, boards, apps: appTools, phone: phoneTools });
+  lessonTools = createLessonTools({ engine, lessons: () => lessons, here: () => control?.state(), changed: () => send("on:lessons", lessons.list()) });
+  shareTools = createShareTools({ engine, share: () => cloud.mateShare, cloudOf: (id) => backends?.cloudOf(id) ?? null, signedIn: () => Boolean(cloud?.signedIn()) });
+  tools = createTools({ engine, store, browser, boards, apps: appTools, phone: phoneTools, lessons: lessonTools, share: shareTools });
   cloud = createCloud({
-    dir: path.join(app.getPath("userData"), "cloud"), secrets, openLink, front: showWindow, notify: notify("cloud"), log, on: events("cloud"), locale: app.getLocale(),
-    beforeSend: (id) => backends.beforeSend(id), avatars: () => avatars, deviceName: () => macName,
+    dir: path.join(app.getPath("userData"), "cloud"), secrets, openLink, front: showWindow, notify: notify("cloud"), log, on: { ...events("cloud"), lessons: () => send("on:lessons", lessons.list()), lessonNote: (words) => send("on:lessonUnsent", cloud.naming(words)) }, locale: app.getLocale(),
+    beforeSend: (id) => backends.beforeSend(id), avatars: () => avatars, lessons: () => lessons, deviceName: () => macName,
     mac: { side: (id) => backends.sideOf(id), host: (id) => backends.hostOf(id), files: store.files, remember: engine.remember, browser, page: (id) => pages.get(id) || NO_PAGE, guests: store.guests, openFolder },
     pickImage: async () => (await dialog.showOpenDialog(win, { properties: ["openFile"], filters: [{ name: "Pictures", extensions: ["png", "jpg", "jpeg", "webp", "gif"] }] })).filePaths[0] || null,
   });
   const said = (line) => console.log(`[wingmate] ${line}`); // not kept: it may hold what was said
   const plans = createMacPlans({ claude: () => find("claude"), codex: () => find("codex"), dir: path.join(app.getPath("userData"), "wingmate", "plans"), log: said });
   choice = createMacChoice({ keep: { read: () => store.settings().wingmate, write: (wingmate) => store.saveSettings({ wingmate }) }, agents: () => agentStatus, listed: models.state, plans, cloud });
+  lessons = createLessons({ dir: path.join(app.getPath("userData"), "wingmate", "lessons"), saved: (id) => void cloud.lessons.saved(id).catch((e) => send("on:lessonUnsent", cloud.naming(e.message))) });
   bar = createMacBar({ BrowserWindow, screen, ipcMain, calls: () => control });
   control = createMacControl({ engine: createMacEngine({ dir: path.join(app.getPath("userData"), "wingmate", "program") }), dir: path.join(app.getPath("userData"), "wingmate", "data"), here: choice.here, payer: choice.payer, warm: choice.warm, open: choice.open, autopilot: choice.autopilot, text: choice.text, names: () => namesOf(backends.state()), shut: plans.close, problem: plans.problem, on: controlled, level: bar.level, log: said });
   // Building apps on this Mac: nothing of it runs before there is one.

@@ -19,6 +19,7 @@ import * as playbooks from "./playbooks";
 import { changeVisibility } from "./publicApps";
 import * as releases from "./releases";
 import * as secrets from "./secrets";
+import { requireAllowed } from "../mates/locked";
 
 // Apps, for a mate: everything its owner can do on the
 // Apps pages, done from their conversation. The mate's host calls these
@@ -45,6 +46,7 @@ async function ownerOf(ctx: Ctx, secret: string, mateId: Id<"mates">) {
   const mate = await ctx.db.get(mateId);
   const user = mate ? await ctx.db.get(mate.ownerId) : null;
   if (!mate || !user) throw new ConvexError("Mate not found");
+  requireAllowed(mate);
   if (!microAppsEnabled(mate.organizationId)) throw new ConvexError("Apps is not enabled");
   return { mate, user };
 }

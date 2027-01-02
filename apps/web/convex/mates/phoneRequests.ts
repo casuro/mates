@@ -7,6 +7,7 @@ import { needsApproval } from "./phone";
 import { ownedMate } from "./index";
 import { phoneBill, phoneChargeNote, phonePaidUntil, phonePayer } from "../billing/phonePrice";
 import { isAreaCode, normalizeUsNumber } from "../lib/matePhone";
+import { requireAllowed } from "./locked";
 
 // Asking an admin for a mate's phone number.
 // An organization either lets members buy on their own
@@ -78,6 +79,7 @@ export const requestContext = internalQuery({
   handler: async (ctx, { mateId }) => {
     const owned = await ownedMate(ctx, mateId);
     if (!owned) return null;
+    requireAllowed(owned.mate);
     const org = await ctx.db.get(owned.mate.organizationId);
     if (!org) return null;
     return {

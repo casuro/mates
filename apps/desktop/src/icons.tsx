@@ -90,6 +90,9 @@ const side = (d: string, edge: string): Part[] => [["rect", { x: 2.25, y: 5.25, 
 export const PanelLeft = moving(side("M5.55 5.25H9V18.75H5.55A3.3 3.3 0 0 1 2.25 15.45V8.55A3.3 3.3 0 0 1 5.55 5.25Z", "0%"));
 export const PanelRight = moving(side("M18.45 5.25H15V18.75H18.45A3.3 3.3 0 0 0 21.75 15.45V8.55A3.3 3.3 0 0 0 18.45 5.25Z", "100%"));
 export const Kanban = moving([["rect", box], ["path", { d: "M8 7v7" }, { to: { y: [0, 2, 0] }, how: nudge }], ["path", { d: "M12 7v4" }, { to: { y: [0, 4, 0] }, how: nudge }], ["path", { d: "M16 7v9" }, { to: { y: [0, 1, 0] }, how: nudge }]]);
+/** What Wingmate can teach. */
+export const Lesson = moving([["path", { d: "M21.42 10.922a1 1 0 0 0-.019-1.838L12.83 5.18a2 2 0 0 0-1.66 0L2.6 9.08a1 1 0 0 0 0 1.832l8.57 3.908a2 2 0 0 0 1.66 0z" }, { to: { y: [0, -1.5, 0] }, how: nudge }], ["path", { d: "M22 10v6" }, { to: { y: [0, 1.5, 0] }, how: nudge }], ["path", { d: "M6 12.5V16a6 3 0 0 0 12 0v-3.5" }]]);
+export const Share = moving([["g", [["path", { d: "M12 2v13" }], ["path", { d: "m16 6-4-4-4 4" }]], { to: { y: [0, -2, 0] }, how: nudge }], ["path", { d: "M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8" }]]);
 export const Columns = moving([["rect", box], ["path", { d: "M12 3v18" }, { to: { x: [0, 2, 0] }, how: nudge }]]);
 export const Rows = moving([["rect", box], ["path", { d: "M3 12h18" }, { to: { y: [0, 2, 0] }, how: nudge }]]);
 export const AppWindow = moving([["rect", { x: 2, y: 4, width: 20, height: 16, rx: 2 }], ["path", { d: "M14 4v4" }], ["path", { d: "M18 4v4" }], ["path", { d: "M2 8h20" }, drawn]]);
@@ -118,7 +121,8 @@ export const Sun = moving([["circle", { cx: 12, cy: 12, r: 4 }], ["path", { d: "
 const plain = (I: typeof lucide.Check): Icon => function PlainIcon({ size = 16, strokeWidth = 2, className }) { return <I size={size} strokeWidth={strokeWidth} className={`shrink-0 ${className ?? ""}`} />; };
 export const Check = plain(lucide.Check), CircleCheck = plain(lucide.CircleCheck), CircleAlert = plain(lucide.CircleAlert), CircleHelp = plain(lucide.CircleQuestionMark), Clock = plain(lucide.Clock), Ellipsis = plain(lucide.Ellipsis);
 export const Globe = plain(lucide.Globe), Mail = plain(lucide.Mail), Calendar = plain(lucide.Calendar), FileText = plain(lucide.FileText), StillSearch = plain(lucide.Search), StillPen = plain(lucide.SquarePen), StillRoutine = plain(lucide.CalendarClock), StillLaptop = plain(lucide.Laptop);
-export const Plug = plain(lucide.Unplug);
+export const Plug = plain(lucide.Unplug), Link = plain(lucide.Link), Unlink = plain(lucide.Unlink);
+export const Bold = plain(lucide.Bold), Code = plain(lucide.Code), Heading = plain(lucide.Heading), ListBullets = plain(lucide.List), ListNumbers = plain(lucide.ListOrdered);
 export const ChevronRight = plain(lucide.ChevronRight), ChevronUp = plain(lucide.ChevronUp), ArrowDown = plain(lucide.ArrowDown);
 export const PhoneIncoming = plain(lucide.PhoneIncoming), PhoneOutgoing = plain(lucide.PhoneOutgoing), PhoneOff = plain(lucide.PhoneOff), MicOff = plain(lucide.MicOff), Verified = plain(lucide.BadgeCheck), Pin = plain(lucide.RectangleEllipsis), Card = plain(lucide.CreditCard);
 /** The working ring: given `animate-spin` where it is used. */

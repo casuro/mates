@@ -2,7 +2,7 @@
 // docs/mates-desktop.md). It connects once started and stays connected, whatever the window shows; until then everything is as last seen.
 // What is where: servers.cjs which server, session.cjs who is signed in, conversation.cjs one mate's chat, outbox.cjs what is on its way to one,
 // phone.cjs its phone, screen.cjs its computer, hands.cjs what it does on this Mac, apps.cjs the apps and their builder, activity.cjs what was done, usage.cjs the credits,
-// settings.cjs the organization's settings, projects.cjs the projects and their boards, avatars.cjs the mates' own avatars. Lists come live from Convex, chats through the web app; the server applies every rule and this file only asks.
+// settings.cjs the organization's settings, projects.cjs the projects and their boards, lessons.cjs the person's lessons, lesson-links.cjs those of others, avatars.cjs the mates' own avatars. Lists come live from Convex, chats through the web app; the server applies every rule and this file only asks.
 //
 //   dir       its own folder: the sign-in (encrypted), and what was last seen, for when there is no connection
 //   secrets   { encrypt(text), decrypt(kept) }, both text, by a key in the Keychain
@@ -13,6 +13,7 @@
 //   pickImage lets the person choose a picture: its path, or null
 //   beforeSend (mateId) => a promise awaited each time before a message to a mate leaves; while it fails the message stays in the outbox
 //   deviceName () => what this Mac is called
+//   lessons   () => ../lessons.cjs, the lessons on this Mac, which are kept in the account too
 //   mac       this Mac, for what a mate does here (hands.cjs)
 //   avatars   () => ../avatars.cjs, which keeps the pictures of the mates' own avatars here; left out, there are none
 //   on        { state(), item(id, item), cleared(id), of a mate or an app; app(appId, app), activity(), routines(mateId, list), phone(mateId, phone), calls(mateId, list),
@@ -38,6 +39,8 @@ const { createApps } = require("./apps.cjs");
 const { createAppWork } = require("./app-work.cjs");
 const { createActivity } = require("./activity.cjs");
 const { createProjects, unknown } = require("./projects.cjs");
+const { createCloudLessons } = require("./lessons.cjs");
+const { createLessonLinks } = require("./lesson-links.cjs");
 const { createCloudAvatars } = require("./avatars.cjs");
 const { createAccountDeletion } = require("./delete-account.cjs");
 const { createOwnOrganization } = require("./own-organization.cjs");
@@ -68,7 +71,7 @@ const FAR = "There is no connection to Mates Cloud. Try again once it is back.";
 const NOT_MADE = "The mate could not be made. Try again.";
 const notHere = (what) => { throw new Error(`${what} on Mates Cloud.`); };
 
-function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => {}, log, on = {}, locale, server = keptServer(path.join(dir, "server.json")) ?? serverFor(), clients, fetch = globalThis.fetch, now = Date.now, settle, Socket, pace, copyAfter = COPY, beforeSend, mac, avatars, deviceName = () => os.hostname().replace(/\.local$/, ""), resend, lostAfter = LOST, tokenAgain = 1000, saveAfter = 1000, drawEvery }) {
+function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => {}, log, on = {}, locale, server = keptServer(path.join(dir, "server.json")) ?? serverFor(), clients, fetch = globalThis.fetch, now = Date.now, settle, Socket, pace, copyAfter = COPY, beforeSend, mac, avatars, lessons, deviceName = () => os.hostname().replace(/\.local$/, ""), resend, lostAfter = LOST, tokenAgain = 1000, saveAfter = 1000, drawEvery }) {
   const api = () => rules().anyApi;
   const rules = () => (clients ??= require("./clients.cjs")); // made by `bun run build`; read when first needed
   const newSession = (opened) => (server.own ? createPasswordSession : createSession)({ server, file: path.join(dir, "session"), secrets, openLink, log, fetch, now, pace, opened, on: { changed: sessionChanged } });
@@ -217,7 +220,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
     firstStep.forget();
     void convex?.close();
     convex = null;
-    for (const no of underWay) no(new Error("The connection to the server was closed."));
+    for (const no of underWay) no(Object.assign(new Error("The connection to the server was closed."), { far: true }));
     underWay.clear();
   }
   /** One call to the server. Convex's client never settles what is under way when it is closed, and whoever waits for it would wait for good. */
@@ -269,6 +272,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
         copyChats();
         usage.connected(back);
         projects.connected();
+        cloudLessons.look();
         changed();
       } else lostTimer ??= setTimeout(() => { lostTimer = null; online = false; hands.dropped(); for (const no of [...copying]) no(new Error(FAR)); changed(); }, lostAfter);
     }));
@@ -323,6 +327,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
     /** What was last seen of it goes too, with what its mates did here, or it would still be there to look at. */
     async gone() {
       const by = whose(), were = data.workspaces;
+      cloudLessons.forget();
       await session.signOut();
       for (const id of outbox.mates(by)) outbox.forget(id);
       for (const w of were) hands.only([], w.id);
@@ -353,6 +358,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
     if (listedFor === convex) return;
     listedFor = convex;
     firstStep.begin();
+    watch(subs, api().lessons.lessons.list, {}, cloudLessons.look, () => {}); // an older server has none
     watch(subs, api().core.organizations.index.listForUser, { userId: user._id }, (list) => void workspacesAre(list));
   }
   /** Every organization the person belongs to is listed, an invitation not yet taken up included; the server says which may be used. */
@@ -515,7 +521,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
     return data.mates.map((m) => {
       const chat = chats.get(m._id), busy = !away() && Boolean(chat?.busy()), waits = waiting.has(m._id) || hands.waits(m._id);
       return {
-        id: m._id, name: m.name, job: m.instructions || "", face: faceOf(m), ...ownAvatar(m), ...(m.voice === undefined ? {} : { voice: m.voice || "marin" }), agent: "claude", model: m.model || DEFAULT_MODEL, ...((m.model || DEFAULT_MODEL) === AUTO ? {} : { effort: m.thinkingLevel || DEFAULT_EFFORT }), ...modelOff(m.model || DEFAULT_MODEL), ...approvalOf(m.approval), template: null, clientId: m.clientId ?? null, createdAt: m._creationTime,
+        id: m._id, name: m.name, job: m.instructions || "", ...(m.jobFromLink ? { jobFromLink: true } : {}), face: faceOf(m), ...ownAvatar(m), ...(m.voice === undefined ? {} : { voice: m.voice || "marin" }), agent: "claude", model: m.model || DEFAULT_MODEL, ...((m.model || DEFAULT_MODEL) === AUTO ? {} : { effort: m.thinkingLevel || DEFAULT_EFFORT }), ...modelOff(m.model || DEFAULT_MODEL), ...approvalOf(m.approval), template: null, clientId: m.clientId ?? null, createdAt: m._creationTime,
         status: busy && !hands.waits(m._id) ? "working" : waits ? "waiting" : "idle",
         doing: busy && !hands.waits(m._id) ? chat.doing(m.name) : waits ? "Waiting for you" : null, can: hands.can(m._id),
         since: busy ? chat.since() : null, unread: Boolean(data.unread[m._id]),
@@ -549,10 +555,15 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
   /** Asks the server for one thing, once. `wordless`, on what it throws: the server failed at it, or did not know what it was given. */
   async function ask(kind, fn, args, otherwise) {
     if (!convex) throw new Error("Sign in to Mates Cloud first.");
-    if (!online) throw new Error(FAR);
-    try { return await call(convex, kind, fn, args); } catch (e) { const why = words(e, otherwise); throw Object.assign(new Error(firstStep.of(why) ? `${firstStep.say(why)}.` : why), { code: e?.data?.code, wordless: /ArgumentValidationError|Server Error/.test(e?.message) }); }
+    if (!online) throw Object.assign(new Error(FAR), { far: true });
+    try { return await call(convex, kind, fn, args); } catch (e) { const why = words(e, otherwise); throw Object.assign(new Error(firstStep.of(why) ? `${firstStep.say(why)}.` : why), { code: e?.data?.code, unknown: unknown(e), far: e?.far === true, wordless: /ArgumentValidationError|Server Error/.test(e?.message) }); }
   }
   const mutate = (fn, args, otherwise) => ask("mutation", fn, args, otherwise);
+  const links = (kind, fn, args, otherwise) => ask(kind, api().mates.links[fn], args, otherwise).catch((e) => { throw e.unknown ? new Error("Mates Cloud cannot share mates yet.") : e; });
+  const lessonLinks = createLessonLinks({ appUrl, fetch }), cloudLessons = createCloudLessons({
+    file: file("lessons.json"), lessons, links: lessonLinks, whose, signedIn: () => session.signedIn(), appUrl, far: FAR, changed: () => on.lessons?.(), tell: (words) => on.lessonNote?.(words),
+    ask: (kind, name, args, otherwise) => { const [where, fn] = name.split("."); return ask(kind, api().lessons[where][fn], args, otherwise).catch((e) => { throw e.unknown ? new Error("Mates Cloud cannot share lessons yet.") : e; }); },
+  });
 
   /** What the server has about a mate, and from then on told whenever it changes. `asks`: the queries `make` needs the answers of. */
   function feed(key, asks, make, tell) {
@@ -843,7 +854,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
   // ---- routines ----
 
   const routine = (r) => {
-    const schedule = r.schedule.kind === "interval" ? { every: "minutes", minutes: r.schedule.minutes } : { every: "day", at: `${String(r.schedule.hour).padStart(2, "0")}:${String(r.schedule.minute).padStart(2, "0")}` };
+    const schedule = r.schedule.kind === "interval" ? { every: "minutes", minutes: r.schedule.minutes } : { every: r.schedule.on ?? "day", at: `${String(r.schedule.hour).padStart(2, "0")}:${String(r.schedule.minute).padStart(2, "0")}` };
     return { id: r._id, name: r.title, task: r.prompt, schedule, said: say(schedule, locale), paused: r.status === "paused", nextAt: r.nextRunAt, ...(r.lastRunAt ? { lastAt: r.lastRunAt } : {}) };
   };
   function routines(id) {
@@ -919,7 +930,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
       await session.signOut();
     },
     accountDeletion: () => deletion.look(),
-    deleteAccount: () => deletion.remove(),
+    async deleteAccount() { cloudLessons.hold(true); try { await deletion.remove(); } finally { cloudLessons.hold(false); } },
     /** The Mac goes to sleep, and is up again. */
     suspend() { hands.stop(); session.suspend(); },
     resume: () => session.resume(),
@@ -1055,6 +1066,22 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
     usage: { get: usage.get, refresh: usage.refresh },
     settings: settings.calls,
     projects: projects.calls,
+    lessons: { ...cloudLessons, open: lessonLinks.look },
+    /** A mate as one file that goes out by a link (convex/mates/links.ts), by its id on the server. */
+    mateShare: {
+      /** `start` is what its owner begins with, `text` what "Start over" goes back to. */
+      async get(mateId) {
+        const found = await links("query", "draft", { mateId }, "The mate could not be opened. Try again.");
+        if (!found) throw new Error("This mate cannot be shared.");
+        const { text, now, shared, prepared } = found;
+        return { text: now, start: prepared ? text : shared?.text ?? text, shared: Boolean(shared) };
+      },
+      /** Keeps it for the owner to look at, and gives it as it was kept: without what is private. */
+      async prepare(mateId, text) { return (await links("mutation", "prepare", { mateId, text }, "The copy could not be saved. Try again.")).text; },
+      /** Shares exactly this text, and gives its link. */
+      async publish(mateId, text) { const at = appUrl(), { token } = await links("action", "publish", { mateId, text }, "The mate could not be shared. Try again."); return `${at}/mate/${token}`; },
+      async stop(mateId) { await links("mutation", "stop", { mateId }, "The mate is still shared. Try again."); },
+    },
     /** For ../main.cjs: a question of the browser, and what is kept here of a mate of the cloud alone. */
     hands,
     browser: hands.browser,

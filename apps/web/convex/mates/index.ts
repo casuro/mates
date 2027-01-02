@@ -12,12 +12,13 @@ import { spendBlockedReason, walletStanding } from "../billing/credits";
 import { telegramChatFor } from "./telegram";
 import { linesToRelease, phoneLineFor } from "./phone";
 import { isWoken, outsideAgentsOf } from "./outsideRing";
+import { isLocked } from "./locked";
 import { internal } from "../_generated/api";
 import { EXECUTIVE_ASSISTANT, randomMateColor } from "./defaults";
 import { MATE_PLAYBOOKS } from "./playbooks";
 import { pluginById, type PluginDefinition } from "../lib/matePlugins";
 import { randomMascotCharacter, shapeOf, validateAgentLook } from "../lib/agentLooks";
-import { avatarOf, releaseAvatar, takeAvatar } from "../lib/mateAvatar";
+import { avatarOf, deleteMateLink, releaseAvatar, takeAvatar } from "../lib/mateAvatar";
 import { VOICE_NEEDS_KEY } from "../lib/mateVoice";
 import { voiceOf } from "../../src/lib/mate-chat/voices";
 
@@ -136,7 +137,12 @@ export interface MateSeed {
   approval: ApprovalMode;
   timezone: string;
   owner: { name: string; email: string };
-  workspace: { key: string; sandboxId: string | null };
+  /** Added from a link and not allowed yet (./locked.ts): it has nothing of its owner's, and only talks. */
+  locked?: true;
+  /** Its instructions are somebody else's words, from the link it was added by (schema mates.jobFromLink). */
+  fromLink?: true;
+  /** Null while it is locked. */
+  workspace: { key: string; sandboxId: string | null } | null;
   // The Telegram chat this mate answers in, when its owner has linked one
   // (mates/telegram.ts). Trusted code binds the destination; the model only
   // ever chooses the words.
@@ -224,7 +230,8 @@ export async function seedFor(ctx: QueryCtx | MutationCtx, mate: Doc<"mates">): 
     .withIndex("by_org_user", (q) => q.eq("organizationId", mate.organizationId).eq("userId", mate.ownerId))
     .first();
   const ownerName = [owner?.firstName, owner?.lastName].filter(Boolean).join(" ").trim();
-  const connected = await connectedPlugins(ctx, mate);
+  const locked = isLocked(mate);
+  const connected = locked ? [] : await connectedPlugins(ctx, mate);
   return {
     mateId: mate._id,
     name: mate.name,
@@ -234,19 +241,21 @@ export async function seedFor(ctx: QueryCtx | MutationCtx, mate: Doc<"mates">): 
     approval: mate.approval ?? DEFAULT_APPROVAL,
     timezone: mate.timezone ?? "UTC",
     owner: { name: ownerName || owner?.email || "the owner", email: owner?.email ?? "" },
-    workspace: {
+    ...(locked ? { locked } : {}),
+    ...(mate.jobFromLink ? { fromLink: true } : {}),
+    workspace: locked ? null : {
       key: `${mate.organizationId}:${mate.ownerId}`,
       sandboxId: workspace?.sandboxId ?? null,
     },
     telegram: await telegramChatFor(ctx, mate),
-    buildsApps: microAppsEnabled(mate.organizationId),
-    requests: (await ctx.db.get(mate.organizationId))?.mateRouting === "requests",
+    buildsApps: !locked && microAppsEnabled(mate.organizationId),
+    requests: !locked && (await ctx.db.get(mate.organizationId))?.mateRouting === "requests",
     outsideAgents: (await outsideAgentsOf(ctx, mate)).map((agent) => ({ name: agent.name, woken: isWoken(agent) })),
-    plugins: await pluginsFor(ctx, mate),
+    plugins: locked ? [] : await pluginsFor(ctx, mate),
     mcp: connected.flatMap((p) => (p.signIn === "mcp" && p.mcp ? [{ pluginId: p.id, name: p.name, url: p.mcp }] : [])),
     apps: connected.filter((p) => p.signIn === "app").map((p) => p.id),
     phone: await phoneLineFor(ctx, mate),
-    skills: await mateSkillDefinitions(ctx, mate.organizationId),
+    skills: locked ? [] : await mateSkillDefinitions(ctx, mate.organizationId),
     ...(await modelsFor(ctx, mate)),
     imageModels: await imageModelsFor(ctx, mate.organizationId),
   };
@@ -316,7 +325,7 @@ export async function ensureDefaultMate(
     .query("mates")
     .withIndex("by_org_owner", (q) => q.eq("organizationId", organizationId).eq("ownerId", ownerId))
     .collect();
-  if (mates.some((m) => m.name === EXECUTIVE_ASSISTANT.name)) return null;
+  if (mates.some((m) => m.name === EXECUTIVE_ASSISTANT.name && m.fromLink === undefined)) return null;
   // The assistant's brief is the calendar and the inbox, so those two
   // plugins come with it; the owner can remove either from Plugins.
   for (const pluginId of EXECUTIVE_ASSISTANT.plugins) {
@@ -348,7 +357,8 @@ export const executiveAssistant = query({
       .query("mates")
       .withIndex("by_org_owner", (q) => q.eq("organizationId", organizationId).eq("ownerId", user._id))
       .collect();
-    const mate = mates.find((m) => m.name === EXECUTIVE_ASSISTANT.name) ?? mates[0] ?? null;
+    // A name from a link is whatever a stranger wrote.
+    const mate = mates.find((m) => m.name === EXECUTIVE_ASSISTANT.name && m.fromLink === undefined) ?? mates.find((m) => !isLocked(m)) ?? null;
     return mate ? { mateId: mate._id, name: mate.name } : null;
   },
 });
@@ -356,9 +366,14 @@ export const executiveAssistant = query({
 /** What a mate says it runs on: as saved, or the default where that is nothing, or a router this edition has not. */
 const modelOf = (mate: Doc<"mates">) => ({ model: savedModel(mate.model) });
 
+/**
+ * One that is locked (./locked.ts) is only in the list of a client that asks
+ * for those: any other could not say so, and the Mac app would offer to run
+ * it on that Mac, where this server guards nothing.
+ */
 export const list = query({
-  args: { organizationId: v.id("organizations") },
-  handler: async (ctx, { organizationId }) => {
+  args: { organizationId: v.id("organizations"), withLocked: v.optional(v.boolean()) },
+  handler: async (ctx, { organizationId, withLocked }) => {
     const user = await activeMember(ctx, organizationId);
     if (!user) return [];
     const mates = await ctx.db
@@ -369,7 +384,7 @@ export const list = query({
     // The mode and the voice are always said, so a client can tell a server
     // that has them; so is keepsMacChat, for what is said on a Mac (./macItems.ts).
     const listed = await Promise.all(
-      mates.map(async (mate) => ({ ...mate, ...modelOf(mate), shape: shapeOf(mate), avatar: await avatarOf(ctx, mate), approval: mate.approval ?? DEFAULT_APPROVAL, voice: voiceOf(mate.voice), keepsMacChat: true })),
+      mates.filter((mate) => withLocked || !isLocked(mate)).map(async (mate) => ({ ...mate, locked: isLocked(mate), ...modelOf(mate), shape: shapeOf(mate), avatar: await avatarOf(ctx, mate), approval: mate.approval ?? DEFAULT_APPROVAL, voice: voiceOf(mate.voice), keepsMacChat: true })),
     );
     return listed.sort((a, b) => (b.lastMessageAt ?? b._creationTime) - (a.lastMessageAt ?? a._creationTime));
   },
@@ -379,7 +394,7 @@ export const get = query({
   args: { mateId: v.id("mates") },
   handler: async (ctx, { mateId }) => {
     const owned = await ownedMate(ctx, mateId);
-    return owned ? { ...owned.mate, ...modelOf(owned.mate), shape: shapeOf(owned.mate), avatar: await avatarOf(ctx, owned.mate) } : null;
+    return owned ? { ...owned.mate, locked: isLocked(owned.mate), ...modelOf(owned.mate), shape: shapeOf(owned.mate), avatar: await avatarOf(ctx, owned.mate) } : null;
   },
 });
 
@@ -449,29 +464,42 @@ export const create = mutation({
     const model = fields.model && savedModel(fields.model);
     if (model) await requireAllowedModel(ctx, organizationId, model);
     if (fields.avatarId) await takeAvatar(ctx, fields.avatarId, organizationId, user._id);
-    return await ctx.db.insert("mates", {
-      organizationId,
-      ownerId: user._id,
-      name: fields.name.trim(),
-      instructions: fields.instructions.trim(),
+    return await insertMate(ctx, organizationId, user._id, fields, {
       ...(model ? { model } : {}),
       ...(fields.thinkingLevel ? { thinkingLevel: fields.thinkingLevel } : {}),
       ...(fields.approval !== undefined ? { approval: approvalMode(fields.approval) } : {}),
       ...(fields.icon ? { icon: fields.icon } : {}),
-      // A random colour unless one was picked: quick-create picks none.
-      color: fields.color || randomMateColor(),
       ...(fields.texture ? { texture: fields.texture } : {}),
-      ...(fields.shape ? { shape: fields.shape } : {}),
       ...(fields.avatarId ? { avatarId: fields.avatarId } : {}),
       ...(fields.showReasoning ? { showReasoning: true } : {}),
-      ...(fields.voice ? { voice: fields.voice } : {}),
-      ...(fields.timezone ? { timezone: fields.timezone } : {}),
-      ...(fields.locale && isLanguageTag(fields.locale) ? { locale: fields.locale } : {}),
-      ...(fields.acceptLanguage && isLanguageList(fields.acceptLanguage) ? { acceptLanguage: fields.acceptLanguage } : {}),
       ...(clientId !== undefined ? { clientId } : {}),
     });
   },
 });
+
+/** A new mate's row: who it is and where its owner is, which every way of making one has, and what else this one brings, already checked. */
+export async function insertMate(
+  ctx: MutationCtx,
+  organizationId: Id<"organizations">,
+  ownerId: Id<"users">,
+  who: { name: string; instructions: string; color?: string; shape?: string; voice?: string; timezone?: string; locale?: string; acceptLanguage?: string },
+  more: Partial<Doc<"mates">> = {},
+): Promise<Id<"mates">> {
+  return await ctx.db.insert("mates", {
+    organizationId,
+    ownerId,
+    name: who.name.trim(),
+    instructions: who.instructions.trim(),
+    // A random colour unless one was picked: quick-create picks none.
+    color: who.color || randomMateColor(),
+    ...(who.shape ? { shape: who.shape } : {}),
+    ...(who.voice ? { voice: who.voice } : {}),
+    ...(who.timezone ? { timezone: who.timezone } : {}),
+    ...(who.locale && isLanguageTag(who.locale) ? { locale: who.locale } : {}),
+    ...(who.acceptLanguage && isLanguageList(who.acceptLanguage) ? { acceptLanguage: who.acceptLanguage } : {}),
+    ...more,
+  });
+}
 
 /**
  * Take a mate off the shelf (./playbooks.ts): an ordinary mate with the
@@ -496,7 +524,7 @@ export const createFromPlaybook = mutation({
       .query("mates")
       .withIndex("by_org_owner", (q) => q.eq("organizationId", organizationId).eq("ownerId", user._id))
       .collect();
-    const have = mine.find((mate) => mate.name === playbook.name);
+    const have = mine.find((mate) => mate.name === playbook.name && mate.fromLink === undefined);
     if (have) return have._id;
     return await ctx.db.insert("mates", {
       organizationId,
@@ -604,6 +632,8 @@ export const update = mutation({
     await ctx.db.patch(mateId, {
       ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
       ...(patch.instructions !== undefined ? { instructions: patch.instructions.trim() } : {}),
+      // Other words than the link's are its owner's own. The dialog sends them along unchanged too.
+      ...(owned.mate.jobFromLink && patch.instructions !== undefined && patch.instructions.trim() !== owned.mate.instructions ? { jobFromLink: undefined } : {}),
       ...(model !== undefined ? { model } : {}),
       ...(patch.thinkingLevel !== undefined ? { thinkingLevel: patch.thinkingLevel } : {}),
       ...(patch.approval !== undefined ? { approval: approvalMode(patch.approval) } : {}),
@@ -638,6 +668,24 @@ export async function removeMateRecords(ctx: MutationCtx, mateId: Id<"mates">): 
     .withIndex("by_mate", (q) => q.eq("mateId", mateId))
     .collect();
   for (const routine of routines) await ctx.db.delete(routine._id);
+  // The link it was shared by opens nothing any more; mates others made of it stay theirs.
+  const links = await ctx.db
+    .query("mateLinks")
+    .withIndex("by_mate", (q) => q.eq("mateId", mateId))
+    .collect();
+  for (const link of links) await deleteMateLink(ctx, link);
+  // So do the lessons it came with, which were to be added once it is allowed.
+  const waiting = await ctx.db
+    .query("mateLinkLessons")
+    .withIndex("by_mate", (q) => q.eq("mateId", mateId))
+    .collect();
+  for (const row of waiting) await ctx.db.delete(row._id);
+  // And the copy it prepared to be shared.
+  const copies = await ctx.db
+    .query("mateCopies")
+    .withIndex("by_mate", (q) => q.eq("mateId", mateId))
+    .collect();
+  for (const copy of copies) await ctx.db.delete(copy._id);
   // Its phone number stops ringing and billing with it.
   for (const line of await linesToRelease(ctx, mateId)) {
     await ctx.scheduler.runAfter(0, internal.mates.phoneActions.releaseNow, { numberId: line._id });

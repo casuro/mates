@@ -20,6 +20,7 @@ from ..app_notes import AppNotes
 from ..audio import local_speech
 from ..audio.local_speech import LocalSpeechError, is_local, voice_stays_local
 from ..audio.utterance import clean_transcript, heard_speech, is_stop
+from ..brain import lesson as lessons
 from ..brain.prompt import BACKGROUND_HINT
 from ..commands import PIXELS
 from ..config import split_spec
@@ -554,6 +555,10 @@ class Session:
         # HISTORY_TTL_S. In this session only; never in run logs.
         self._history = []  # (brain clock, mode, request, result, from_user)
         self.guide_history = []  # Guide mode: (question, what was said and shown), oldest first
+        # The lesson of the last `teach` and what was said in it, oldest first:
+        # never told to another lesson or to an ordinary request.
+        self.lesson_key, self.lesson_history = None, []
+        self.lesson_moves = {}  # tasks that were a turn of a lesson -> its `lesson` line, if any
         self.planning = None  # the Brain of the running task, for draw.event feedback
         self.draw_notes = []  # draw.event feedback that arrived between tasks (next task's hints)
         self.guard_refresh = None
@@ -1203,6 +1208,14 @@ class Session:
                 during = d.get("during", False)
                 if not isinstance(during, bool) or (during and (replay or spoken or required)):
                     raise ValueError("invalid during flag")
+                if "teach" in d:
+                    # One turn of a lesson. Anything wrong in it refuses the
+                    # request here: it never runs as an ordinary one.
+                    teach = lessons.read(d["teach"])
+                    if replay or spoken or required or during:
+                        raise ValueError("invalid lesson request")
+                    await self.teach(teach, d.get("text", ""))
+                    return
                 if during:
                     self.said_during(d["text"])
                     return
@@ -1385,8 +1398,10 @@ class Session:
         if t is None:
             raise ValueError("unknown task")
         asks = {"asks": True} if t.id in self.questions else {}
+        move = self.lesson_moves.get(t.id)
         return dict(
             **asks,
+            **({"lesson": move} if move else {}),
             task_id=t.id,
             title=t.title,
             state="stopped" if t.id in self.stopped else self.task_state(t),
@@ -1462,9 +1477,10 @@ class Session:
 
         return get_pointer(self.cfg.pointer, self.cfg)
 
-    def brain(self, provider=None, decider=None, planning=False, model=None):
+    def brain(self, provider=None, decider=None, planning=False, model=None, lesson=None):
         """planning=True: the provider writes the lines (a task), not the owner (`act`).
-        model: a provider object to use instead of building one (instant commands)."""
+        model: a provider object to use instead of building one (instant commands).
+        lesson: a turn of a lesson (brain/lesson.py), which runs as Guide in any mode."""
         cfg = self.cfg
         spec = provider or cfg.provider
         if model is None:
@@ -1477,8 +1493,9 @@ class Session:
         # The sink checks each line against the planner that writes it: the
         # model object when one is given (a routine's NoModel), else the spec.
         sink = WireSink(self, scripted=planning and scripted(spec), provider=model.name if model else spec)
+        sink.lesson = lesson is not None
         sync_held(sink.held, self.state.get("held", []))
-        guide = self.mode == "guide"
+        guide = self.mode == "guide" or lesson is not None
         b = SessionBrain(
             provider=model or get_provider(spec, cfg),
             decider=decision,
@@ -1501,7 +1518,7 @@ class Session:
             ),
             config=BrainConfig(
                 dry_run=self.mode == "dry-run",
-                max_turns=cfg.turns_for(self.mode),
+                max_turns=cfg.turns_for(self.mode) if lesson is None else lessons.MAX_TURNS,
                 max_seconds=cfg.max_seconds,
                 max_tokens=cfg.max_tokens,
                 frames_per_turn=cfg.frames_per_turn,
@@ -1509,10 +1526,11 @@ class Session:
                 coordinate_space=cfg.coordinate_space,
                 language=cfg.stt_language,
                 guide=guide,
+                lesson=lesson,
                 platform=self.platform,
                 app_client=not self.local,
-                background=self.mode == "background",
-                private_drive=self.mode == "drive" and self.capture_mode == "app" and bool(self.target_app),
+                background=self.mode == "background" and lesson is None,
+                private_drive=self.mode == "drive" and lesson is None and self.capture_mode == "app" and bool(self.target_app),
                 # Every app client but Private mode: the frame shows the whole
                 # screen, so a click no table element names asks (UNNAMED_POINT).
                 whole_screen=not self.local and not self.private_capture,
@@ -1522,7 +1540,7 @@ class Session:
                 draw_visible="draw.visible" in self.capabilities and not self.local,
             ),
         )
-        if planning and not self.local and self.mode == "background" and resolve_platform(self.platform) == "macos":
+        if planning and not guide and not self.local and self.mode == "background" and resolve_platform(self.platform) == "macos":
             b.hints.append(BACKGROUND_HINT)
         if planning and self.draw_notes:
             b.hints.extend(self.draw_notes)
@@ -1531,7 +1549,7 @@ class Session:
         # only; the planner sees the app through the screenshot and the
         # element table. drive_consent is not the planner's business either,
         # and the displays are told on every turn (SessionBrain.displays_note).
-        if "say.stream" in self.capabilities and not self.local:
+        if "say.stream" in self.capabilities and not self.local and lesson is None:
             # A client that shows a say line's words as they stream (`say.partial`).
             b.say_stream = sink
         state_hint = {k: v for k, v in self.state.items() if k not in ("ax_focus", "drive_consent", "displays", "shown", "drawings")}
@@ -1547,7 +1565,10 @@ class Session:
             hint = history_hint(earlier)
             b.hints.append(hint)
             b.private_hints.append(hint)  # like the memory: in the prompt, never in the run log
-        if guide and self.guide_history:
+        if lesson is not None:
+            if self.lesson_history:
+                b.hints.append("Earlier in this lesson (oldest first):\n" + "\n".join(self.lesson_history))
+        elif guide and self.guide_history:
             b.hints.append(
                 "Earlier in this conversation (oldest first):\n"
                 + "\n".join(f"- User asked: {q!r}; you answered: {a}" for q, a in self.guide_history[-GUIDE_HISTORY:])
@@ -1597,7 +1618,7 @@ class Session:
             envs = self.cfg.key_envs.get(vendor) or [vendor.upper() + "_API_KEY"]
             raise MissingKey(vendor, envs[0], self.platform)
 
-    def planning_brain(self, provider=None, decider=None, *, replay=False):
+    def planning_brain(self, provider=None, decider=None, *, replay=False, lesson=None):
         """The brain for a planned task, or for a saved routine (`replay`:
         NoModel replays its steps, no planner). A scripted planner (fake:demo
         and friends) replays fixed clicks and keys without looking at the
@@ -1606,9 +1627,38 @@ class Session:
         through here too (public #3124)."""
         spec = provider or self.cfg.provider
         model = NoModel() if replay else None
-        if scripted(spec) and not self.scripted_ok(self.mode, model.name if model else spec):
+        if scripted(spec) and not self.scripted_ok("guide" if lesson else self.mode, model.name if model else spec):
             raise DryRunOnly()
-        return self.brain(provider, decider, planning=True, model=model)
+        return self.brain(provider, decider, planning=True, model=model, lesson=lesson)
+
+    async def teach(self, lesson, said):
+        """One turn of a lesson: a task of its own that only talks and marks.
+        Nothing of `start` applies: its words are never an instant command, a
+        routine or a list, they never wait behind another task, and its task
+        is not one of the user's. `said` is used only when the person spoke."""
+        if not isinstance(said, str) or (lesson.why == "asked" and not said.strip()):
+            raise ValueError("invalid lesson words")
+        self.idle()
+        self.autopilot = False
+        self.validate_mode(self.mode)
+        self.require_key(self.cfg.provider)
+        if lesson.key != self.lesson_key or (lesson.why == "begin" and lesson.at == 0):
+            self.lesson_key, self.lesson_history = lesson.key, []
+        b = self.planning_brain(lesson=lesson)
+        t = self.tasks.add(" ".join(said.split()) if lesson.why == "asked" else "Lesson", activate=True)
+        self.lesson_moves[t.id] = None
+        self.current = t.id
+        self.job = asyncio.create_task(self.plan(b, t))
+
+    def taught(self, b, t, result):
+        """A turn of a lesson ended: its move for the app, and what the next turn is told of it."""
+        lesson, move = b.cfg.lesson, b.lesson_move
+        if result.status == "done" and move != "stay":
+            self.lesson_moves[t.id] = move
+        if shown := "; ".join(b.confirmed)[:400]:
+            why = f"the person said {t.title[:300]!r}" if lesson.why == "asked" else lesson.why
+            self.lesson_history.append(f"- Step {lesson.at + 1}, {why}; you answered: {shown}")
+            del self.lesson_history[:-GUIDE_HISTORY]
 
     async def start(self, text, mode=None, provider=None, decider=None, key=None, user=False, carry=None):
         """user=True only for tasks the user started in the app (typed, spoken,
@@ -1674,6 +1724,8 @@ class Session:
                     remember_typed(intent.text)
                 return self.start_instant(text, intent, mode, decider, user=user)
         self.require_key(provider or self.cfg.provider)
+        if key in self.lesson_moves:
+            raise ValueError("a turn of a lesson is not a task to run again")
         previous = self.mode
         self.mode = mode or self.mode
         try:
@@ -2008,7 +2060,9 @@ class Session:
                     await self.front_after_open_only(b, result)
             if self.list is not None and any(e[0] == t.id for e in self.list[1]):
                 self.ends[t.id] = result.status  # read by list_status
-            if b.cfg.guide:
+            if b.cfg.lesson is not None:
+                self.taught(b, t, result)
+            elif b.cfg.guide:
                 shown = "; ".join(b.confirmed)
                 self.guide_history.append((t.title[:300], shown[:600] or "(nothing)"))
                 del self.guide_history[:-GUIDE_HISTORY]

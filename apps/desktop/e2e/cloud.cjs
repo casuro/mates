@@ -2,12 +2,16 @@
 // (tests/desktop-cloud-server.mjs) inside the app's main process, so nothing real is ever asked or signed in to.
 // `bun run build` first: it makes electron/cloud/clients.cjs, which stands in here for the sources it is made from.
 const fs = require("node:fs");
+const { registerHooks } = require("node:module");
 const path = require("node:path");
 const { pathToFileURL } = require("node:url");
 const settings = require("./cloud-settings.cjs");
 const appManage = require("./cloud-app-manage.cjs");
 const gateway = require("./gateway.cjs");
 const { standInAvatars } = require("./cloud-avatars.cjs");
+
+// The server's file shares a clock with the unit tests, which takes two names from bun's test runner. There is none here, and the clock stays off.
+registerHooks({ resolve: (name, from, next) => (name === "bun:test" ? { url: "data:text/javascript,export const beforeAll = () => {}, afterAll = beforeAll;", shortCircuit: true } : next(name, from)) });
 
 // main.cjs takes createCloud as it loads, before the server below is there: so it is replaced at once, and never falls back on the real one.
 let uses = null;
@@ -27,6 +31,8 @@ async function standInCloud(app) {
   const became = (id, more) => { Object.assign(server.apps[id].app, more); look(); list((l) => l.map((a) => (a._id === id ? { ...a, ...more, updatedAt: Date.now() } : a))); return null; };
   server.became = became;
   server.gateway = gateway.asked;
+  server.lessons = new Map();
+  server.mateLinks = new Map();
   /** The builder saved a version: there is something to publish. */
   server.built = (id) => { server.apps[id].session.headCommit = "c1"; look(); };
   const appCalls = {

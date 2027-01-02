@@ -1,5 +1,5 @@
 import { completeMission } from "../missions/award";
-import { ConvexError, v } from "convex/values";
+import { ConvexError, v, type Infer } from "convex/values";
 import {
   internalAction,
   internalMutation,
@@ -13,6 +13,8 @@ import type { Doc, Id } from "../_generated/dataModel";
 import { savedModel } from "../lib/ai/modelAccess";
 import { requireServerSecret } from "../lib/serverSecret";
 import { DEFAULT_APPROVAL } from "./defaults";
+import { WEEK, mateSchedule, type DaysOn } from "./schedule";
+import { isLocked, requireAllowed } from "./locked";
 import { isActiveMember, ownedMate } from "./index";
 
 // Routines: scheduled instructions for a mate (schema: mateRoutines). The mate
@@ -21,18 +23,8 @@ import { isActiveMember, ownedMate } from "./index";
 // fires the due ones by delivering a `routine.due` signal to the mate's Flue
 // conversation, which the agent works through and reports on in chat.
 
-const schedule = v.union(
-  v.object({ kind: v.literal("interval"), minutes: v.number() }),
-  v.object({
-    kind: v.literal("daily"),
-    hour: v.number(),
-    minute: v.number(),
-    timezone: v.string(),
-  })
-);
-type Schedule =
-  | { kind: "interval"; minutes: number }
-  | { kind: "daily"; hour: number; minute: number; timezone: string };
+const schedule = mateSchedule;
+export type Schedule = Infer<typeof mateSchedule>;
 
 const MIN_INTERVAL_MINUTES = 5;
 const MAX_DISPATCH_ATTEMPTS = 3;
@@ -95,13 +87,17 @@ function wallToInstant(
   return instant;
 }
 
+/** Whether a daily schedule runs on this day of the week, Sunday being 0. */
+const isOn = (on: DaysOn | undefined, day: number) => on === undefined || (on === "weekday" ? day >= 1 && day <= 5 : WEEK.indexOf(on) === day);
+
 /** The first firing strictly after `from`. */
 export function nextRunAfter(s: Schedule, from: number): number {
   if (s.kind === "interval") return from + s.minutes * 60_000;
   const today = localParts(from, s.timezone);
-  for (let dayOffset = 0; dayOffset <= 2; dayOffset++) {
+  for (let dayOffset = 0; dayOffset <= 8; dayOffset++) {
     // Date.UTC normalizes day overflow (Jan 32 -> Feb 1).
     const d = new Date(Date.UTC(today.year, today.month - 1, today.day + dayOffset));
+    if (!isOn(s.on, d.getUTCDay())) continue;
     const instant = wallToInstant(
       {
         year: d.getUTCFullYear(),
@@ -114,7 +110,7 @@ export function nextRunAfter(s: Schedule, from: number): number {
     );
     if (instant > from) return instant;
   }
-  // Unreachable: within three days there is always a next wall-clock time.
+  // Unreachable: within nine days there is always a next wall-clock time.
   return from + 24 * 60 * 60_000;
 }
 
@@ -140,6 +136,7 @@ export const setStatus = mutation({
     if (!routine) throw new ConvexError("Routine not found");
     const owned = await ownedMate(ctx, routine.mateId);
     if (!owned) throw new ConvexError("Not authorized");
+    if (status === "active") requireAllowed(owned.mate);
     await ctx.db.patch(routineId, {
       status,
       // Resuming schedules from now rather than firing a backlog.
@@ -174,6 +171,7 @@ export const createForAgent = mutation({
     const mate = await ctx.db.get(mateId);
     if (!mate) throw new ConvexError("Mate not found");
     if (!(await isActiveMember(ctx, mate.organizationId, mate.ownerId))) throw new ConvexError("This mate's owner is no longer in the organization");
+    requireAllowed(mate);
     validateSchedule(schedule);
     if (!title.trim() || !prompt.trim()) throw new ConvexError("A routine needs a title and a prompt");
     const now = Date.now();
@@ -357,6 +355,7 @@ export const tick = internalAction({
                 routineId: claimed.routine._id,
                 title: claimed.routine.title,
                 prompt: claimed.routine.prompt,
+                ...(claimed.routine.fromLink ? { fromLink: true } : {}),
               }),
               initialData: seed,
             }),
@@ -413,7 +412,8 @@ export const seedForRoutine = internalQuery({
       approval: mate.approval ?? DEFAULT_APPROVAL,
       timezone: mate.timezone ?? "UTC",
       owner: { name: ownerName || owner?.email || "the owner", email: owner?.email ?? "" },
-      workspace: { key: `${mate.organizationId}:${mate.ownerId}`, sandboxId: workspace?.sandboxId ?? null },
+      ...(mate.jobFromLink ? { fromLink: true } : {}),
+      ...(isLocked(mate) ? { locked: true, workspace: null } : { workspace: { key: `${mate.organizationId}:${mate.ownerId}`, sandboxId: workspace?.sandboxId ?? null } }),
     };
   },
 });

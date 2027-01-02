@@ -52,7 +52,7 @@ def harmless(verb: str, args: dict, held) -> bool:
 # Where the next words appear: nothing on the Mac changes.
 POINTS = frozenset({"point_at", "el_point"})
 # Lines that do nothing to the Mac: they talk, look, or keep the job's own notes.
-TALK_VERBS = POINTS | frozenset({"say", "answer", "el_answer", "note", "task", "done", "wait", "look", "inspect"})
+TALK_VERBS = POINTS | frozenset({"say", "answer", "el_answer", "note", "task", "done", "wait", "look", "inspect", "lesson"})
 _OPENING = (
     r"^\W*(?:(?:hey|hi|hello|ok|okay|so|now|then|just|please|pls|wingmate|mates|go ahead and|let'?s"
     r"|(?:can|could|would|will) you|i (?:want|need) (?:you )?to|i'?d like (?:you )?to)\b\W*)*"

@@ -33,6 +33,11 @@ export const MATE_TOOL_LABELS = {
   build_app: { running: "Starting the app", done: "Started the app" },
   change_app: { running: "Working on the app", done: "Changed the app" },
   manage_app: { running: "Updating the app", done: "Updated the app" },
+  lesson_list: { running: "Looking at your lessons", done: "Looked at your lessons" },
+  lesson_read: { running: "Reading a lesson", done: "Read a lesson" },
+  lesson_write: { running: "Writing a lesson", done: "Wrote a lesson" },
+  share_copy_read: { running: "Looking at its copy to share", done: "Looked at its copy to share" },
+  share_copy_write: { running: "Preparing a copy to share", done: "Prepared a copy to share" },
 } as const satisfies Record<string, { running: string; done: string }>;
 
 export type MateTool = keyof typeof MATE_TOOL_LABELS;
@@ -63,6 +68,7 @@ export function mateToolDetail(toolName: string, args: Record<string, unknown>):
       return typeof args.seconds === "number" ? `${args.seconds}s` : "";
     case "schedule_routine":
     case "cancel_routine":
+    case "lesson_write":
       return typeof args.title === "string" ? glimpse(args.title, 44) : "";
     case "build_app":
       return typeof args.name === "string" ? glimpse(args.name, 44) : "";

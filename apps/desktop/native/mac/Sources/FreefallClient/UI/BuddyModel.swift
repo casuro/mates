@@ -159,12 +159,21 @@ public final class BuddyModel: ObservableObject {
         }
     }
 
+    /// A lesson: what it said and where it points stay between its turns too.
+    public var stays = false
+
     /// The job is over, and what it said is still being read: the pointer goes when the bubble does.
     @Published public private(set) var leaving = false
 
     public func leave() {
         guard onlyActs else { return }
         withdrawPartialSay()
+        if stays, visible, bubble != nil || pointed != nil {  // on its way to what it marks it goes on
+            if !leaving { leaving = true }
+            previewing = false
+            rawLevel = 0
+            return
+        }
         leaving = visible && bubble != nil
         flight = nil
         tracePath = nil
@@ -177,7 +186,8 @@ public final class BuddyModel: ObservableObject {
     /// How much of the pointer is seen. It makes room for its words, and is back when it goes somewhere.
     @Published public private(set) var wing = 1.0
     private var wingAim: Double {
-        guard onlyActs, bubble != nil else { return 1 }
+        guard onlyActs, let bubble else { return 1 }
+        if stays, let pointed, pointed != bubble.at { return 1 }
         return !leaving && (flight != nil || tracePath != nil) ? 1 : 0
     }
 
@@ -187,14 +197,19 @@ public final class BuddyModel: ObservableObject {
     /// Esc: what it said goes at once, and the pointer too when only that kept it here.
     public func hush() {
         bubble = nil
+        if stays { pointed = nil }
         if leaving { leave() }
     }
+
+    /// It points at nothing any more.
+    public func unpoint() { if pointed != nil { pointed = nil } }
 
     /// Beside the person's pointer, on the same screen. Where it is already, it stays.
     /// What it said stays too: it can be only listening again.
     public func come(beside p: CGPoint = Displays.pointer, screen: CGRect? = nil) {
         guard onlyActs, !visible || leaving else { return }
         leaving = false
+        if stays, visible, pointed != nil { return }
         pose.tip = Self.beside(p, screen: screen)
         pointed = nil
         velocity = .zero

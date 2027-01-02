@@ -1,6 +1,7 @@
 import { ConvexError, v } from "convex/values";
 import { makeFunctionReference } from "convex/server";
 import { internalAction, internalMutation, internalQuery, mutation, query, type MutationCtx, type QueryCtx } from "../_generated/server";
+import { isLocked, requireAllowed } from "./locked";
 
 /**
  * The longest a call may run (apps/agents/flue/src/phone/agent.ts MAX_CALL_MS)
@@ -262,6 +263,7 @@ export const enableContext = internalQuery({
   handler: async (ctx, { mateId }) => {
     const owned = await ownedMate(ctx, mateId);
     if (!owned) return null;
+    requireAllowed(owned.mate);
     const org = await ctx.db.get(owned.mate.organizationId);
     if (!org) return null;
     const current = await lineOf(ctx, mateId);
@@ -324,6 +326,7 @@ export const reserve = internalMutation({
   handler: async (ctx, { mateId, ownerId, phoneNumber, agreedBy, terms }) => {
     const mate = await ctx.db.get(mateId);
     if (!mate || mate.ownerId !== ownerId) throw new ConvexError("Not authorized");
+    requireAllowed(mate);
     if (await lineOf(ctx, mateId)) throw new ConvexError("This mate already has a phone number");
     if (await lineByNumber(ctx, phoneNumber)) throw new ConvexError("That number is taken; pick another");
     const now = Date.now();
@@ -471,6 +474,7 @@ export async function phoneLineFor(
   ctx: QueryCtx | MutationCtx,
   mate: Doc<"mates">,
 ): Promise<{ number: string; ownerNumber: string | null } | null> {
+  if (isLocked(mate)) return null;
   const line = await lineOf(ctx, mate._id);
   if (!line || line.status === "provisioning") return null;
   return { number: line.phoneNumber, ownerNumber: line.ownerCallerNumber ?? null };
@@ -751,6 +755,8 @@ export const resolveForAgent = query({
       route: routeOf(line),
       mateName: mate.name,
       instructions: mate.instructions,
+      // Somebody else wrote them (schema mates.jobFromLink).
+      fromLink: mate.jobFromLink === true,
       voice: voiceOf(mate.voice),
       timezone: mate.timezone ?? null,
       ownerName: [owner?.firstName, owner?.lastName].filter(Boolean).join(" ").trim() || "the owner",

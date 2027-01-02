@@ -81,6 +81,7 @@ function createMacBar({ BrowserWindow, screen, ipcMain, calls }) {
   handle("bar.state", seen);
   handle("bar.stop", () => calls().stop());
   handle("bar.allow", (what) => calls().allow(what));
+  handle("bar.move", (to) => calls().move(to));
   handle("bar.answer", (yes) => calls().answer(yes));
   handle("bar.size", (width, height) => { if ([width, height].every((n) => Number.isFinite(n) && n >= 0)) size = { width, height }; });
 

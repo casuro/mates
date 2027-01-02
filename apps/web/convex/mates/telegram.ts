@@ -8,6 +8,7 @@ import { MODEL_CATALOG, hasCapabilities, isRouter } from "../lib/ai/catalog";
 import { savedModel } from "../lib/ai/modelAccess";
 import { walletStanding } from "../billing/credits";
 import { PRODUCT_NAME } from "../lib/product";
+import { isLocked } from "./locked";
 
 // Telegram linking. A chat belongs to a person, not to one of their mates:
 // they link once, and a row of buttons under the keyboard says which mate is
@@ -69,7 +70,7 @@ async function matesOf(
       q.eq("organizationId", organizationId).eq("ownerId", ownerId),
     )
     .collect();
-  return mates.sort(
+  return mates.filter((mate) => !isLocked(mate)).sort(
     (a, b) => (b.lastMessageAt ?? b._creationTime) - (a.lastMessageAt ?? a._creationTime),
   );
 }
@@ -290,6 +291,7 @@ export async function telegramChatFor(
   ctx: QueryCtx | MutationCtx,
   mate: Doc<"mates">,
 ): Promise<{ chatId: number } | null> {
+  if (isLocked(mate)) return null;
   const chat = await ctx.db
     .query("mateTelegramChats")
     .withIndex("by_owner", (q) =>

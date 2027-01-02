@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { GearSix, Gift, House, SquaresFour, UserPlus } from "@phosphor-icons/react/ssr";
+import { Books, GearSix, Gift, House, UserPlus } from "@phosphor-icons/react/ssr";
 import { TeamSwitcher } from "@/components/sidebar/team-switcher";
 import { ProfileMenu } from "@/components/sidebar/profile-menu";
 import {
@@ -33,21 +33,20 @@ import { useIsAdmin } from "@/hooks/use-is-admin";
 import { SETTINGS_HOME } from "@/lib/settings-pages";
 import { MatesSidebarPanel } from "@/components/mates/mates-sidebar-panel";
 import { useAccount } from "@/components/account-provider";
-import { useAppsEnabled } from "@/components/apps/apps-gate";
-import { AppsSidebarPanel } from "@/components/apps/apps-sidebar-panel";
+import { LibrarySidebarPanel } from "@/components/library/library-sidebar-panel";
 import { useCloseSheetOnPick } from "@/components/sidebar/use-close-sheet-on-pick";
 
 type NavIcon = React.ComponentType<{ className?: string; weight?: "light" | "fill" }>;
 
 type Section =
   | "mates"
-  | "apps"
+  | "library"
   | "settings"
   | "support";
 
 function getSectionFromPathname(pathname: string): Section {
   if (pathname.startsWith("/mates")) return "mates";
-  if (pathname === "/apps" || pathname.startsWith("/apps/")) return "apps";
+  if (/^\/(library|apps)(\/|$)/.test(pathname)) return "library";
   if (pathname.startsWith("/settings")) return "settings";
   return "mates"; // default, and where "/" lands
 }
@@ -60,8 +59,8 @@ const NAV_ITEMS: {
 }[] = [
   // Home is the Mates page: your mates, and the prompt that asks one.
   { section: "mates", title: "Home", icon: House, url: "/" },
-  // Apps, beside Mates, only where the flag is on.
-  { section: "apps", title: "Apps", icon: SquaresFour, url: "/apps" },
+  // The Library, beside Mates: lessons, and apps where the flag is on.
+  { section: "library", title: "Library", icon: Books, url: "/library" },
 ];
 
 export function AppSidebar(props: React.ComponentProps<typeof Sidebar>) {
@@ -151,10 +150,6 @@ function OrganizationSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
   const { accountId } = useAccount();
   const { isAdmin } = useIsAdmin();
   const [inviting, setInviting] = React.useState(false);
-  const appsEnabled = useAppsEnabled();
-  const navItems = NAV_ITEMS.filter(
-    (item) => item.section !== "apps" || appsEnabled === true,
-  );
   const activeSection = getSectionFromPathname(pathname);
   useCloseSheetOnPick(activeSection);
   const handleNavClick = (item: (typeof NAV_ITEMS)[number]) => {
@@ -183,7 +178,7 @@ function OrganizationSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
             <SidebarGroupContent>
               <SidebarMenu className="gap-1.5">
                 {/* Main nav items */}
-                {navItems.map((item) => (
+                {NAV_ITEMS.map((item) => (
                   <SidebarNavButton
                     key={item.section}
                     title={item.title}
@@ -233,12 +228,11 @@ function OrganizationSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
 
       {/* ===== SECOND SIDEBAR: Detail panel ===== */}
       <Sidebar collapsible="none" className="min-w-0 flex-1">
-        {/* The Mates panel draws its own header, with its "+". */}
-        {activeSection !== "mates" && (
+        {/* The Mates panel and the Library draw their own header, with its "+". */}
+        {activeSection === "settings" && (
           <SidebarHeader className="h-12 shrink-0 justify-center px-3.5 py-0">
             <div className="font-display text-[19px] leading-none font-medium tracking-[-0.01em] text-foreground">
-              {activeSection === "apps" && "Apps"}
-              {activeSection === "settings" && "Settings"}
+              Settings
             </div>
           </SidebarHeader>
         )}
@@ -247,8 +241,8 @@ function OrganizationSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
           {/* Settings: its pages in their groups */}
           {activeSection === "settings" && <SettingsNav />}
 
-          {/* Apps: the workspace's apps */}
-          {activeSection === "apps" && appsEnabled && <AppsSidebarPanel />}
+          {/* The Library: apps and lessons */}
+          {activeSection === "library" && <LibrarySidebarPanel />}
 
           {/* Mates: make one, and the list of yours */}
           {activeSection === "mates" && <MatesSidebarPanel />}
@@ -256,7 +250,7 @@ function OrganizationSidebar({ ...props }: React.ComponentProps<typeof Sidebar>)
           {/* What a person can still earn, on every page. Home pins
               something to the foot of its panel and places the card above
               it itself; the rest end with it. */}
-          {(activeSection === "settings" || activeSection === "apps") && (
+          {(activeSection === "settings" || activeSection === "library") && (
             <SidebarMissions className="mt-auto" />
           )}
         </SidebarContent>

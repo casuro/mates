@@ -17,6 +17,8 @@
 //   speaker  () => who is signed in to Mates Cloud, or null: what is said here is kept with it, since only its own person's is ever copied there
 //   tell     (mateId, what, signal) => the words a mate is told of what it does not know (summaries.cjs)
 //   boards   () => whether it has the tools of the project boards (board-tools.cjs)
+//   lessons  () => whether it has the tools of the lessons (lesson-tools.cjs)
+//   share    (id) => whether this one has those of its copy to share (share-tools.cjs)
 //   apps     () => app-tools.cjs, or null: what came of the apps it had built is told with its next turn, which that does not start
 //   phone    () => phone-tools.cjs, or null: its number, and what came of its calls, told in the same way
 //   locale   how its owner writes a time; left out, the 24 hour clock
@@ -40,7 +42,7 @@ const AS_SAVED = { fit: (_agent, mate) => mate, turn: async () => ({}) };
 
 const line = (text, max) => String(text || "").replace(/\s+/g, " ").trim().slice(0, max);
 
-function createEngine({ store, agents, door, browser, models = AS_SAVED, now = Date.now, notify = () => {}, on = {}, elsewhere = async () => null, tell = async (_id, what) => handover(what), speaker = () => null, boards = () => false, apps = () => null, phone = () => null, locale }) {
+function createEngine({ store, agents, door, browser, models = AS_SAVED, now = Date.now, notify = () => {}, on = {}, elsewhere = async () => null, tell = async (_id, what) => handover(what), speaker = () => null, boards = () => false, lessons = () => false, share = () => false, apps = () => null, phone = () => null, locale }) {
   const mates = new Map(); // id -> { queue: [], turn, doing, leaving }
   const needs = new Map(); // need id -> { need, settle(reply) }
   let timer = null, closing = false;
@@ -161,7 +163,7 @@ function createEngine({ store, agents, door, browser, models = AS_SAVED, now = D
     return new Promise((resolve) => {
       turn.child = agents[mate.agent].run({
         cwd: store.files(id),
-        system: systemPrompt({ mate, notes: store.notes(id), routines: store.routines(id), boards: boards(), apps: Boolean(apps()?.here()), phone: phone()?.of(id), now: now() }),
+        system: systemPrompt({ mate, notes: store.notes(id), routines: store.routines(id), boards: boards(), apps: Boolean(apps()?.here()), lessons: lessons(), share: share(id), phone: phone()?.of(id), now: now() }),
         prompt: before + stamp(now()) + asked,
         session,
         on: runsOn,
@@ -209,10 +211,10 @@ function createEngine({ store, agents, door, browser, models = AS_SAVED, now = D
   }
 
   /** Something the mate is doing: a line in the chat, and a shorter phrase beside its name. */
-  function step(id, { text, doing, app }) {
+  function step(id, { text, doing, app, share: copy }) {
     const m = mates.get(id);
     if (!m?.turn || m.turn.stopped) return;
-    if (text) add(id, "step", line(text, 300), app ? { app } : {});
+    if (text) add(id, "step", line(text, 300), { ...(app ? { app } : {}), ...(copy ? { share: true } : {}) });
     m.doing = doing || "Working";
     changed();
   }
@@ -462,6 +464,7 @@ function createEngine({ store, agents, door, browser, models = AS_SAVED, now = D
       const next = {};
       if (patch.name !== undefined) next.name = line(patch.name, 40) || store.mate(id).name;
       if (patch.job !== undefined) next.job = String(patch.job).trim().slice(0, 4000);
+      if (patch.linkJob !== undefined) next.linkJob = String(patch.linkJob).trim().slice(0, 4000); // the job as a stranger wrote it (pairs.cjs)
       if (patch.face !== undefined) next.face = String(patch.face);
       // Another animal is chosen in place of its own avatar, as on the server.
       if (patch.avatar !== undefined || (next.face !== undefined && next.face !== store.mate(id).face)) next.avatar = avatarId(patch.avatar);

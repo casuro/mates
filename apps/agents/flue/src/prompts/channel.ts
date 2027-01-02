@@ -1,5 +1,6 @@
 import { CATCH_UP_SIGNAL, NOTIFY_SIGNAL, REPORT_SIGNAL } from "../mate-channel";
 import { PRODUCT_NAME } from "../instance";
+import { jobSection } from "./job";
 import { mentionCost } from "./spending";
 
 /** The instructions of a channel conversation: who it acts for, and that the room is not its owner. */
@@ -7,6 +8,8 @@ export function channelPrompt(p: {
   name: string;
   owner: string;
   instructions: string;
+  /** Somebody else wrote those (./job.ts). */
+  fromLink?: boolean;
   reportsBack: boolean;
   /** The channel is the owner's own (them and their mates alone), so their plugins are here too. */
   ownersOnly?: boolean;
@@ -21,7 +24,7 @@ The only way to say anything here is post_to_channel. There is no private reply:
 
 ## Who you are
 
-${p.instructions.trim() || "A capable, discreet assistant."}
+${jobSection(p, "A capable, discreet assistant.")}
 
 ## This channel
 

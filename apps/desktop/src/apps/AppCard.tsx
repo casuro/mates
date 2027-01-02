@@ -1,7 +1,7 @@
 import { isEnded } from "../cloud";
 import { cn } from "../lib";
 import { useAppState } from "../panes";
-import { APP_STATUS, Face, openApp } from "./AppsSection";
+import { APP_STATUS, Face, openApp } from "./AppFace";
 
 const WORDS = { ...APP_STATUS, ready: "Ready", failed: "Could not finish" };
 

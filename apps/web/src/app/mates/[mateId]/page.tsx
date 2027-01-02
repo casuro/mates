@@ -22,11 +22,13 @@ import { SidebarTrigger } from "@/components/ui/sidebar";
 import { NotificationBell } from "@/components/ui/notification-bell";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip";
+import { AllowMate } from "@/components/mates/allow-mate";
 import { MateAvatar } from "@/components/mates/mate-avatar";
 import { avatarOf } from "@/lib/own-avatar";
 import { MateChatPanel } from "@/components/mates/mate-chat-panel";
 import { MateDialog } from "@/components/mates/mate-dialog";
 import { MateWorkspace } from "@/components/mates/mate-workspace";
+import { ShareMate } from "@/components/mates/share-mate";
 import { workspaceTab } from "@/components/mates/workspace-tabs";
 import { useAccount } from "@/components/account-provider";
 
@@ -205,6 +207,7 @@ function MatePage() {
           )}
         </div>
         <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          {mate && <ShareMate key={mate._id} mateId={mate._id} name={mate.name} />}
           <NotificationBell />
         </div>
       </header>
@@ -248,6 +251,7 @@ function MatePage() {
         <section
           className="order-2 flex min-h-0 min-w-0 flex-1 flex-col md:order-1"
         >
+          {mate?.locked && <AllowMate mateId={mate._id} name={mate.name} shape={mate.shape} avatar={avatarOf(mate)} />}
           {mate ? (
             // Keyed by mate: moving from one mate to another keeps this page
             // mounted, and each conversation should open fresh, greeting

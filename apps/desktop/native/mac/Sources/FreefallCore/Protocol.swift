@@ -425,12 +425,39 @@ public struct InputTextAppend: Codable, Equatable, Sendable {
     public var autopilot: Bool? = nil
     /// Mates: heard while a task runs. The AI decides what comes of it (`input.text.during`).
     public var during: Bool? = nil
-    public init(text: String, replay: Bool? = nil, spoken: Bool? = nil, autopilot: Bool? = nil, during: Bool? = nil) {
+    /// Mates: this is a turn of a lesson. It shows and tells, and never acts.
+    public var teach: Teach? = nil
+    public init(text: String, replay: Bool? = nil, spoken: Bool? = nil, autopilot: Bool? = nil, during: Bool? = nil, teach: Teach? = nil) {
         self.text = text
+        self.teach = teach
         self.during = during
         self.autopilot = autopilot
         self.replay = replay
         self.spoken = spoken
+    }
+}
+
+/// Mates: a lesson and where it is. Its words can be another person's: they are only handed on, never followed here.
+public struct Teach: Codable, Equatable, Sendable {
+    public struct Step: Codable, Equatable, Sendable {
+        public var `do`: String
+        public var notes: String
+    }
+    /// `wait` is between Mates and the helper only: it becomes `asked` or `acted`.
+    public enum Why: String, Codable, Sendable { case begin, wait, asked, acted }
+    public var title: String
+    public var about: String
+    public var steps: [Step]
+    public var at: Int
+    public var why: Why
+
+    /// As Mates gives it; nil when something in it is missing.
+    public init?(_ line: [String: Any]) {
+        guard let steps = line["steps"] as? [[String: Any]], let at = line["at"] as? Int, steps.indices.contains(at),
+              let why = (line["why"] as? String).flatMap(Why.init), why == .begin || why == .wait else { return nil }
+        let all = steps.compactMap { s in (s["do"] as? String).map { Step(do: $0, notes: s["notes"] as? String ?? "") } }
+        guard all.count == steps.count else { return nil }
+        (title, about, self.steps, self.at, self.why) = (line["title"] as? String ?? "", line["about"] as? String ?? "", all, at, why)
     }
 }
 
@@ -802,6 +829,8 @@ public struct TaskUpdated: Codable, Equatable, Sendable {
     public var origin: String?
     /// Its last words are a question to the person.
     public var asks: Bool? = nil
+    /// A turn of a lesson: where to go from this step. nil: stay.
+    public var lesson: String? = nil
     public init(taskID: String, state: String, title: String, notes: [String]? = nil, origin: String? = nil) {
         self.task_id = taskID
         self.state = state
@@ -822,6 +851,7 @@ public struct TaskUpdated: Codable, Equatable, Sendable {
         }
         state = try c.decode(String.self, forKey: .state)
         asks = try? c.decode(Bool.self, forKey: .asks)
+        lesson = try? c.decode(String.self, forKey: .lesson)
         title = (try? c.decode(String.self, forKey: .title)) ?? ""
         if let list = try? c.decode([String].self, forKey: .notes) {
             notes = list

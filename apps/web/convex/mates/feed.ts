@@ -9,6 +9,7 @@ import { walletStanding } from "../billing/credits";
 import { scheduleWake } from "./channelWake";
 import { isActiveMember } from "./index";
 import { receivingMate } from "./requests";
+import { isLocked } from "./locked";
 import { PRODUCT_NAME } from "../lib/product";
 
 // The feed: a post
@@ -83,8 +84,9 @@ async function summaryOf(ctx: Ctx, organizationId: Id<"organizations">, userId: 
   const mates = await ctx.db
     .query("mates")
     .withIndex("by_org_owner", (q) => q.eq("organizationId", organizationId).eq("ownerId", userId))
-    .take(5);
-  const roles = mates.map((m) => `${m.name}: ${m.instructions.replace(/\s+/g, " ").slice(0, 120)}`).join("; ");
+    .collect();
+  // One that is locked says what a stranger wrote.
+  const roles = mates.filter((m) => !isLocked(m)).slice(0, 5).map((m) => `${m.name}: ${m.instructions.replace(/\s+/g, " ").slice(0, 120)}`).join("; ");
   return { summary: roles ? `Nothing stated. Their mates are for: ${roles}` : "Nothing stated.", stated: false };
 }
 

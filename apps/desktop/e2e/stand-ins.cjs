@@ -21,7 +21,7 @@ if (process.env.E2E_REAL !== "1") {
   require("../electron/local-apps/kit.cjs").createKit = () => { const kit = tools.standInKit({ had: () => fs.existsSync(had), slow: 1200 }); kit.on(({ is }) => { if (is === "ready") fs.writeFileSync(had, ""); }); return kit; };
   require("../electron/local-apps/project.cjs").createProjects = (o) => tools.standInProjects(o);
 }
-const { app, BrowserWindow, dialog, globalShortcut, Menu, safeStorage, shell } = require("electron");
+const { app, BrowserWindow, clipboard, dialog, globalShortcut, Menu, safeStorage, shell } = require("electron");
 // Electron would put an alert on the person's screen and wait there.
 for (const what of ["uncaughtException", "unhandledRejection"]) process.on(what, (e) => { console.error(e); process.exit(1); });
 // Shown as far as the app knows, and to nobody else: see-through, far off the screen, never with the keyboard.
@@ -48,6 +48,7 @@ if (process.env.E2E_REAL !== "1") {
 // Kept for the test to read instead of put on the person's screen, or opened in their browser.
 global.e2eLinks = [];
 shell.openExternal = async (url) => { global.e2eLinks.push(url); };
+clipboard.writeText = (text) => { global.e2eCopied = text; }; // the clipboard is the person's
 // Kept too: a key of the whole Mac is the person's own.
 global.e2eShortcuts = new Map();
 globalShortcut.register = (keys, press) => { if (global.e2eTaken) return false; global.e2eShortcuts.set(keys, press); return true; };

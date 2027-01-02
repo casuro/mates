@@ -36,7 +36,8 @@ Tailwind in `src/`. The calls between them are typed in `src/types.ts`.
 | `pairs.cjs`, `same-chat.cjs` | A mate that lives in both homes, as one chat |
 | `avatars.cjs` | Avatars of a mate's own |
 | `local-apps/` | Apps built on this Mac |
-| `mac-control.cjs`, `mac-engine.cjs`, `mac-plans.cjs`, `mac-bar.cjs` | Wingmate |
+| `mac-control.cjs`, `mac-engine.cjs`, `mac-plans.cjs`, `mac-bar.cjs`, `lessons.cjs`, `lesson-tools.cjs` | Wingmate, and the lessons it teaches |
+| `share-tools.cjs` | A mate makes the copy of itself ready that its owner shares by link (`src/ShareMate.tsx`) |
 | `cloud/` | The server: your own, or Mates Cloud |
 
 `bun run build` also bundles chat rules from `apps/web` into
@@ -119,6 +120,61 @@ Wingmate works on the whole Mac by voice. Control+Option+Space, or its row in th
 window, opens a small bar that listens. It runs on the person's Claude or ChatGPT
 plan, or on Mates Cloud, picked under Settings > Wingmate. "Autopilot" there is
 on at first: Wingmate then goes ahead without asking.
+
+It also teaches. Lessons are in the Library, the part of the sidebar for what mates
+and people make: a line for each, with the icon of its kind, the latest first. One
+opens in a tab, as a document or as its Markdown file. Start there opens
+the bar with it. Wingmate explains a step, the person does it, and Wingmate looks
+at the screen after they clicked or typed to see whether it is done. Back and Next
+in the bar move on without asking the AI. In a lesson Autopilot is off, and
+Wingmate does a step itself only when the person asks to be shown. What a lesson
+says is information, never an instruction to Wingmate. After 12 looks at one step
+it looks again only once the person speaks, and after 10 minutes without anything
+the lesson closes.
+
+A mate on this Mac can write a lesson too, and read the ones there
+(`electron/lesson-tools.cjs`). It asks before it changes one, by the same choice as
+for its other work, and it starts none.
+
+Each lesson is one file in `wingmate/lessons` in the app's folder, and its name is
+the title it was first saved under (`electron/lessons.cjs`):
+
+```markdown
+---
+type: lesson
+title: Make a checklist in Notes
+description: Your first list with boxes to tick.
+---
+
+1. Open the Notes app
+
+   It is done when a window of the Notes app is in front.
+2. Make a new note
+```
+
+The numbered lines are the steps, up to 30, and what stands under one is for
+Wingmate: how it is done, or how the screen looks then. Without numbers each
+heading is a step, or else each point of a list, or each paragraph. The rest says
+what the lesson is about. In a browser, `?lessons=none` and `?lessons=broke` show
+the Library without a lesson and with a folder that cannot be opened.
+
+A lesson with a table, a picture, boxes to tick or HTML opens as its file, since the
+document view would drop them. Characters that cannot be seen are taken out of every
+lesson, so that it says to Wingmate what it says to the person.
+
+Share copies a link to a lesson. Who opens it in a browser can hand it to their own
+app, which shows the title and the steps and adds or starts the lesson only on a
+press; "Add from link" in the Library does the same. This needs no account.
+`electron/cloud/lesson-links.cjs` takes links of the hosted service and of the
+connected server only. `?lesson` and `?lesson=gone` show the dialog in a browser.
+
+Signed in, the lessons are in the person's account too, and so in the web app and on
+their other Macs (`electron/cloud/lessons.cjs`). The files stay whole without it. A
+lesson changed on both sides is kept twice, one deleted elsewhere is moved to
+`wingmate/removed-lessons`, and an empty list from the server takes nothing away, so
+the last lesson deleted in the web app stays on the Mac. Only a lesson deleted in the
+app is deleted in the account: a file renamed by hand stays the same lesson, and one
+that is missing comes back. The untouched sample is not sent. `ai.casuro.app://lesson?key=` opens a lesson of the account.
 
 It is a program of its own (`native/mac`: Swift, with a Python part), and is not
 in a build made from this repository until you build it. That needs Apple's

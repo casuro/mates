@@ -7,12 +7,17 @@ function humanize(name) {
   return words ? words[0].toUpperCase() + words.slice(1) : "Working";
 }
 
-/** The projects and the agents outside Casuro: the web has no words for these. [at it, done, what it was about] */
+/** The projects, the agents outside Casuro and the lessons: those that can be turned down with a sentence. [at it, done, what it was about] */
 const BOARD = {
   project_list: ["Looking at your projects", "Looked at your projects"],
   board_list: ["Looking at the board", "Looked at the board", (a) => a.project],
   board_add_card: ["Adding a card", "Added a card", (a) => a.title],
   board_update_card: ["Updating a card", "Updated a card"],
+  lesson_list: ["Looking at your lessons", "Looked at your lessons"],
+  lesson_read: ["Reading a lesson", "Read a lesson"],
+  lesson_write: ["Writing a lesson", "Wrote a lesson", (a) => a.title],
+  share_copy_read: ["Looking at its copy to share", "Looked at its copy to share"],
+  share_copy_write: ["Preparing a copy to share", "Prepared a copy to share"],
   ask_outside_agent: ["Asking", "Asked", (a) => a.agent],
 };
 const record = (v) => { if (typeof v === "string") try { v = JSON.parse(v); } catch { return null; } return v && typeof v === "object" && !Array.isArray(v) ? v : null; };
@@ -26,9 +31,10 @@ function askOf(part) {
 /** Every such approval in these messages, in order. */
 const asksIn = (messages) => [...new Set(messages.flatMap((m) => (m.role === "assistant" ? m.parts.flatMap((p) => askOf(p) ?? []) : [])))];
 
+/** It failed, or was turned down with a sentence. */
+const refused = (part) => { const said = answerOf(part.result); return part.isError || (typeof said === "string" && /^Not (done|asked):/.test(said)); };
 function boardStep([running, done, about = () => ""], part) {
-  const what = about(part.args || {}), detail = typeof what === "string" ? what.replace(/\s+/g, " ").trim() : "", said = answerOf(part.result);
-  const no = part.isError || (typeof said === "string" && /^Not (done|asked):/.test(said));
+  const what = about(part.args || {}), detail = typeof what === "string" ? what.replace(/\s+/g, " ").trim() : "", no = refused(part);
   const words = part.result === undefined ? running : done;
   return `${words}${detail ? (words.includes(" ") ? `: ${detail}` : ` ${detail}`) : words.includes(" ") ? "" : " an agent"}${no ? " (failed)" : ""}`;
 }
@@ -45,7 +51,7 @@ function stepText(rules, part) {
 /**
  * `tidy` leaves out of the messages what is not said here, `leadKey` names who answers and `step` puts one of its steps into words. `aliases`: a message's submission -> the id it was first shown under here, so what the person sent does not appear twice.
  * `job`: what is known of a task by its approval, which is then shown under the message that asked for it, once.
- * A step about an app carries its id (`app`), which the window draws as a card.
+ * A step about an app carries its id (`app`), which the window draws as a card, and one that made the mate's copy ready says `share`, for a button.
  * Every item's `at` is later than the one before it, since that is what the window sorts by.
  */
 function toItems(rules, messages, settlements, { showWork = false, busy = false, aliases = new Map(), tidy = (list) => rules.applyEdits(rules.withoutOtherChannels(list)), leadKey = "mate", step = (part) => stepText(rules, part), job } = {}) {
@@ -60,7 +66,7 @@ function toItems(rules, messages, settlements, { showWork = false, busy = false,
     const parts = typeof shown.content === "string" ? [{ type: "text", text: shown.content }] : shown.content;
     const from = shown.role === "user" ? byId.get(shown.id) : parts.find((p) => p.type === "data-agent")?.data.message;
     if (!from) continue;
-    const row = (id, kind, text, app) => rows.push({ sub: from.submissionId, from: from.id, item: { id, at: Date.parse(from.timestamp || "") || 0, kind, text, ...(app ? { app } : {}) } });
+    const row = (id, kind, text, app, share) => rows.push({ sub: from.submissionId, from: from.id, item: { id, at: Date.parse(from.timestamp || "") || 0, kind, text, ...(app ? { app } : {}), ...(share ? { share: true } : {}) } });
     if (shown.role === "user") {
       if (spoken.has(shown.id)) continue; // said in a call: only its answer is kept in the chat
       const text = parts.flatMap((p) => (p.type === "text" ? [p.text] : [])).join("\n").trim(), pictures = parts.filter((p) => p.type === "image").length;
@@ -73,7 +79,7 @@ function toItems(rules, messages, settlements, { showWork = false, busy = false,
         const n = texts.get(from.id) || 0;
         texts.set(from.id, n + 1);
         row(`${from.id}:${n}`, "mate", part.text);
-      } else if (part.type === "tool-call") row(part.toolCallId, "step", step(part), rules.appOfToolCall(part.toolName, part.result));
+      } else if (part.type === "tool-call") row(part.toolCallId, "step", step(part), rules.appOfToolCall(part.toolName, part.result), rules.preparedCopyAt([{ role: "assistant", content: [part] }]) === 0);
     }
   }
   const placed = new Set();

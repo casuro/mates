@@ -78,7 +78,7 @@ export function MatesSidebarPanel() {
   const { accountId: orgId } = useAccount();
   const mates = useQuery(
     api.mates.index.list,
-    orgId ? { organizationId: orgId as Id<"organizations"> } : "skip"
+    orgId ? { organizationId: orgId as Id<"organizations">, withLocked: true } : "skip"
   );
   // Those of the open mate are above its prompt instead.
   const approvals = approvalsElsewhere(
@@ -215,7 +215,7 @@ export function MatesSidebarPanel() {
             />
             <PluginBrowser
               organizationId={orgId as Id<"organizations">}
-              mates={mates ?? []}
+              mates={mates?.filter((mate) => !mate.locked) ?? []}
               open={browsing}
               onOpenChange={setBrowsing}
             />

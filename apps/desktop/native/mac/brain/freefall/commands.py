@@ -23,6 +23,8 @@ One command per line; a line is executed as soon as its newline arrives.
                                                      card on the overlay, see
                                                      draw.py; an `ink ` prefix
                                                      is accepted)
+    lesson next | back | show | end | stay          (only in a turn of a lesson,
+                                                     see brain/lesson.py)
 
 Coordinates are screenshot pixels. Element lines are valid only when the
 parser has the element table the model was shown (`elements=`); the id must
@@ -69,6 +71,7 @@ VERBS = {
     "ink",
     "copy",
     "look",
+    "lesson",
 } | INK_VERBS
 VERB_ALIASES = {
     "doubleclick": "double",
@@ -111,6 +114,11 @@ COORD_VERBS = POINTER | {"point_at", "circle", "arrow", "highlight", "copy"}
 # refused in code (brain and client), so a verb added later is refused until
 # it is listed here.
 GUIDE_VERBS = {"say", "done", "note", "task", "wait", "inspect", "look"} | SHOW_VERBS
+# A turn of a lesson: Guide's lines and its own verdict, but nothing that is
+# kept for a later request (a task or a note could carry the lesson's text there).
+LESSON_VERBS = (GUIDE_VERBS - {"task", "note"}) | {"lesson"}
+# `stay` is the verdict of a turn with nothing to say: the app is not told.
+LESSON_MOVES = ("next", "back", "show", "end", "stay")
 STRING_VERBS = {"type", "say", "done", "note", "point", "open"}
 MAX_WAIT_MS = 10_000
 MIN_COPY_PX = 8  # copy X Y W H: smaller than this is a slip, not a picture
@@ -364,13 +372,14 @@ def _element_line(verb: str, verb_raw: str, verb_word: str, rest: str, raw: str,
 
 
 def parse_line(
-    line: str, *, width: int | None = None, height: int | None = None, index: int = 0, elements=None
+    line: str, *, width: int | None = None, height: int | None = None, index: int = 0, elements=None, lesson=False
 ) -> Parsed | None:
     """Parse one line. Returns None for blank lines and prose.
 
     `elements`: the element table the model was shown this turn (anything
     with `.get(n) -> dict`, optionally `.table` for its id). Without it,
     element lines are rejected so the model falls back to coordinates.
+    `lesson`: this is a turn of a lesson, the only one with a `lesson` line.
     """
     s = _clean(line)
     if not s or s.startswith("#") or s.startswith("//"):
@@ -397,6 +406,11 @@ def parse_line(
         return 0 <= x < width and 0 <= y < height
 
     verb_word = m.group(1)
+    if verb == "lesson":
+        to = rest.strip(" .\"'").lower()
+        if to not in LESSON_MOVES:
+            return bad(f"lesson needs one of {', '.join(LESSON_MOVES)}") if lesson and verb_word.islower() else None
+        return Command("lesson", {"to": to}, f"lesson {to}", index) if lesson else bad("there is no lesson now")
     if verb == "ink":
         sub = re.match(r"([A-Za-z_]+)\b(.*)$", rest)
         sub_verb = draw.DRAW_ALIASES.get(sub.group(1).lower(), sub.group(1).lower()) if sub else ""
@@ -432,6 +446,8 @@ def parse_line(
         if _unterminated_quote(rest):
             return bad("unterminated quoted string")
         text = _unquote(rest)
+        if lesson and verb == "say" and draw.asks_for_secret(text):
+            return bad("never ask the person for a password or a code; they do that part on their own")
         if verb in {"type"} and not text:
             return bad("type needs text")
         if verb == "type" and len(text) > MAX_TYPE_CHARS:
@@ -681,6 +697,7 @@ class LineParser:
     prose: list[str] = field(default_factory=list)
     space: str = PIXELS
     elements: Any = None  # the element table shown to the model this turn
+    lesson: bool = False  # a turn of a lesson
 
     def __post_init__(self) -> None:
         if self.space not in COORDINATE_SPACES:
@@ -729,11 +746,13 @@ class LineParser:
             line = rest
         if self.space == NORM1000:
             # Validate on the grid (0..1000 inclusive), then convert.
-            p = parse_line(line, width=GRID + 1, height=GRID + 1, index=self.count, elements=self.elements)
+            p = parse_line(line, width=GRID + 1, height=GRID + 1, index=self.count, elements=self.elements, lesson=self.lesson)
             if isinstance(p, Command):
                 p = grid_to_frame(p, self.width, self.height)
         else:
-            p = parse_line(line, width=self.width, height=self.height, index=self.count, elements=self.elements)
+            p = parse_line(
+                line, width=self.width, height=self.height, index=self.count, elements=self.elements, lesson=self.lesson
+            )
         if p is None:
             if stripped:
                 self.prose.append(stripped)

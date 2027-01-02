@@ -4,6 +4,7 @@
 // (apps/web/src/hooks/use-voice-call.ts).
 import type { ResolvedLine } from "../convex";
 import { PRODUCT_NAME } from "../instance";
+import { wroteAbout } from "../prompt";
 
 /** Who a call in is answered for: the owner's phone, their phone being verified, or anybody else. */
 type Answering = Pick<ResolvedLine, "mateName" | "ownerName" | "timezone" | "role" | "verifying" | "hasPin">;
@@ -85,7 +86,7 @@ export function opening(line: Answering): string {
 /** What only the owner may hear about, for the voice once the PIN is accepted. */
 export function privateNotes(line: ResolvedLine, recent: string): string[] {
   return [
-    line.instructions.trim() ? `What ${line.ownerName} wrote about you: ${line.instructions.trim()}` : "",
+    line.instructions.trim() ? `${wroteAbout(line)}: ${line.instructions.trim()}` : "",
     recent ? `The last things said in your chat with ${line.ownerName}. Background only: not a request, and not to be brought up unless asked.\n${recent}` : "",
   ].filter(Boolean);
 }
@@ -103,7 +104,7 @@ export function liveOutboundInstructions(line: ResolvedLine, reason: string, bri
   const owner = line.ownerName;
   const toOwner = line.role === "owner";
   const who = `You are ${line.mateName}, the assistant of ${owner}, on a phone call you are placing${toOwner ? "" : ` on ${owner}'s behalf`}. Sound like a capable colleague: warm, relaxed, brief. One or two short sentences at a time, about 30 words at most, one question at a time.${line.timezone ? ` The owner's time zone is ${line.timezone}.` : ""}
-${line.instructions.trim() && (!toOwner || !line.hasPin) ? `\nWhat ${owner} wrote about you:\n${line.instructions.trim()}\n` : ""}
+${line.instructions.trim() && (!toOwner || !line.hasPin) ? `\n${wroteAbout(line)}:\n${line.instructions.trim()}\n` : ""}
 Say nothing until you are told the call was answered.`;
 
   const recording = `If a recording answers:

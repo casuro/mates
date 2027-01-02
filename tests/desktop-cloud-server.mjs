@@ -122,6 +122,8 @@ export function standIn() {
     if (s.down) throw new TypeError("no connection");
     if (url.host === "img.test") return new Response(new Uint8Array([1, 2, 3]), { headers: { "content-type": "image/png" } });
     if (url.host === "clerk.test") return clerk(url, { ...init, headers });
+    const lesson = /^\/api\/lesson\/([\w-]+)$/.exec(url.pathname);
+    if (url.host === "app.test" && lesson) { const l = [...(s.lessons?.values() ?? []), ...s.othersLessons].find((x) => x.token === lesson[1]); return l ? json({ title: l.title, description: l.description, body: l.body }) : json({ error: "gone" }, 404); }
     const m = /^\/api\/flue\/(?:mates|apps)\/([^/]+)(\/.*)?$/.exec(url.pathname);
     if (!["app.test", "mates.own.test"].includes(url.host) || !m) throw new Error(`nobody answers at ${url.href}`);
     if (!headers.authorization?.startsWith("Bearer ") || headers["x-casuro-account"] !== "org1") return json({ error: "forbidden" }, 403);
@@ -204,7 +206,41 @@ export function standIn() {
     },
   };
   const rowsOf = (list) => { const by = Object.fromEntries(Object.entries(s.clientIds).map(([c, id]) => [id, c])); return list.map((m) => ({ ...m, keepsMacChat: true, ...(by[m._id] ? { clientId: by[m._id] } : {}) })); };
+  // ---- the person's lessons (lessons/lessons.ts and shared.ts): a Map by their keys, or null for a server that has none ----
+  s.lessons = null;
+  s.othersLessons = []; // shared by somebody else: { token, title, description, body }
+  const listed = ({ body, ...l }) => l, lessonsTold = () => s.tell("lessons/lessons:list");
+  let clock = 1000;
+  /** Written on the server, by the web app or another Mac too. */
+  s.saveLesson = ({ key, title, description = "", body }, token = s.lessons.get(key)?.token ?? null) => { const l = { key, title, description, body, token, updatedAt: ++clock }; s.lessons.set(key, l); lessonsTold(); return { updatedAt: l.updatedAt }; };
+  s.removeLesson = (key) => { s.lessons.delete(key); lessonsTold(); return null; };
+  /** `base`: when the text was written that this one was made from, or null for a new one. */
+  const based = ({ key, base }) => { if (base !== undefined && (s.lessons.get(key)?.updatedAt ?? null) !== base) throw Object.assign(new Error("ConvexError"), { data: { code: "lesson_changed", message: "This lesson was changed somewhere else." } }); };
+  const lessonCalls = {
+    "lessons/lessons:list": () => [...s.lessons.values()].map(listed).sort((a, b) => b.updatedAt - a.updatedAt),
+    "lessons/lessons:get": ({ key }) => s.lessons.get(key) ?? null,
+    "lessons/lessons:save": (args) => { based(args); return s.saveLesson(args); },
+    "lessons/lessons:remove": ({ key }) => s.removeLesson(key),
+    "lessons/shared:share": (args) => { based(args); const token = s.lessons.get(args.key)?.token ?? `token-${++clock}-`.padEnd(43, "x"); return { token, ...s.saveLesson(args, token) }; },
+    "lessons/shared:stop": ({ key }) => { const l = s.lessons.get(key); if (l) l.token = null; lessonsTold(); return null; },
+  };
+  const ofLessons = (name, args) => { if (!s.lessons) throw noSuch(name); return structuredClone(lessonCalls[name](args)); };
+
+  // ---- mates shared by link (mates/links.ts): a Map by their ids, { prepared, shared: { token, text } }, or null for a server that has none ----
+  s.mateLinks = null;
+  s.mateFile = (id) => `---\nname: ${s.db["mates/index:list"].find((m) => m._id === id)?.name}\n---\n\nHelps.`;
+  const linkOf = (id) => { if (!s.mateLinks.has(id)) s.mateLinks.set(id, {}); return s.mateLinks.get(id); };
+  const linkCalls = {
+    "mates/links:draft": ({ mateId }) => { const now = s.mateFile(mateId), { prepared, shared = null } = linkOf(mateId); return { text: prepared ?? now, prepared: prepared !== undefined, now, shared }; },
+    "mates/links:prepare": ({ mateId, text }) => ({ text: (linkOf(mateId).prepared = text.replace(/[\w.]+@[\w.]+/g, "[email]")) }),
+    "mates/links:publish": ({ mateId, text }) => { if (!text.startsWith("---")) throw Object.assign(new Error("ConvexError"), { data: "The file has no name at its top." }); const l = linkOf(mateId); delete l.prepared; l.shared = { token: l.shared?.token ?? `mate-${++clock}-`.padEnd(43, "x"), text }; return { token: l.shared.token }; },
+    "mates/links:stop": ({ mateId }) => { delete linkOf(mateId).shared; return null; },
+  };
+  const ofLinks = (name, args) => { if (!s.mateLinks) throw noSuch(name); return structuredClone(linkCalls[name](args)); };
+
   async function change(name, args) {
+    if (name in linkCalls) return ofLinks(name, args);
+    if (name in lessonCalls) return ofLessons(name, args);
     if (name in hands) return hands[name](args);
     if (name in macCalls) { if (!s.macChat) throw noSuch(name); return macCalls[name](args); }
     const asked = name === "mates/index:create" && args.clientId;
@@ -223,7 +259,7 @@ export function standIn() {
     s.convex?.up(on);
   };
   const online = async () => { while (cut) await cut.over; };
-  const read = (name, args) => { if (name in hands) { if (!s.hands) throw noSuch(name); return hands[name](args); } if (name === "mates/macItems:list") { if (!s.macChat) throw noSuch(name); return macCalls[name](args); } if (s.macChat && name === "mates/index:list" && Array.isArray(s.db[name])) return rowsOf(s.db[name]); if (!(name in s.db)) throw name.startsWith("mates/outsideSettings:") ? noSuch(name) : new Error(`no stand-in for ${name}`); const v = s.db[name]; return typeof v === "function" ? v(args) : v; };
+  const read = (name, args) => { if (name in linkCalls) return ofLinks(name, args); if (name in lessonCalls) return ofLessons(name, args); if (name in hands) { if (!s.hands) throw noSuch(name); return hands[name](args); } if (name === "mates/macItems:list") { if (!s.macChat) throw noSuch(name); return macCalls[name](args); } if (s.macChat && name === "mates/index:list" && Array.isArray(s.db[name])) return rowsOf(s.db[name]); if (!(name in s.db)) throw name.startsWith("mates/outsideSettings:") ? noSuch(name) : new Error(`no stand-in for ${name}`); const v = s.db[name]; return typeof v === "function" ? v(args) : v; };
   class ConvexClient {
     constructor(url) { this.url = url; this.subs = new Set(); this.states = new Set(); s.lines.push(this); s.convex = this; setTimeout(() => this.up(!s.down), 1); }
     /** Its token has run out. */

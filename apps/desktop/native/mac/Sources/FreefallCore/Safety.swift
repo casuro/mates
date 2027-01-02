@@ -160,6 +160,23 @@ public struct InputArbiter: Sendable {
     public func idleFor(now: Double) -> Double { lastUserInput.map { now - $0 } ?? .infinity }
 }
 
+/// When the person has done something in a lesson: a click or a key made by hand, and then no input for a while.
+/// Moving the mouse is no input: many do that while they read.
+public struct Hands: Sendable {
+    public static let pause = 1.2
+    private var last: Double?
+
+    public init() {}
+
+    public mutating func saw(_ e: ObservedInput, at now: Double) {
+        if e.isOurs || e.posted || e.kind == .mouseMove { return }
+        if last != nil || e.kind == .keyDown || e.kind == .mouseDown { last = now }
+    }
+
+    /// Seconds until they count as done, 0 when they are; nil: they did nothing.
+    public func left(at now: Double) -> Double? { last.map { max(0, $0 + Self.pause - now) } }
+}
+
 /// How much pointer motion counts as "you took control" (Settings > Safety).
 /// Gamepad and assistive pointers (head pointers, joysticks, eye trackers)
 /// drift and jitter by themselves, which Standard can read as a takeover.

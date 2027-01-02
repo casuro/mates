@@ -34,6 +34,7 @@ from .. import draw
 from ..elements import ElementTable
 from ..commands import (
     GUIDE_VERBS,
+    LESSON_VERBS,
     MAX_LABEL_CHARS,
     MAX_STROKE_POINTS,
     MAX_STROKES_PER_TURN,
@@ -106,6 +107,7 @@ from ..types import Frame
 from ..platforms import resolve_platform
 from ..decide.local import IMPERATIVE_I18N, IMPERATIVE_I18N_PLAIN
 from ..safety.plain import POINTS, TALK_VERBS, acts, asks_them, chats, claims
+from .lesson import Lesson
 from .prompt import build_context, plain_note, system_prompt
 from .planned_window import Binding, PlannedWindow, Window, keeps_window
 from .stream_guard import StreamGuard
@@ -435,6 +437,9 @@ class BrainConfig:
     # refused here before the safety gate or the client sees it. A turn that
     # does not ask to inspect ends the run: the user acts next.
     guide: bool = False
+    # A turn of a lesson (lesson.Lesson), always with guide: its own prompt,
+    # and a `lesson` line that says where the lesson goes (Brain.lesson_move).
+    lesson: Lesson | None = None
     # The client's OS from session.create: macos, windows or linux. The
     # planner prompt names ctrl shortcuts instead of cmd off macOS.
     platform: str | None = None  # None: the brain's own OS (platforms.py)
@@ -1171,6 +1176,8 @@ class Brain:
         self.last_point = None  # PointResult of the last `point` line
         self._inspected = False  # guide: this turn asked to inspect, so another turn follows
         self._showed = False  # guide: this turn had a line that was not refused
+        self.lesson_move: str | None = None  # a lesson: what its turn decided (commands.LESSON_MOVES)
+        self._wiped = False  # a lesson: the marks of its earlier turns are gone
         self._refused_turn = False  # background: a global shortcut was refused, skip the rest of the turn
         # The client refused a line it may have half done (server/dispatch.py covered): its own
         # feedback says so, and REJECTED_FEEDBACK ("did not run") would say the opposite.
@@ -1630,7 +1637,7 @@ class Brain:
             return True
         if not self.cfg.guide and not self._releasing and (self._refused_turn or self._type_too_long(cmd)):
             return True  # a type line too long for this backend, and the rest of its turn
-        return self.cfg.guide and cmd.verb not in GUIDE_VERBS
+        return self.cfg.guide and cmd.verb not in (GUIDE_VERBS if self.cfg.lesson is None else LESSON_VERBS)
 
     def _lets_go(self, cmd: Command) -> bool:
         """A release that lets go of something: any key, or the mouse while it is held."""
@@ -1729,6 +1736,27 @@ class Brain:
         self.print(f"  REFUSED {cmd.raw}: guide mode")
         self._log("guide_refused", line=cmd.raw)
         self._finish_timing(timing)
+
+    async def _move_lesson(
+        self, cmd: Command, timing: ActionTiming, frame: Frame, assessment: asyncio.Task | None
+    ) -> None:
+        """A lesson's own line: kept for the app, never sent as a line to run."""
+        if assessment is not None:
+            assessment.cancel()
+        move = cmd.args["to"]
+        if move == "show" and self.cfg.lesson.why != "asked":
+            move = "stay"  # only the person's own words make Wingmate act
+        self._showed = True
+        self.lesson_move = move
+        if move != "stay":
+            self.confirmed.append(f"lesson {move}")
+            await self.wipe_marks(frame)
+        timing.dispatched_t = self.clock.now()
+        timing.extra["verdict"] = "allow"
+        self._finish_timing(timing)
+
+    async def wipe_marks(self, frame: Frame) -> None:
+        """A lesson: takes the marks of its earlier turns away, once a turn. The client does it (server/dispatch.py)."""
 
     def refuses_draw(self, cmd: Command, timing: ActionTiming, assessment: asyncio.Task | None) -> bool:
         """Check a draw line once (capability and limits). True: refused here,
@@ -3012,6 +3040,8 @@ class Brain:
             if first_refusal:
                 await self._release_held_keys(timing, frame)
             return
+        if cmd.verb == "lesson":
+            return await self._move_lesson(cmd, timing, frame, assessment)
         if "draw_checked" not in timing.extra and self.refuses_draw(cmd, timing, assessment):
             return
         # Check at dispatch time. An earlier line in this batch may have
@@ -3739,6 +3769,7 @@ class Brain:
             elements_truncated=bool(table and table.truncated),
             elements_app=table.app if table else None,
             guide=self.cfg.guide,
+            lesson=self.cfg.lesson,
             app_notes=self.app_notes.for_app(self.notes_app(), windows=resolve_platform(self.cfg.platform) == "windows")
             if self.app_notes
             else None,
@@ -3775,6 +3806,7 @@ class Brain:
             draw_visible=self.cfg.draw_visible,
             autopilot=self.gate.autopilot,
             displays=bool(displays),
+            lesson=self.cfg.lesson is not None,
         )
         messages = [Message("system", prompt), Message("user", context)]
         self.print(
@@ -3795,7 +3827,13 @@ class Brain:
             encode_ms=(frame.meta or {}).get("encode_ms"),
         )
 
-        parser = LineParser(width=frame.width, height=frame.height, space=self.space, elements=table if table else None)
+        parser = LineParser(
+            width=frame.width,
+            height=frame.height,
+            space=self.space,
+            elements=table if table else None,
+            lesson=self.cfg.lesson is not None,
+        )
         queue: asyncio.Queue = asyncio.Queue()
         n_cmds = 0
         unfinished = 0  # lines queued or dispatching: a streamed say waits for none
@@ -3865,7 +3903,7 @@ class Brain:
             headers_t = _mono_to_session(self.clock, getattr(pt, "headers_at", None))
             for p in parsed:
                 if done_queued:
-                    # `done` and `look` end the turn: lines the model wrote after it never run.
+                    # `done`, `look` and `lesson` end the turn: lines the model wrote after it never run.
                     self.print(f"ignored after the turn's last line: {p.raw}")
                     self._log("after_done", turn=turn, raw=p.raw)
                     self._dropped(p.raw, "after the turn's last line")
@@ -3906,7 +3944,7 @@ class Brain:
                     deferred = True
                     unfinished += 1
                     queue.put_nowait((p, t, None, None))
-                    if p.verb in ("done", "look"):
+                    if p.verb in ("done", "look", "lesson"):
                         done_queued = True  # lines after done are ignored, as when nothing waits
                     continue
                 plan = self._plan(p)
@@ -3914,7 +3952,7 @@ class Brain:
                 assessments.append(assessment)
                 unfinished += 1
                 queue.put_nowait((p, t, assessment, plan))
-                if p.verb in ("done", "look"):  # what follows a look was written for the picture before it
+                if p.verb in ("done", "look", "lesson"):  # what follows a look was written for the picture before it
                     done_queued = True
 
         guard = StreamGuard()
@@ -5648,13 +5686,19 @@ class Brain:
                 if not self.interrupted.is_set():
                     await self._settle()
                 continue
-            if self.cfg.guide and self._showed and (self._done_summary is not None or not self._inspected):
+            if (
+                self.cfg.guide
+                and self._showed
+                and (self._done_summary is not None or self.lesson_move is not None or not self._inspected)
+            ):
                 # Answered (or nothing more to look at): the user acts next.
                 # Nothing changed on screen, so there is nothing to verify.
                 # A turn whose lines were all refused gets another turn, with
                 # the refusals as feedback.
                 result.status = "done"
-                result.summary = self._done_summary or " ".join(self.said[-2:]) or "answered"
+                result.summary = self._done_summary or " ".join(self.said[-2:])
+                if self.cfg.lesson is None:
+                    result.summary = result.summary or "answered"
                 break
             if (words := self._answer_alone()) is not None:
                 result.status, result.summary = "asked" if self._done_summary is None else "done", words

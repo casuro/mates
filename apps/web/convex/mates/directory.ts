@@ -8,6 +8,7 @@ import { requireServerSecret } from "../lib/serverSecret";
 import { LIMITS, agentPrincipal, parsePrincipal, userPrincipal, type PrincipalId } from "../lib/mateChannels";
 import { activeMember, ownedMate } from "./index";
 import { reachableMate } from "./reach";
+import { requireAllowed } from "./locked";
 
 // The directory: how people and mates find
 // each other's mates inside one org. Every candidate passes reachableMate,
@@ -262,6 +263,7 @@ export const discoveryLocked = query({
 async function callingMate(ctx: MutationCtx, mateId: Id<"mates">): Promise<Doc<"mates">> {
   const mate = await ctx.db.get(mateId);
   if (!mate) throw new ConvexError("Mate not found");
+  requireAllowed(mate);
   return mate;
 }
 

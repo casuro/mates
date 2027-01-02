@@ -486,11 +486,12 @@ test("a mate is made, changed and removed on the server, on the first model unle
 });
 
 test("routines are listed, paused and removed; what the cloud does not have says so", async () => {
-  s.db["mates/routines:list"] = [{ _id: "r1", title: "Brief", prompt: "Brief me", schedule: { kind: "daily", hour: 7, minute: 5, timezone: "UTC" }, status: "active", nextRunAt: 7, lastRunAt: 3 }, { _id: "r2", title: "Check", prompt: "Look", schedule: { kind: "interval", minutes: 60 }, status: "paused", nextRunAt: 9 }];
+  s.db["mates/routines:list"] = [{ _id: "r1", title: "Brief", prompt: "Brief me", schedule: { kind: "daily", hour: 7, minute: 5, timezone: "UTC" }, status: "active", nextRunAt: 7, lastRunAt: 3 }, { _id: "r2", title: "Check", prompt: "Look", schedule: { kind: "interval", minutes: 60 }, status: "paused", nextRunAt: 9 }, { _id: "r3", title: "Plan", prompt: "Plan", schedule: { kind: "daily", hour: 8, minute: 0, timezone: "UTC", on: "monday" }, status: "paused", nextRunAt: 9 }];
   await signIn();
   expect(await cloud.routines("m1")).toEqual([
     { id: "r1", name: "Brief", task: "Brief me", schedule: { every: "day", at: "07:05" }, said: "Every day at 7:05", paused: false, nextAt: 7, lastAt: 3 },
     { id: "r2", name: "Check", task: "Look", schedule: { every: "minutes", minutes: 60 }, said: "Every hour", paused: true, nextAt: 9 },
+    { id: "r3", name: "Plan", task: "Plan", schedule: { every: "monday", at: "08:00" }, said: "Every Monday at 8:00", paused: true, nextAt: 9 },
   ]);
   await cloud.saveRoutine("m1", { id: "r1", paused: true });
   expect(s.called("mates/routines:setStatus")).toEqual([{ routineId: "r1", status: "paused" }]);

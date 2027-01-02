@@ -304,8 +304,8 @@ public struct BubblePlace {
     /// `body`: the buddy's body centre.
     public init(body: CGPoint, visible: CGRect, look: BuddyModel.Look = .init()) {
         let area = visible.insetBy(dx: PillPlacement.margin, dy: PillPlacement.margin)
-        // Three lines, and no wider for a longer text.
-        let most = CGSize(width: 212 * look.scale, height: 70 * look.scale + 4)  // and a little: letters are laid out on whole pixels
+        // As many lines as the longest text takes (300 characters, `tool_say` in agent.py), and no wider for it.
+        let most = CGSize(width: 212 * look.scale, height: (18 * 14 + 16) * look.scale + 4)  // and a little: letters are laid out on whole pixels
         let half = 17 * look.scale  // of one line, and about of the buddy
         let left = max(area.minX, body.x - half), top = max(area.minY, body.y - half)
         // By its full size, so it never changes sides while words stream in.
@@ -335,7 +335,7 @@ public struct SpeechBubble: View {
             .font(Font(font))
             .foregroundStyle(Theme.Palette.bubbleInk)
             .lineSpacing(spacing)
-            .lineLimit(3)
+            .fixedSize(horizontal: false, vertical: true)
             .padding(.vertical, 8 * k + spacing / 2)  // a line of 18 has half of the spacing on each side of its letters
             .padding(.horizontal, 14 * k)
             .background {

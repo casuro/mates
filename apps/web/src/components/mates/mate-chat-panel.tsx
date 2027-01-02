@@ -52,6 +52,7 @@ import {
   Cursor,
   FileText,
   Globe,
+  GraduationCap,
   Keyboard,
   ListBullets,
   MagnifyingGlass,
@@ -59,6 +60,7 @@ import {
   PencilSimple,
   FinnTheHuman,
   LockSimple,
+  ShareNetwork,
   SquaresFour,
   Stop,
   Terminal,
@@ -99,6 +101,7 @@ import { mateVoice } from "@/lib/mate-chat/voice-call";
 import { chatDigest, latestReply } from "@/lib/mate-chat/voice-chat";
 import AIComposer, { ComposerNote, type ComposerTrigger } from "@/components/kokonutui/ai-composer";
 import { AppChatCard, withAppCards } from "./app-chat-card";
+import { ShareChatCard, withShareCard } from "./share-chat-card";
 import { OutsideChatCard, withOutsideCards } from "./outside-chat-card";
 import { MateRunUI, RunStepsContext } from "./mate-run";
 import type { RunStep } from "@/lib/run-lanes";
@@ -153,6 +156,11 @@ const TOOL_ICONS: Record<MateTool, PhosphorIcon> = {
   build_app: SquaresFour,
   change_app: SquaresFour,
   manage_app: SquaresFour,
+  lesson_list: GraduationCap,
+  lesson_read: GraduationCap,
+  lesson_write: GraduationCap,
+  share_copy_read: ShareNetwork,
+  share_copy_write: ShareNetwork,
 };
 
 const TOOL_ROWS: Record<string, ToolRowSpec> = Object.fromEntries(
@@ -611,7 +619,7 @@ export function MateChatPanel({
   const threadMessages = useMemo<ThreadMessageLike[]>(() => {
     // Each app the mate dealt with, and each job it gave an outside agent,
     // is drawn under the reply that did.
-    const list = withOutsideCards(withAppCards(projected.list));
+    const list = withShareCard(withOutsideCards(withAppCards(projected.list)), { mateId, name: mate.name });
     const last = list[list.length - 1];
     if (!isBusy || !last || (last.role !== "user" && !macData(last)?.mac)) return list;
     const onRouter = mate.model?.startsWith("casuro/");
@@ -628,7 +636,7 @@ export function MateChatPanel({
         ],
       },
     ];
-  }, [projected.list, isBusy, mate.model]);
+  }, [projected.list, isBusy, mate.model, mateId, mate.name]);
   const runtime = useExternalStoreRuntime({
     messages: threadMessages,
     convertMessage: (m: ThreadMessageLike) => m,
@@ -867,6 +875,7 @@ export function MateChatPanel({
               <AgentBadge />
               <MateRunUI />
               <AppChatCard />
+              <ShareChatCard />
               <OutsideChatCard />
               {MATE_TOOL_UIS.map((ToolUI, i) => (
                 <ToolUI key={i} />

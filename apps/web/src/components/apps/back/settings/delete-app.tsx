@@ -42,7 +42,7 @@ export function DeleteApp({ app }: { app: AppRecord }) {
     try {
       await remove({ appId });
       toast.success(`${app.name} deleted`);
-      router.push("/apps");
+      router.push("/library");
     } catch (e) {
       toast.error(errorMessage(e, "Could not delete it."));
       setDeleting(false);

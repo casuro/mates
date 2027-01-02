@@ -7,12 +7,14 @@
 //   ?avatar, ?makers, ?making: avatars of their own (dev-avatars.ts)
 //   ?speech (messages can be read out loud, as silence; =slow: nothing ever comes, =fetch: the voices are fetched first, =offline: they cannot be)
 //   devVoice: what the voice of a call does (dev-voice.ts)
+//   ?share               the first mate has made its copy to share ready
+//   ?lessons=none|broke  what Wingmate can teach   ?lesson (one that somebody shared is opened by its link; =gone: it is not shared any more)
 //   ?logins=none|broke   ?login (asks whether to keep a login on the first page shown; =long: a long one, =two: another in its place after 3 s, and one more 1 s after the first answer)
 //   ?delete=plan|broke  deleting the account is refused, or fails
 //   ?report (Report a Problem is open; =save: there is no place for issues, =fail: it is too long, =empty: no log)   ?crash (the error screen)
 //   ?app=building|waiting|ready|live|failed|deleted  June had an app made
 // Mates of both homes are there at once.
-import type { Account, ActivityRow, Agent, AgentStatus, Api, Can, Home, Host, Item, Known, Login, Mate, Need, OutsideJob, Page, Rect, Routine, Schedule, PlanUsage, Spoken, State, Template, TextSize, Wingmate } from "./types";
+import type { Lesson, Account, ActivityRow, Agent, AgentStatus, Api, Can, Home, Host, Item, Known, Login, Mate, Need, OutsideJob, Page, Rect, Routine, Schedule, PlanUsage, Spoken, State, Template, TextSize, Wingmate } from "./types";
 
 import { createApps } from "./dev-apps";
 import { createAvatars } from "./dev-avatars";
@@ -97,12 +99,15 @@ if (q.has("broken")) mates.push(mate("lost", "Could not be opened", "penguin", {
 if (q.has("quiet")) for (const m of mates) { m.status = "idle"; m.doing = null; m.since = null; }
 
 const item = (kind: Item["kind"], text: string, ago: number, more: Partial<Item> = {}): Item => ({ id: id(), at: now - ago * MIN, kind, text, ...more });
+const sharedMates = new Map<string, string>(), isOut = () => !cloud.account;
+const copyOf = (m: Mate) => `---\ntype: mate\nname: ${m.name}\nface: ${m.face}\n---\n\n${m.job}\n\n## What it knows\n- Invoices go out on the first of the month\n\n## Routines\n- Weekly plan: every Monday at 08:00\n  Look at the week and say what matters most.\n`;
 const chats: Record<string, Item[]> = {
   mila: [
     item("user", "Who still owes us money?", 1500), item("step", "Opened the invoice list", 1499), item("step", "Read 14 invoices", 1498), item("step", "Searched the inbox for \u201cinvoice\u201d", 1497),
     item("mate", "Three invoices are late:\n\n| Customer | Invoice | Amount | Due |\n|---|---|---|---|\n| Riverside Cafe | 1042 | $1,280 | 11 Dec |\n| Hartley & Sons | 1039 | $415 | 4 Dec |\n| The Tin Shed | 1031 | $96 | 27 Nov |\n\nHartley wrote on Monday that theirs **goes out this week**, so I would wait. Shall I remind the other two?", 1496, { id: "mila-late" }),
     item("user", "Yes please, Riverside first. Keep it warm, Dana is a good customer.", 12, { reply: { id: "mila-late", kind: "mate", text: "Three invoices are late:\n\n| Customer | Invoice | Amount | Due |\n|---|---|---|---|\n| Riverside Cafe | 1042 | $1,280 | 11 Dec |\n\nHartley wrote on Monday that theirs **goes out this week**, so I would wait. Shall I remind the other two?" } }), item("step", "Opened mail.google.com", 11), item("step", "Read the last emails with Dana", 10), item("step", "Attached invoice-1042.pdf", 8), item("step", "Wrote a reply", 7),
     item("mate", "The reminder for Dana is ready. I kept it short and added the January boxes she [asked about](https://example.com/boxes).", 6),
+    ...(q.has("share") ? [item("user", "Make a copy of you that I can share, with our office hours in it.", 3), item("step", "Prepared a copy to share", 2, { share: true }), item("mate", "It is ready, with the office hours on Tuesdays. Nobody's name is in it.", 1)] : []),
   ],
   otto: [
     item("user", "Find us a cheaper flour supplier. We use about 200 kg a month.", 3), item("step", "Searched for \u201corganic flour wholesale 25 kg\u201d", 2.6), item("step", "Read shipton-mill.example", 2.2), item("step", "Read bakersbulk.example/prices", 1.6), item("step", "Read northmill.example", 0.8),
@@ -270,6 +275,12 @@ let hear: (news: Spoken) => void = () => {}, spoken = ""; // not a `channel`: wh
 const onState = channel<[State]>(), onCleared = channel<[string]>(), onOpen = channel<Parameters<Parameters<Api["onOpen"]>[0]>>(), onItem = channel<[string, Item]>(), onNotes = channel<[string, string]>(), onRoutines = channel<[string, Routine[]]>(), onPage = channel<[string, Page]>(), onUsage = channel<[PlanUsage[]]>(), onActivity = channel<[]>(), onAsk = channel<[string, Login | null]>(), onMac = channel<[Wingmate | null]>(), onReport = channel<[]>();
 const DEV_LOG = ["2026-12-28T08:14:02.118Z the sign-in could not be checked (503)", "2026-12-28T09:40:51.402Z Claude stopped unexpectedly (SIGKILL)", "2026-12-28T09:40:51.409Z claude could not finish a turn", "2026-12-29T07:02:13.077Z the window's page: TypeError \"Cannot read properties of undefined (reading 'mates')\" at index-Dk2x9.js:41:1180 < index-Dk2x9.js:8:44021", "2026-12-29T07:15:36.650Z the update could not be fetched (ENOTFOUND)"].join("\n") + "\n";
 let wingmate: Wingmate = { on: false, shortcut: true };
+let lessons: Lesson[] = q.get("lessons") === "none" ? [] : [
+  { id: "notes", title: "Make a checklist in Notes", description: "Your first list with boxes to tick.", body: "1. Open the Notes app\n\n   It is done when a window of the Notes app is in front.\n2. Make a new note\n\n   The button is a square with a pencil. It is done when an empty note is open.\n3. Type a title for your list, then press Return\n\n   It is done when the first line has a title.\n4. Turn on a checklist and add two things to it\n\n   The button is a round tick with lines beside it.", steps: 4, updatedAt: Date.now() - 7 * 60_000 },
+  { id: "till", title: "Close the till in the evening and send the day\u2019s figures to the accountant, with the receipts", description: "", body: "1. Open Numbers", steps: 1, updatedAt: Date.now() - 2 * 86_400_000 },
+];
+let sharedLessons = ["till"];
+const FOUND = { title: "Put a picture in an email", description: "For the weekly offer that goes to the caf\u00e9s.", body: "1. Open Mail\n2. Press New Message\n3. Drag the picture from the desktop into the message\n4. Choose Medium under Image Size, so that it is not too large to send\n5. Write the address and press Send" };
 let textSize: TextSize = "default", atLogin = false;
 const onTextSize = channel<[TextSize]>();
 const changed = () => { fill(); onState.say(state); };
@@ -402,6 +413,11 @@ const api: Api = {
     add(m, "user", text, { ...(busy ? { queued: true } : {}), ...(to ? { reply: { id: to.id, kind: to.kind as "user" | "mate", text: to.text.slice(0, 2000) } } : {}) });
     if (!busy) turn(m);
   },
+  mateShare: {
+    async get(m) { await wait(200); if (isOut()) throw new Error("Sign in to share this mate."); const it = find(m), text = copyOf(it); return { text, start: q.has("share") ? text.replace("## Routines", "- Office hours are on Tuesdays\n\n## Routines") : sharedMates.get(m) ?? text, shared: sharedMates.has(m) }; },
+    async copy(m, text) { await wait(300); sharedMates.set(m, text); console.log("copied", `https://app.example.com/mate/${m}`); },
+    async stop(m) { await wait(300); sharedMates.delete(m); },
+  },
   async standIn(m) { const it = find(m); if (it.held) side(it, { home: "mac", away: "cloud" }); changed(); },
   async drafting(m, has) { if (has) writing.add(m); else { writing.delete(m); setTimeout(() => { goBack(); changed(); }, 0); } },
   async stop(m) { await wait(300); needs = needs.filter((x) => x.mateId !== m); add(m, "note", "Stopped."); end(m); },
@@ -499,7 +515,21 @@ const api: Api = {
     return { blocked: null, removes: [account.workspaces[0].name], leaves: account.workspaces.slice(1).map((w) => w.name) };
   },
   async deleteAccount() { await wait(600); if (q.get("delete") === "broke") throw new Error("Your account may not be deleted yet. Check your connection and try again."); cloud.account = null; cloud.link = "signed-out"; changed(); },
-  mac: { state: async () => wingmate, onState: onMac.on, async toggle() { wingmate = wingmate.live ? { on: false, shortcut: true } : { on: true, live: true, shortcut: true }; onMac.say(wingmate); }, async stop() { wingmate = { on: false, shortcut: true }; onMac.say(wingmate); }, async choose(on, model) { Object.assign(state.wingmate!, { on, model }); changed(); }, async setAutopilot(on) { state.wingmate!.autopilot = on; changed(); }, async setText(text) { Object.assign(state.wingmate!.text, text); changed(); } },
+  mac: { state: async () => wingmate, onState: onMac.on, async toggle() { wingmate = wingmate.live ? { on: false, shortcut: true } : { on: true, live: true, shortcut: true }; onMac.say(wingmate); }, async stop() { wingmate = { on: false, shortcut: true }; onMac.say(wingmate); }, async choose(on, model) { Object.assign(state.wingmate!, { on, model }); changed(); }, async setAutopilot(on) { state.wingmate!.autopilot = on; changed(); }, async setText(text) { Object.assign(state.wingmate!.text, text); changed(); },
+    lessons: {
+      onLessons: () => () => {}, onUnsent: () => () => {},
+      async shared() { return [...sharedLessons]; },
+      async share(which) { await wait(400); sharedLessons = [...new Set([...sharedLessons, which])]; console.log("copied", `https://app.example.com/lesson/${which}`); },
+      async stopSharing(which) { await wait(300); sharedLessons = sharedLessons.filter((l) => l !== which); },
+      async look(link) { await wait(500); if (!/^https:\/\/[^/]+\/lesson\/[\w-]+$/.test(link.trim())) throw new Error("This is not a link to a lesson."); if (/gone$/.test(link)) throw new Error("This lesson is no longer shared."); return { ...FOUND, steps: FOUND.body.split("\n").map((s) => s.replace(/^\d+\. /, "")) }; },
+      async add(_link, { steps, ...found }) { await wait(200); const had = lessons.find((l) => l.id === "found"), made: Lesson = { ...found, id: "found", steps: steps.length, updatedAt: Date.now() }; lessons = had ? lessons.map((l) => (l === had ? made : l)) : [...lessons, made]; return { id: "found", list: copy(lessons) }; },
+      async list() { if (q.get("lessons") === "broke") throw new Error("The lessons could not be opened."); return copy(lessons); },
+      async save({ was: _, ...lesson }) { await wait(200); const steps = lesson.body.match(/^\d+[.)] /gm)?.length ?? 1, now = { ...lesson, steps, updatedAt: Date.now() }; lessons = lesson.id ? lessons.map((l) => (l.id === lesson.id ? { ...l, ...now } : l)) : [...lessons, { ...now, id: id() }]; return copy(lessons); },
+      async file({ title, description, body }) { return `---\ntype: lesson\ntitle: ${title}\ndescription: ${description}\n---\n\n${body}\n`; },
+      async read(text) { const of = (name: string) => text.match(new RegExp(`^${name}: (.*)$`, "m"))?.[1] ?? ""; return { title: of("title"), description: of("description"), body: text.replace(/^---[\s\S]*?\n---\n/, "").trim() }; },
+      async remove(gone) { lessons = lessons.filter((l) => l.id !== gone); return copy(lessons); },
+      async start(which) { const l = lessons.find((x) => x.id === which)!; wingmate = { on: true, live: true, shortcut: true, phase: "listening", lesson: { title: l.title, at: 0, of: l.steps, do: l.body.split("\n")[0].replace(/^1\. /, "") } }; onMac.say(wingmate); },
+    } },
   avatars: avatars.api, phone, settings: settingsApi(account, () => changed()),
   activity: {
     async get(cursor) { const all = doneNow(), from = Number(cursor ?? 0), rows = all.slice(from, from + 20); return copy({ rows, cursor: from + 20 < all.length ? String(from + 20) : null }); },
@@ -520,7 +550,8 @@ export function install() {
   if (!fresh) remember.set(FIRST_RUN, "done");
   else for (const key of [FIRST_RUN, "mate", "panes", "agent", "home-to", "whats-new", ...remember.keys("runs-on"), ...remember.keys("draft:")]) remember.drop(key);
   document.body.append(native);
+  if (q.has("lesson")) setTimeout(() => onOpen.say({ lessonLink: `https://app.example.com/lesson/${q.get("lesson") || "picture"}` }), 500);
   if (q.has("avatar")) void avatars.ready().then((made) => { find("june").avatar = avatars.now(made); changed(); });
   // For trying things from the console: what a mate does without being asked.
-  Object.assign(window, { dev: { note(m: string, text: string) { notes[m] = text; onNotes.say(m, text); }, need(x: Need) { needs = [...needs, x]; find(x.mateId).status = "waiting"; changed(); }, open(to: string | { projectId: string; cardId: string }) { onOpen.say(to); } } });
+  Object.assign(window, { dev: { note(m: string, text: string) { notes[m] = text; onNotes.say(m, text); }, need(x: Need) { needs = [...needs, x]; find(x.mateId).status = "waiting"; changed(); }, open(to: Parameters<typeof onOpen.say>[0]) { onOpen.say(to); } } });
 }

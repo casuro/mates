@@ -12,12 +12,12 @@ export function MatesMark({ className }: { className?: string }) {
   return <Image src="/mates-icon.png" alt="" width={128} height={128} priority className={cn("rounded-[22%]", className)} />;
 }
 
-/** A page that stands alone: the mark, one line, and what there is to do. */
-export function AuthFrame({ title, children }: { title: string; children?: ReactNode }) {
+/** A page that stands alone: the mark, or the `face` it is about, one line, and what there is to do. */
+export function AuthFrame({ title, face, children }: { title: string; face?: ReactNode; children?: ReactNode }) {
   return (
     <main className="grid min-h-[100dvh] w-full place-items-center bg-casuro-muted px-6 py-10 text-foreground">
       <div className="flex w-full max-w-[260px] flex-col items-center">
-        <MatesMark className="size-16" />
+        {face ?? <MatesMark className="size-16" />}
         <h1 aria-live="polite" className="mt-3 mb-5 text-center font-[family-name:var(--font-schibsted)] text-[19px] leading-6 font-medium tracking-[-0.01em]">
           {title}
         </h1>

@@ -315,9 +315,17 @@ function createPairs({ mac, cloud, inCloud, keep, send, changed = () => {}, now 
 
   /** With another face each side lets go of the avatar, so the one it is to have is said along with it. */
   const looks = (keys) => (keys.includes("face") && !keys.includes("avatar") ? [...keys, "avatar"] : keys);
+  /** A job that came by a link is somebody else's words, and its side here has to know it (prompt.cjs), until its owner writes another. */
+  function theirs(r, c) {
+    if (!c?.jobFromLink || r.linkJob === c.job) return;
+    mac.update(r.mac, { linkJob: c.job });
+    r.linkJob = c.job;
+    save();
+  }
   /** Name, job, face, avatar, voice and approval mode are one: what was changed on the web comes here, and what was changed here while the cloud was away goes there. */
   function agree(r, { mac: m, cloud: c }) {
     const set = (same) => { r.same = same; save(); };
+    theirs(r, c);
     if (!r.same) return set({ mac: pickOf(m, COMMON), cloud: pickOf(c, COMMON) });
     // From before there were avatars: neither side had one. One this Mac's side has, and the cloud never heard of, goes there.
     r.same.mac.avatar ??= null;
@@ -490,6 +498,8 @@ function createPairs({ mac, cloud, inCloud, keep, send, changed = () => {}, now 
     const choice = pickOf(pick ?? {}, CHOICE), { approval: had, ...who } = pickOf(row, COMMON), approval = pick?.approval ?? had;
     if (home === "mac") {
       r.mac = mac.create({ ...who, ...choice });
+      delete r.linkJob;
+      theirs(r, rowsOf(r).cloud);
       if (r.cloud) try { mac.adopt?.(r.mac, r.cloud); } catch (e) {
         console.error(`[mates] what ${r.cloud} had here could not be moved: ${e.message}`);
         r.leaving = true; // until the side just made is gone again

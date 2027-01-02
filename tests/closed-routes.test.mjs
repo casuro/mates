@@ -18,6 +18,9 @@ const OVER = "b".repeat(64);
 /** Answers by themselves without a session. Add one here only with its reason in src/lib/gate.ts. */
 const OPENED = [
   "/.well-known/mates.json",
+  "/api/lesson/x",
+  "/api/lesson/x/picture",
+  "/api/mate/x/picture",
   "/api/mates/plugins/x/callback",
   "/api/mates/plugins/x/connect",
   "/api/session",
@@ -29,6 +32,8 @@ const OPENED = [
   "/api/session/return",
   "/health",
   "/join/x",
+  "/lesson/x",
+  "/mate/x",
   "/mcp/agents",
   "/new-password/x",
   "/sign-in",
@@ -133,4 +138,22 @@ test("the files a browser needs for the sign-in page are served, and are what pu
   for (const path of ["/_next/static/x.js", "/robots.txt", "/manifest.json", "/apple-icon.png"]) expect(await ask(path)).toBeNull();
   // Nothing of the app is under a name the proxy does not look at.
   for (const { path } of addresses) expect(path === "/health" || matcher.test(path)).toBe(true);
+});
+
+test("without a session the gate opens a shared lesson's page and its JSON, and nothing beside them", () => {
+  const opened = (path) => OPEN.some((open) => open.path.test(path));
+  for (const path of ["/lesson/abc", "/api/lesson/abc"]) expect([path, opened(path)]).toEqual([path, true]);
+  for (const path of ["/lesson", "/lesson/", "/lessons/abc", "/lesson/abc/edit", "/x/lesson/abc", "/api/lesson", "/api/lesson/", "/api/lessons/abc", "/api/lesson/abc/edit"]) expect([path, opened(path)]).toEqual([path, false]);
+});
+
+test("without a session the gate opens a shared mate's page, and nothing beside it", () => {
+  const opened = (path) => OPEN.some((open) => open.path.test(path));
+  expect(opened("/mate/abc")).toBe(true);
+  for (const path of ["/mate", "/mate/", "/mate/abc/add", "/mates", "/mates/abc", "/x/mate/abc", "/api/mate/abc"]) expect([path, opened(path)]).toEqual([path, false]);
+});
+
+test("without a session the gate opens a shared mate's and lesson's picture, and nothing beside them", () => {
+  const opened = (path) => OPEN.some((open) => open.path.test(path));
+  for (const path of ["/api/mate/abc/picture", "/api/lesson/abc/picture"]) expect([path, opened(path)]).toEqual([path, true]);
+  for (const path of ["/api/mate/abc/picture/x", "/api/lesson/abc/picture/x", "/api/mates/picture"]) expect([path, opened(path)]).toEqual([path, false]);
 });

@@ -211,7 +211,7 @@ export default function AppBuilderPage() {
   // Gone (deleted here, in another tab, or by someone else): back to Apps.
   const gone = data === null;
   useEffect(() => {
-    if (gone) router.replace("/apps");
+    if (gone) router.replace("/library");
   }, [gone, router]);
 
   // Until the app's own first page works, the sandbox serves the bare

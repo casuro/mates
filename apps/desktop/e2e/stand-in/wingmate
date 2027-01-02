@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Stands in for the program behind Wingmate (electron/mac-control.cjs): it speaks the same lines, hears nothing and touches nothing. What it is told
 // goes to `told.jsonl` in its folder. What it says after `talk` is the next line of `plays.json` there, each a list of lines, or what to wait for: a number of ms,
-// or the name of a file in its folder.
+// or the name of a file in its folder. In a lesson (`teach`) every turn takes one too, and its `done` says `lesson` and `why`; so does a `run`.
 const fs = require("node:fs"), path = require("node:path");
 const dir = process.env.MATES_MAC_DATA, at = (name) => path.join(dir, name);
 fs.mkdirSync(dir, { recursive: true });
@@ -12,9 +12,9 @@ const allowed = { screen: true, accessibility: true, microphone: true, input: tr
 const wait = async (what) => { if (typeof what === "number") return new Promise((r) => setTimeout(r, what)); while (!fs.existsSync(at(what))) await wait(3); };
 let job = null, answered = null, round = 0;
 
-async function play(id) {
+async function play(id, listens = true) {
   const plays = read("plays.json", []), mine = ++round, next = plays.shift();
-  if (!fs.existsSync(at("mute"))) setTimeout(() => { if (mine === round) say({ is: "level", level: 0 }); }, 2000); // the microphone is there
+  if (listens && !fs.existsSync(at("mute"))) setTimeout(() => { if (mine === round) say({ is: "level", level: 0 }); }, 2000); // the microphone is there
   if (!next) return;
   fs.writeFileSync(at("plays.json"), JSON.stringify(plays));
   job = id;
@@ -39,7 +39,8 @@ const does = {
     say({ is: "allowed", ...allowed });
     if (closes === "after") setTimeout(() => process.exit(0), 60);
   },
-  talk({ id }) { void play(id); },
+  talk({ id, teach }) { void play(id, teach?.why !== "begin"); },
+  run({ id }) { void play(id, false); },
   answer() { answered?.(); },
   stop() { if (fs.existsSync(at("deaf"))) return; round++; if (job) say({ is: "done", id: job, ok: false, stopped: true, text: "" }); job = null; },
   quit() { process.exit(0); },

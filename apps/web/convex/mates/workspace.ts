@@ -4,6 +4,7 @@ import { onOwnServer } from "../editionData";
 import { mutation, query } from "../_generated/server";
 import { requireServerSecret } from "../lib/serverSecret";
 import { activeMember, isActiveMember, isLanguageList, isLanguageTag } from "./index";
+import { isLocked, requireAllowed } from "./locked";
 
 // The desktop a person's mates share (schema: mateWorkspaces): one computer,
 // with a view per mate (mates.screen). The mate agent reports the sandbox it
@@ -34,7 +35,7 @@ export const identityForAgent = query({
   handler: async (ctx, { mateId, secret }) => {
     requireServerSecret(secret);
     const mate = await ctx.db.get(mateId);
-    if (!mate) return null;
+    if (!mate || isLocked(mate)) return null;
     const workspace = await ctx.db
       .query("mateWorkspaces")
       .withIndex("by_org_user", (q) => q.eq("organizationId", mate.organizationId).eq("userId", mate.ownerId))
@@ -57,7 +58,7 @@ export const homeForAgent = query({
   handler: async (ctx, { mateId, secret }) => {
     requireServerSecret(secret);
     const mate = await ctx.db.get(mateId);
-    if (!mate) return { ...DEFAULT_HOME, recorded: false };
+    if (!mate || isLocked(mate)) return { ...DEFAULT_HOME, recorded: false };
     const workspace = await ctx.db
       .query("mateWorkspaces")
       .withIndex("by_org_user", (q) => q.eq("organizationId", mate.organizationId).eq("userId", mate.ownerId))
@@ -93,6 +94,7 @@ export const setIdentityForAgent = mutation({
     requireServerSecret(secret);
     const mate = await ctx.db.get(mateId);
     if (!mate) throw new ConvexError("Mate not found");
+    requireAllowed(mate);
     // Sanity: a JSON object, not a page's worth of anything.
     if (identity.length > 200_000 || !identity.trim().startsWith("{")) throw new ConvexError("Not an identity");
     if (home && (!isLanguageTag(home.locale) || !isLanguageList(home.acceptLanguage))) throw new ConvexError("Not a language");
@@ -146,6 +148,7 @@ export const reportForAgent = mutation({
     requireServerSecret(secret);
     const mate = await ctx.db.get(mateId);
     if (!mate) throw new ConvexError("Mate not found");
+    requireAllowed(mate);
     const existing = await ctx.db
       .query("mateWorkspaces")
       .withIndex("by_org_user", (q) => q.eq("organizationId", mate.organizationId).eq("userId", mate.ownerId))

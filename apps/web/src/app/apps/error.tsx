@@ -24,7 +24,7 @@ export default function AppsError({ error, reset }: { error: Error & { digest?: 
             Try again
           </Button>
           <Button asChild variant="casuroDark" size="sm">
-            <Link href="/apps">All apps</Link>
+            <Link href="/library">Library</Link>
           </Button>
         </div>
       </div>

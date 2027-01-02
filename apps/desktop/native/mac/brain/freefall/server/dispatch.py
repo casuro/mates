@@ -25,6 +25,7 @@ from ..commands import (
     COORD_VERBS,
     ELEMENT_REF_VERBS,
     GUIDE_VERBS,
+    LESSON_VERBS,
     MAX_ACT_LINES,
     MUTATING,
     SHOW_VERBS,
@@ -401,6 +402,9 @@ class WireSink(Executor):
         # the task's own pick, which can differ from the session's (public #3124).
         self.scripted = scripted
         self.provider = provider
+        # A turn of a lesson: only its lines go out. They carry the session's
+        # mode, which is the one the client takes.
+        self.lesson = False
         self.clipboard_said = False
         # The brain's stop check (SessionBrain sets it): asked again after the
         # last await before a line is posted.
@@ -453,9 +457,9 @@ class WireSink(Executor):
 
     async def execute(self, cmd, frame):
         s = self.s
-        if self.scripted and not s.scripted_ok(self.item_mode(), self.provider):
+        if self.scripted and not s.scripted_ok("guide" if self.lesson else self.item_mode(), self.provider):
             return ExecResult(cmd, error="dry_run_only")
-        if s.mode == "guide" and cmd.verb not in GUIDE_VERBS:
+        if (s.mode == "guide" or self.lesson) and cmd.verb not in (LESSON_VERBS if self.lesson else GUIDE_VERBS):
             # The brain refuses these first; this holds even if a caller skips it.
             return ExecResult(cmd, error="guide_mode: Guide never acts")
         if cmd.verb == "say":
@@ -1417,6 +1421,21 @@ class SessionBrain(Brain):
     async def _start_retry(self, cmd, frame) -> None:
         await self._start_cmd(cmd, frame)
 
+    async def wipe_marks(self, frame):
+        # Past the gate and the run's history: there may be nothing to wipe, and that is fine.
+        if self._wiped or not self.cfg.draw or self._stopping():
+            return
+        self._wiped = True
+        s = self.executor.s
+        s.serial += 1
+        s.cmd_id = f"c_{s.serial:012d}"
+        await self.executor.execute(Command("clear", {}, "clear"), frame)
+        self.draw_budget.cleared()
+
+    def hears(self, text):
+        # A lesson: words said during a turn start the next one. They come back as "late".
+        return self.cfg.lesson is None and super().hears(text)
+
     def _dropped(self, raw, why):
         # Never its words: only how many characters they are.
         line = re.sub(r'"[^"]*"?', lambda m: f"({len(m[0].strip(chr(34)))} characters)", raw)
@@ -1426,7 +1445,7 @@ class SessionBrain(Brain):
         self._begins(cmd)
         if await self.asks_drive_first(cmd, timing, frame, assessment):
             return
-        if cmd.verb == "point" or self.refuses(cmd):
+        if cmd.verb in ("point", "lesson") or self.refuses(cmd):
             # Not sent to the client: the pointer lane returns lines, and each
             # one comes back through this method (cmd id, gate, client ack).
             # Guide mode refuses acting lines before they get a command id.
@@ -1445,6 +1464,8 @@ class SessionBrain(Brain):
             return  # too long for Windows Drive: no command id, the model splits it next turn
         if self.refuses_link_after_not_found(cmd, timing, assessment):
             return  # Drive: a name not found never turns into a web page or a download
+        if self.cfg.lesson is not None and cmd.verb in SHOW_VERBS:
+            await self.wipe_marks(frame)
         if not s.local:
             sync_held(self.executor.held, s.state.get("held", []))
         preview = await self._start_cmd(cmd, frame)
