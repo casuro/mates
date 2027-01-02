@@ -2,7 +2,6 @@ import { readFile } from "node:fs/promises";
 import path from "node:path";
 import type { Metadata } from "next";
 import { ImageResponse } from "next/og";
-import { COLOR_CHOICES } from "@/components/panel/agent-visuals";
 import type { MateFile } from "@/lib/mate-file";
 import { PRODUCT_NAME, SITE_NAME, siteUrl } from "@/lib/site";
 import { animalFor, mascotCharacter, type MascotCharacterId } from "../../../convex/lib/agentLooks";
@@ -14,7 +13,7 @@ import { animalFor, mascotCharacter, type MascotCharacterId } from "../../../con
 
 const SIZE = { width: 1200, height: 630 };
 // Brand colours (globals.css), which a picture cannot read from there.
-const NIGHT = "#10121a", BLUE = "#1676d8", MUTED = "#f0f4f9";
+const INK = "#10121a", MUTED = "#f0f4f9";
 const WIDTH = 576;
 
 // Each path in full, so that the build takes the file along.
@@ -24,7 +23,7 @@ const ANIMALS: Record<MascotCharacterId, () => Promise<Buffer>> = {
   elephant: () => readFile(path.join(process.cwd(), "public/images/mascot-clips/elephant/portrait-neutral.png")),
   "red-panda": () => readFile(path.join(process.cwd(), "public/images/mascot-clips/red-panda/portrait-neutral.png")),
 };
-/** How far down each goes, so that one cut off above the edge of its picture still fills the circle. */
+/** How far down each goes, so that one cut off above the edge of its picture still fills its tile. */
 const DROP: Record<MascotCharacterId, number> = { penguin: 0, koala: 0, elephant: 32, "red-panda": 28 };
 const mark = () => readFile(path.join(process.cwd(), "public/mates-icon.png"));
 const font = () => readFile(path.join(process.cwd(), "src/components/share-card/SchibstedGrotesk-Medium.ttf"));
@@ -79,32 +78,31 @@ interface Card {
   /** Under the title, smaller. */
   line: string;
   face: Face;
-  ground: string;
 }
 
 // Cut to what fits in ordinary words; `height` holds back one of nothing but wide letters.
 const held = (height: number) => ({ display: "flex", width: WIDTH, maxHeight: height, overflow: "hidden", wordBreak: "break-word" }) as const;
 
-async function drawn({ title, line, face, ground }: Card): Promise<ArrayBuffer> {
+async function drawn({ title, line, face }: Card): Promise<ArrayBuffer> {
   const size = title.length > 50 ? 50 : title.length > 24 ? 60 : 76;
   const [icon, data] = await Promise.all([mark(), font()]);
   /* eslint-disable @next/next/no-img-element -- drawn into a picture, not onto a page */
   const image = new ImageResponse(
     (
-      <div style={{ width: "100%", height: "100%", display: "flex", background: NIGHT, color: "#ffffff", fontFamily: "Schibsted" }}>
+      <div style={{ width: "100%", height: "100%", display: "flex", background: MUTED, color: INK, fontFamily: "Schibsted" }}>
         <div style={{ width: 720, height: "100%", display: "flex", flexDirection: "column", justifyContent: "space-between", padding: 72 }}>
           <div style={{ display: "flex", flexDirection: "column" }}>
             <div style={{ ...held(Math.ceil(size * 4.4)), fontSize: size, lineHeight: 1.1, letterSpacing: "-0.02em" }}>{cut(title, 80)}</div>
-            {line && <div style={{ ...held(130), marginTop: 24, fontSize: 32, lineHeight: 1.35, color: MUTED, opacity: 0.7 }}>{cut(line, 88)}</div>}
+            {line && <div style={{ ...held(130), marginTop: 24, fontSize: 32, lineHeight: 1.35, opacity: 0.6 }}>{cut(line, 88)}</div>}
           </div>
           <div style={{ display: "flex", alignItems: "center" }}>
             <img src={inline(icon)} alt="" width={48} height={48} style={{ borderRadius: 11 }} />
             <div style={{ display: "flex", marginLeft: 16, fontSize: 30 }}>{PRODUCT_NAME}</div>
           </div>
         </div>
-        <div style={{ width: 480, height: "100%", display: "flex", alignItems: "center", justifyContent: "center", background: ground }}>
-          <div style={{ width: 360, height: 360, display: "flex", borderRadius: 180, overflow: "hidden", background: "#ffffff" }}>
-            <img src={face.src} alt="" width={360} height={360} style={{ objectFit: "contain", marginTop: face.drop }} />
+        <div style={{ width: 480, height: "100%", display: "flex", alignItems: "center", justifyContent: "flex-end", paddingRight: 72 }}>
+          <div style={{ width: 384, height: 384, display: "flex", borderRadius: 112, overflow: "hidden", background: "#ffffff" }}>
+            <img src={face.src} alt="" width={384} height={384} style={{ objectFit: "contain", marginTop: face.drop }} />
           </div>
         </div>
       </div>
@@ -140,16 +138,15 @@ async function faceOf(mate: MateFile, own: string | null): Promise<Face> {
 
 export const matePicture = (find: () => Promise<{ mate: MateFile; picture: string | null } | null>) =>
   picture(find, async ({ mate, picture: own }) => ({
-    title: drawable(mate.name) || "A mate",
+    title: drawable(mate.name) ? `Meet ${drawable(mate.name)}` : "Meet my mate",
     line: drawable(mate.description),
     face: await faceOf(mate, own),
-    ground: (COLOR_CHOICES[mate.color] ?? COLOR_CHOICES.emerald).ink,
   }));
 
 const stepCount = (steps: number) => `${steps} ${steps === 1 ? "step" : "steps"}`;
 
 export const lessonPicture = (find: () => Promise<{ title: string; steps: number } | null>) =>
-  picture(find, async ({ title, steps }) => ({ title: drawable(title) || "A lesson", line: stepCount(steps), face: await animal("penguin"), ground: BLUE }));
+  picture(find, async ({ title, steps }) => ({ title: drawable(title) || "A lesson", line: stepCount(steps), face: await animal("penguin") }));
 
 /** What a shared link says of itself to a chat it is pasted in. `mark`: another one for another picture, which chats keep by its address. */
 export function shareMetadata({ kind, token, title, description, mark: seen }: { kind: "mate" | "lesson"; token: string; title: string; description: string; mark: string }): Metadata {

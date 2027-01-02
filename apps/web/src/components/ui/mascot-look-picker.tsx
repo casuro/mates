@@ -1,6 +1,6 @@
 "use client";
 
-import { PencilSimple, Sparkle } from "@phosphor-icons/react/ssr";
+import { PencilSimple, Sparkle, UploadSimple } from "@phosphor-icons/react/ssr";
 import { MateMascot } from "@/components/ui/mate-mascot";
 import {
   Popover,
@@ -12,10 +12,13 @@ import { MASCOT_CHARACTERS } from "../../../convex/lib/agentLooks";
 import type { OwnAvatar } from "@/lib/own-avatar";
 import { cn } from "@/lib/utils";
 
+const OFFER =
+  "flex h-9 flex-1 cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-casuro-dark/[0.06] text-[13px] font-medium text-casuro-dark transition-colors hover:bg-casuro-dark/10";
+
 /**
  * A mate's face as its own look picker, for its edit dialog: one of the
- * animals, or an avatar made for it (`avatar`), made from here with
- * Generate. Choosing an animal takes the avatar off again.
+ * animals, or an avatar of its own (`avatar`), from here with
+ * Generate or Upload. Choosing an animal takes the avatar off again.
  */
 export function MascotLookPicker({
   shape,
@@ -24,6 +27,7 @@ export function MascotLookPicker({
   disabled = false,
   avatar,
   onGenerate,
+  onUpload,
   onBuiltIn,
   onChange,
 }: {
@@ -36,6 +40,8 @@ export function MascotLookPicker({
   avatar?: OwnAvatar | null;
   /** Offers Generate, which makes a mate its own avatar. */
   onGenerate?: () => void;
+  /** Offers Upload, for pictures of the person's own. */
+  onUpload?: () => void;
   /** An animal was chosen, in place of its own avatar. */
   onBuiltIn?: () => void;
   onChange: (shape: string) => void;
@@ -80,18 +86,24 @@ export function MascotLookPicker({
             );
           })}
         </div>
-        {onGenerate && (
-          <PopoverClose asChild>
-            <button
-              type="button"
-              onClick={onGenerate}
-              className="mt-1.5 flex h-9 w-full cursor-pointer items-center justify-center gap-1.5 rounded-xl bg-casuro-dark/[0.06] text-[13px] font-medium text-casuro-dark transition-colors hover:bg-casuro-dark/10"
-            >
-              <Sparkle className="size-4" />
-              Generate
-            </button>
-          </PopoverClose>
-        )}
+        <div className="mt-1.5 flex gap-1.5 empty:hidden">
+          {onGenerate && (
+            <PopoverClose asChild>
+              <button type="button" onClick={onGenerate} className={OFFER}>
+                <Sparkle className="size-4" />
+                Generate
+              </button>
+            </PopoverClose>
+          )}
+          {onUpload && (
+            <PopoverClose asChild>
+              <button type="button" onClick={onUpload} className={OFFER}>
+                <UploadSimple className="size-4" />
+                Upload
+              </button>
+            </PopoverClose>
+          )}
+        </div>
       </PopoverContent>
     </Popover>
   );

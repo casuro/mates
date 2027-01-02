@@ -416,6 +416,7 @@ const api: Api = {
   mateShare: {
     async get(m) { await wait(200); if (isOut()) throw new Error("Sign in to share this mate."); const it = find(m), text = copyOf(it); return { text, start: q.has("share") ? text.replace("## Routines", "- Office hours are on Tuesdays\n\n## Routines") : sharedMates.get(m) ?? text, shared: sharedMates.has(m) }; },
     async copy(m, text) { await wait(300); sharedMates.set(m, text); console.log("copied", `https://app.example.com/mate/${m}`); },
+    async prepare(m, text) { await wait(200); console.log("prepared", m, text.length); },
     async stop(m) { await wait(300); sharedMates.delete(m); },
   },
   async standIn(m) { const it = find(m); if (it.held) side(it, { home: "mac", away: "cloud" }); changed(); },

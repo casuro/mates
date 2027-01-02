@@ -34,7 +34,7 @@ Whoever has the link can read all of it, so put in only what your owner asked fo
         if (file.length > LONGEST) throw new Error("The file is too long.");
         if (signal?.aborted) throw new Error("This turn is over.");
         const cut = (await share().prepare(there, file)).trim() !== file.trim();
-        return text(`${cut ? "Something that looked private was taken out of it. " : ""}The copy is ready, and not shared yet. Your owner finds a Share button here in the chat: they look it over and press Copy link.`);
+        return text(`${cut ? "Something that looked private was taken out of it. " : ""}The copy is ready, and not shared yet. Your owner finds it on a card under your reply: they look it over and press Copy link.`);
       },
       said: () => ({ text: "Prepared a copy to share", doing: "Preparing a copy to share", share: true }),
     },

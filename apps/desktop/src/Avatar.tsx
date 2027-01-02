@@ -7,7 +7,7 @@ import type { AvatarState, Mate } from "./types";
 const TILE = "bg-[light-dark(#dce6f1,#4a4a4a)]";
 
 /** The picture itself, for every size: a mate's own avatar, and its character where that cannot be loaded. */
-function Figure({ face, avatar, at }: Look & { at: AvatarState }) {
+export function Figure({ face, avatar, at }: Look & { at: AvatarState }) {
   const [bad, setBad] = useState<string[]>([]), src = drawn({ face, avatar }, at, bad);
   return <img src={src} alt="" draggable={false} onError={() => setBad((b) => (b.includes(src) ? b : [...b, src]))} className="block size-full" />;
 }

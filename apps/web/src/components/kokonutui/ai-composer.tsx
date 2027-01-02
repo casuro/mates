@@ -96,6 +96,8 @@ export interface ComposerMessage {
 }
 
 export interface AIComposerProps {
+  /** Hears of words that somebody else puts in the box, after what is there. The same function on every render. */
+  onFill?: (take: (words: string) => void) => () => void;
   placeholder?: string;
   /** Names the field for screen readers. */
   label?: string;
@@ -697,6 +699,7 @@ export default function AIComposer({
   activity,
   tall = false,
   disabled = false,
+  onFill,
   id,
   className,
 }: AIComposerProps) {
@@ -769,6 +772,20 @@ export default function AIComposer({
     setDismissedAt(null);
     pendingCaretRef.current = nextCaret;
   };
+
+  useEffect(
+    () =>
+      onFill?.((words) => {
+        setValue((was) => (was.trim() ? `${was.trimEnd()}\n${words}` : words));
+        // After the dialog the words came from has given the focus back.
+        setTimeout(() => {
+          const el = textareaRef.current;
+          el?.focus();
+          el?.setSelectionRange(el.value.length, el.value.length);
+        }, 60);
+      }),
+    [onFill],
+  );
 
   const addFiles = (list: FileList | File[]) => {
     if (!accept) {

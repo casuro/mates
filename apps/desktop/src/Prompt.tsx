@@ -71,6 +71,13 @@ export function write(id: string, text: string) {
   // After what is done now: a message is given away before its words are said to be gone, so it is answered where the box said.
   queueMicrotask(tellDrafts);
 }
+/** Puts words in a mate's box, after what is there, for its owner to go on from. */
+export function begin(id: string, name: string, words: string) {
+  const was = draftOf(id).trimEnd();
+  write(id, was ? `${was}\n${words}` : words);
+  // After the dialog they came from has given the focus back.
+  setTimeout(() => { const box = document.querySelector<HTMLTextAreaElement>(`textarea[aria-label="${CSS.escape(`Message ${name}`)}"]`); box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); }, 60);
+}
 // The mates with words in their box, as the main process was told: `Api.drafting`.
 let homeFor: string | undefined;
 const told = new Set<string>();

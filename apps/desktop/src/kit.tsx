@@ -80,7 +80,7 @@ export function PlanMark({ agent, size = 16 }: { agent: Agent; size?: number }) 
 }
 
 /** The browser's own modal dialog: it keeps the keyboard inside, and Escape closes it. Mounted while open. */
-export function Dialog({ title, onClose, children, wide, form, bare, whole, over }: { title: string; /** Takes the place of the dialog it was opened from until it closes. */ over?: boolean; /** The title takes the lines it needs, and is not cut. */ whole?: boolean; onClose: () => void; children: ReactNode; wide?: boolean; /** For a form: it never scrolls as a whole, what is in it gives way. "large" for a long text, "compact" for a window of short rows. */ form?: boolean | "large" | "compact"; /** No title row, and near the top: for a list. */ bare?: boolean }) {
+export function Dialog({ title, onClose, children, wide, form, bare, whole, over, mute }: { title: string; /** The title is heard, not seen: what is in it shows its own. */ mute?: boolean; /** Takes the place of the dialog it was opened from until it closes. */ over?: boolean; /** The title takes the lines it needs, and is not cut. */ whole?: boolean; onClose: () => void; children: ReactNode; wide?: boolean; /** For a form: it never scrolls as a whole, what is in it gives way. "large" for a long text, "compact" for a window of short rows. */ form?: boolean | "large" | "compact"; /** No title row, and near the top: for a list. */ bare?: boolean }) {
   const ref = useRef<HTMLDialogElement>(null), id = useId();
   useCover();
   useEffect(() => {
@@ -99,7 +99,7 @@ export function Dialog({ title, onClose, children, wide, form, bare, whole, over
       className={cn("plain-focus appear visible w-[calc(100vw-48px)] has-[dialog[data-over]]:invisible border border-floating-border bg-popover shadow-floating text-casuro-dark [--quiet:var(--quiet-strong)] [--surface:var(--popover)]", form ? cn("m-auto max-h-[calc(100vh-32px)] rounded-[10px] open:flex", form === "large" ? "h-[680px] max-w-[760px]" : form === "compact" ? "max-w-[440px]" : "max-w-[480px]") : "max-h-[calc(100vh-48px)] rounded-xl", bare ? "mx-auto mt-[14vh] max-w-[400px]" : form ? "" : wide ? "m-auto max-w-[440px]" : "m-auto max-w-[340px]")}>
       {bare ? children : (
         <div className={form ? "flex min-h-0 min-w-0 flex-1 flex-col p-5" : "p-4"}>
-          <h2 id={id} className={cn("mb-3 shrink-0 pr-8 text-[15px] leading-5 font-medium", whole ? "[overflow-wrap:anywhere]" : "truncate")}>{title}</h2>
+          <h2 id={id} className={mute ? "sr-only" : cn("mb-3 shrink-0 pr-8 text-[15px] leading-5 font-medium", whole ? "[overflow-wrap:anywhere]" : "truncate")}>{title}</h2>
           <IconButton label="Close" onClick={onClose} className={cn("absolute", form ? "top-[18px] right-3.5" : "top-[13px] right-2.5")}><X size={16} /></IconButton>
           {children}
         </div>
@@ -141,7 +141,7 @@ export const onTop = (el: HTMLElement | null) => { if (el && !el.matches(":popov
 
 /** A button and the list it opens, placed on the window so that no scrolling box cuts it. */
 export function Menu({ trigger, label, items, align = "left", covering = true, find, dots, as, foot, begun, width, className }: {
-  trigger: ReactNode; label: string; items: MenuItem[]; align?: "left" | "right" | "beside"; /** False for one that can never lie over a live page. */ covering?: boolean; /** Puts a search field over a long list, with these words. */ find?: string; /** Wide, with a dot before the chosen one in place of a tick after it. */ dots?: boolean; /** "field": as wide as its button, for one of a form. "tiles": the icons alone, four in a row. */ as?: "field" | "tiles"; /** Opens by itself, as soon as it is there. */ begun?: boolean; /** Of the list, where its own is too narrow. */ width?: number; /** One more thing to do, under the tiles. */ foot?: { label: string; icon: ReactNode; onPick: () => void }; className?: string;
+  trigger: ReactNode; label: string; items: MenuItem[]; align?: "left" | "right" | "beside"; /** False for one that can never lie over a live page. */ covering?: boolean; /** Puts a search field over a long list, with these words. */ find?: string; /** Wide, with a dot before the chosen one in place of a tick after it. */ dots?: boolean; /** "field": as wide as its button, for one of a form. "tiles": the icons alone, four in a row. */ as?: "field" | "tiles"; /** Opens by itself, as soon as it is there. */ begun?: boolean; /** Of the list, where its own is too narrow. */ width?: number; /** One more thing to do, under the tiles. */ foot?: { label: string; icon: ReactNode; onPick: () => void }[]; className?: string;
 }) {
   const [at, setAt] = useState<CSSProperties | null>(null), open = at !== null, [sought, setSought] = useState("");
   const words = sought.trim().toLowerCase(), shown = words ? items.filter((i) => typeof i === "object" && "label" in i && i.label.toLowerCase().includes(words)) : items;
@@ -207,8 +207,8 @@ export function Menu({ trigger, label, items, align = "left", covering = true, f
             </div>
           ))}
           {foot && (
-            <div className="col-span-4 -mx-[6px] mt-1 border-t border-line px-[6px] pt-[6px]">
-              <button type="button" role="menuitem" tabIndex={-1} onClick={() => shut(foot.onPick)} className="plain-focus flex h-7 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-medium hover:bg-tint/10 focus:bg-tint/10 dark:hover:bg-tint/14 dark:focus:bg-tint/14">{foot.icon}{foot.label}</button>
+            <div className="col-span-4 -mx-[6px] mt-1 flex gap-1 border-t border-line px-[6px] pt-[6px]">
+              {foot.map((f) => <button key={f.label} type="button" role="menuitem" tabIndex={-1} onClick={() => shut(f.onPick)} className="plain-focus flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md text-[13px] font-medium hover:bg-tint/10 focus:bg-tint/10 dark:hover:bg-tint/14 dark:focus:bg-tint/14">{f.icon}{f.label}</button>)}
             </div>
           )}
         </div>

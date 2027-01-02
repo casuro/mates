@@ -10,13 +10,13 @@ import { attempt, cn, complain, errorText } from "./lib";
 import type { AvatarMaker as Maker, AvatarReference, AvatarState, MateAvatar, State } from "./types";
 
 const marksOf = (state: State): Record<Maker, ReactNode> => ({ chatgpt: <PlanMark agent="codex" size={14} />, cloud: <ServerMark state={state} size={14} /> });
-const STATES: [AvatarState, string][] = [["standing", "Standing"], ["laptop", "Working"], ["phone", "On a call"]];
+export const STATES: [AvatarState, string][] = [["standing", "Standing"], ["laptop", "Working"], ["phone", "On a call"]];
 const TYPES = ["image/png", "image/jpeg", "image/webp"], MOST = 3, LARGEST = 10 * 1024 * 1024, WORDS = 1000, DRAFTS = 4;
 type Reference = AvatarReference & { url: string };
 let lastBy: Maker | undefined;
 
 /** A picture, or the place of one that is being made or did not work. */
-function Tile({ url, size, busy, bad }: { url?: string | null; size: number; busy?: boolean; bad?: string }) {
+export function Tile({ url, size, busy, bad }: { url?: string | null; size: number; busy?: boolean; bad?: string }) {
   return (
     <span className="relative flex shrink-0 items-center justify-center overflow-hidden bg-[light-dark(#dce6f1,#4a4a4a)] text-muted-foreground" style={{ width: size, height: size, borderRadius: size * 0.28 }}>
       {url && <img src={url} alt="" draggable={false} className={cn("block size-full object-cover", busy && "opacity-35")} />}

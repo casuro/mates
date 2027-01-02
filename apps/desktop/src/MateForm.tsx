@@ -3,10 +3,11 @@ import { useEffect, useRef, useState, type KeyboardEvent, type PointerEvent } fr
 import { useSignIn } from "./Account";
 import { Avatar } from "./Avatar";
 import { AvatarMaker } from "./AvatarMaker";
+import { AvatarUpload } from "./AvatarUpload";
 import { DEFAULT_VOICE, voiceOf, VOICES } from "../../web/src/lib/mate-chat/voices";
 import { drop, useNewest } from "./avatars";
 import { anyFace, CHARACTERS, readFace } from "./faces";
-import { ChevronDown, Cloud, Dynamic, Laptop, LayoutTemplate, Pencil, Server, Sound, Sparkles, type Icon } from "./icons";
+import { ChevronDown, Cloud, Dynamic, Laptop, LayoutTemplate, Pencil, Server, Sound, Sparkles, Upload, type Icon } from "./icons";
 import { areaClass, Button, fieldButton, Keys, Menu } from "./kit";
 import { attempt, cn, complain } from "./lib";
 import { ModelField } from "./ModelPicker";
@@ -22,7 +23,8 @@ const trimmed = ({ avatar: _, ...d }: Draft) => ({ ...d, name: d.name.trim(), jo
 
 /** One of the characters, or an avatar of its own. The own one stays there to go back to. */
 export function FacePicker({ state, draft, set, own, onMade, size = 64 }: { size?: number; state: State; draft: Draft; set: (d: Draft) => void; own: MateAvatar | null; onMade: (avatar: MateAvatar) => void }) {
-  const { face } = draft, avatar = useNewest(draft.avatar), mine = useNewest(own), now = readFace(face), [making, setMaking] = useState(false);
+  const { face } = draft, avatar = useNewest(draft.avatar), mine = useNewest(own), now = readFace(face), [making, setMaking] = useState<"words" | "pictures">();
+  const ends = { onClose: () => setMaking(undefined), onDone: (made: MateAvatar) => { onMade(made); set({ ...draft, avatar: made }); setMaking(undefined); } };
   return (
     <>
       <Menu label="Face" as="tiles" className="group relative block rounded-[28%] focus-visible:outline-offset-2"
@@ -34,8 +36,9 @@ export function FacePicker({ state, draft, set, own, onMade, size = 64 }: { size
           ...(mine ? [{ label: "Its own", icon: <Avatar face={face} avatar={mine} size={40} />, checked: !!avatar, onPick: () => set({ ...draft, avatar: mine }) }] : []),
           ...Object.entries(CHARACTERS).map(([id, c]) => ({ label: c.label, icon: <Avatar face={id} size={40} />, checked: !avatar && id === now, onPick: () => set({ ...draft, face: id, avatar: null }) })),
         ]}
-        foot={window.api.avatars && { label: "Generate", icon: <Sparkles size={14} />, onPick: () => setMaking(true) }} />
-      {making && <AvatarMaker state={state} onClose={() => setMaking(false)} onDone={(made) => { onMade(made); set({ ...draft, avatar: made }); setMaking(false); }} />}
+        foot={window.api.avatars && [{ label: "Generate", icon: <Sparkles size={14} />, onPick: () => setMaking("words") }, { label: "Upload", icon: <Upload size={14} />, onPick: () => setMaking("pictures") }]} />
+      {making === "words" && <AvatarMaker state={state} {...ends} />}
+      {making === "pictures" && <AvatarUpload {...ends} />}
     </>
   );
 }

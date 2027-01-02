@@ -252,7 +252,7 @@ function TurnView({ turn: t, mate, last, shares, replies, runs }: { turn: Turn; 
       {(live || steps || (t.asked && reply)) && <Worked mate={mate} worked={t.worked} live={live} open={open} onToggle={steps ? () => setPicked(!open) : undefined} />}
       {t.parts.map((p) => Array.isArray(p) ? open && <Steps key={p[0].id} items={p} /> : <Message key={p.id} item={p} jobs={p === reply ? jobs : undefined} apps={p === reply ? apps : undefined} who={mate.name} first={runs.has(p.id)} chat={replies ? mate.id : undefined} actions={p === reply ? (last ? "shown" : "hover") : undefined} />)}
       {!reply && (jobs || apps) && <Cards jobs={jobs} apps={apps} />}
-      {t.share && <SharePrepared mateId={mate.id} open={shares} />}
+      {t.share && <SharePrepared mate={mate} open={shares} />}
       {live && mate.status === "working" && <Doing mate={mate} said={t.parts.flat().at(-1)?.text} />}
     </div>
   );

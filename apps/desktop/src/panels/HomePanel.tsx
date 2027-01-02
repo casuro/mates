@@ -1,6 +1,6 @@
 // Ported from Orca (MIT, see THIRD_PARTY_NOTICES.md): components/bots/{BotActivityPanel,BotPanelRow,BotNeedRow}.tsx and items/bot-item-row-hover-actions.ts.
 import { useState, type ReactNode } from "react";
-import { CalendarClock, Check, Ellipsis, Eraser, Hand, Loader, Monitor, Pause, Pencil, Play, Plus, SquarePen, Trash } from "../icons";
+import { CalendarClock, Check, Ellipsis, Eraser, Hand, Loader, Monitor, Pause, Pencil, Play, Plus, Share, SquarePen, Trash } from "../icons";
 import { Avatar, MarkedFace } from "../Avatar";
 import { isOffline, useCan } from "../cloud";
 import { EditFace } from "../EditFace";
@@ -8,6 +8,7 @@ import { Menu } from "../kit";
 import { attempt, cn, elapsed, firstLine, soon, useLastWords, useNow, useRoutines, when } from "../lib";
 import { titleOf } from "../NeedsCard";
 import { ask, open, showPanel, useAppState, useMate } from "../panes";
+import { shareMate } from "../ShareMate";
 import type { Mate, Need, Routine } from "../types";
 import { useEnded, useStill } from "./ended";
 import { openNotes } from "./NotesDialog";
@@ -32,9 +33,10 @@ export default function HomePanel({ mateId }: { mateId: string; covered?: boolea
         {!still && <div className="flex shrink-0 items-center gap-1">
           <button type="button" aria-label={`Edit ${mate.name}`} title="Edit" onClick={() => ask({ what: "edit", mateId })} className={small}><Pencil size={14} /></button>
           <Menu label="More" align="right" covering={false} className={small} trigger={<Ellipsis size={14} />} items={[
+            ...(mate.problem ? [] : [{ label: "Share", icon: <Share size={14} />, onPick: () => void shareMate(mateId) }]),
             ...(can.notes ? [{ label: "Notes", icon: <SquarePen size={14} />, onPick: () => openNotes(mateId) }] : []),
             ...(can.clearChat ? [{ label: "Clear the chat", icon: <Eraser size={14} />, onPick: () => ask({ what: "clear", mateId }) }] : []),
-            ...(can.notes || can.clearChat ? ["line" as const] : []),
+            ...(!mate.problem || can.notes || can.clearChat ? ["line" as const] : []),
             { label: `Remove ${mate.name}`, icon: <Trash size={14} />, danger: true, onPick: () => ask({ what: "remove", mateId }) },
           ]} />
         </div>}

@@ -208,7 +208,8 @@ const written = (text: string) => (/^[\p{L}\p{N}][^:#"'\\]*$/u.test(text) && !/^
 
 const ROUTINE = /^[-*+]\s+(.+):\s*((?:every|daily|hourly|weekdays|(?:mon|tues|wednes|thurs|fri|satur|sun)days?)\b.*)$/i;
 
-function whenOf(text: string): When | null {
+/** The time in words, or null when they name none. */
+export function whenOf(text: string): When | null {
   const words = text.toLowerCase().replace(/[.\s]+$/, "").replace(/\s+/g, " ");
   const often = words === "hourly" ? ["", "", "hour"] : /^every (?:(\d{1,5}) )?(minute|hour)s?$/.exec(words);
   if (often) return { every: "minutes", minutes: Number(often[1] || 1) * (often[2] === "hour" ? 60 : 1) };
@@ -273,7 +274,10 @@ export function writeMateFile(given: MateFile): string {
 }
 
 /** What a file says, however a person changed it, or an Error with a sentence for them. */
-export function readMateFile(given: string): MateFile {
+export const readMateFile = (given: string): MateFile => checked(openMateFile(given));
+
+/** The same with nothing refused for its length or for what is missing, for whoever is about to change it. */
+export function openMateFile(given: string): MateFile {
   if (given.length > FILE_MAX) throw new Error(`The file has ${count(given.length)} characters. At most ${count(FILE_MAX)} can be shared.`);
   let lines = block(given).split("\n");
   let top = new Map<string, string>();
@@ -349,7 +353,7 @@ export function readMateFile(given: string): MateFile {
     mate.lessons.push({ title, description: about.join(" "), body: text.map(freed).join("\n") });
   }
   mate.job = [block(job.join("\n")), block(beside.join("\n"))].filter(Boolean).join("\n\n");
-  return checked(tidied(mate));
+  return tidied(mate);
 }
 
 /** What is refused, and why. */

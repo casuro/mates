@@ -591,11 +591,11 @@ const PARTS = {
     });
     await check("a mate is shared by a link: the file is looked at, changed, sent out and taken back", async () => {
       if ((await app.state()).cloud.link !== "ready") { await signIn(); await cameBack(); }
-      const share = async (name) => { await app.clickOn(`nav button[aria-label="More for ${name}"], button[aria-label="More for ${name}"]`); await app.click("Share"); }, file = "dialog[open] textarea";
-      await share("Mia"); await until("the file", () => app.run(`document.querySelector("${file}")?.value.includes("name: Mia")`)); await app.shot("mate-share");
-      await app.type(file, "---\nname: Mia\n---\n\nHelps students.", { replace: true }); await app.sees("Start over"); await app.click("Copy link"); await app.sees("Link copied");
+      const share = async (name) => { await app.clickOn(`nav button[aria-label="More for ${name}"], button[aria-label="More for ${name}"]`); await app.click("Share"); }, row = (title) => app.run(`[...document.querySelectorAll("dialog[open] li button")].find((b) => b.innerText.startsWith("${title}")).click()`);
+      await share("Mia"); await app.sees("What it knows"); await app.shot("mate-share"); await row("Job"); await app.sees("Description");
+      await app.type("dialog[open] textarea[id$=job]", "Helps students.", { replace: true }); await app.clickOn("dialog[open] button[aria-label=Back]"); await app.click("Copy link"); await app.sees("Link copied");
       assert.match(await app.inMain("return global.e2eCopied"), /^https:\/\/app\.test\/mate\/[\w-]{43}$/); assert.match(await cloud(`return s.mateLinks.get("m1").shared.text`), /Helps students/);
-      await app.click("Stop sharing"); await app.sees("Stop sharing Mia?"); await app.clickOn("dialog[open] dialog[open] button.bg-destructive, dialog[open] dialog[open] div:last-child > button:last-child"); await until("it to be taken back", () => cloud(`return !s.mateLinks.get("m1").shared`));
+      await app.clickOn("dialog[open] button[aria-label=More]"); await app.click("Stop sharing"); await app.sees("Stop sharing Mia?"); await app.clickOn("dialog[open] dialog[open] button.bg-destructive, dialog[open] dialog[open] div:last-child > button:last-child"); await until("it to be taken back", () => cloud(`return !s.mateLinks.get("m1").shared`));
       await app.key("Escape"); await until("the dialog to close", () => app.run(`!document.querySelector("dialog[open]")`));
     });
     await check("a mate of each home at work at once, side by side", async () => {

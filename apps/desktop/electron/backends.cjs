@@ -98,6 +98,7 @@ function createBackends({ mac, cloud, avatars, apps, preview, send, changed, pai
     "mateShare.get": async (id) => await cloud.mateShare.get(shareable(id)),
     /** Gives the link, which main.cjs puts on the clipboard. */
     "mateShare.copy": async (id, text) => await cloud.mateShare.publish(shareable(id), String(text ?? "")),
+    "mateShare.prepare": async (id, text) => void (await cloud.mateShare.prepare(shareable(id), String(text ?? ""))),
     "mateShare.stop": async (id) => await cloud.mateShare.stop(shareable(id)),
     standIn: async (id) => pairs.standIn(id),
     drafting: async (id, has) => { if (typeof id === "string") pairs.drafting(id, has); },
@@ -116,7 +117,7 @@ function createBackends({ mac, cloud, avatars, apps, preview, send, changed, pai
     ...Object.fromEntries(["stop", "start", "usage"].map((n) => [`apps.preview.${n}`, async (id) => await apps.view[n](id)])),
     /** As last read, at once. A first reading that takes longer comes as news. */
     "usage.get": async () => { await ask("get", PATIENCE); return usage(); },
-    ...(avatars ? Object.fromEntries(["makers", "start", "redraft", "choose", "again", "drop"].map((n) => [`avatars.${n}`, async (...args) => await avatars[n](...args)])) : {}),
+    ...(avatars ? Object.fromEntries(["makers", "start", "own", "redraft", "choose", "again", "drop"].map((n) => [`avatars.${n}`, async (...args) => await avatars[n](...args)])) : {}),
     "usage.refresh": async () => { await ask("refresh", LIMIT); return usage(); },
     "activity.get": async (cursor) => await activity.get(cursor),
   };
