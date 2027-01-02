@@ -204,6 +204,7 @@ import type * as microApps_http from "../microApps/http.js";
 import type * as microApps_jobs from "../microApps/jobs.js";
 import type * as microApps_keyLock from "../microApps/keyLock.js";
 import type * as microApps_keyRelay from "../microApps/keyRelay.js";
+import type * as microApps_liveLogs from "../microApps/liveLogs.js";
 import type * as microApps_localWork from "../microApps/localWork.js";
 import type * as microApps_manage from "../microApps/manage.js";
 import type * as microApps_mateAsks from "../microApps/mateAsks.js";
@@ -446,6 +447,7 @@ declare const fullApi: ApiFromModules<{
   "microApps/jobs": typeof microApps_jobs;
   "microApps/keyLock": typeof microApps_keyLock;
   "microApps/keyRelay": typeof microApps_keyRelay;
+  "microApps/liveLogs": typeof microApps_liveLogs;
   "microApps/localWork": typeof microApps_localWork;
   "microApps/manage": typeof microApps_manage;
   "microApps/mateAsks": typeof microApps_mateAsks;

@@ -76,7 +76,7 @@ export function matchApp(mine: App[], wanted: string): App {
   throw new ConvexError(named.length ? `${named.length} apps have that name; use an id: ${list}` : `No app is called "${wanted}". The apps: ${list}`);
 }
 
-async function appFor(ctx: Ctx, secret: string, mateId: Id<"mates">, wanted: string) {
+export async function appFor(ctx: Ctx, secret: string, mateId: Id<"mates">, wanted: string) {
   const { mate, user } = await ownerOf(ctx, secret, mateId);
   const app = matchApp(await managedApps(ctx, user, mate.organizationId), wanted);
   const session = app.sessionId ? await ctx.db.get(app.sessionId) : null;

@@ -709,3 +709,12 @@ test("providersFromEnv: the fake when asked, else a clear error for missing conf
   expect(files.message).toContain("MICRO_APPS_TIGRIS_ACCESS_KEY_ID");
   expect(requests.length).toBe(0);
 });
+
+test("fly logs: what the app printed, oldest first, with the platform's own token", async () => {
+  const line = (timestamp, message, level = "info") => ({ id: "x", attributes: { timestamp, message, level } });
+  route("GET", /^api\.fly\.io\/api\/v1\/apps\/acme-crm\/logs\?/, json(200, { data: [line("2026-12-30T10:00:02Z", "Error: no visitor", "error"), line("2026-12-30T10:00:01Z", "\u001b[33mGET\u001b[0m /"), line("2026-12-30T10:00:01Z", "2026 [01MAZY21THV2VC28NC51YV50ME:fc_api] API server started."), line("2026-12-30T10:00:03Z", "")], meta: { next_token: "n" } }));
+  const fly = new FlyMachines(flyConfig, fast);
+  expect((await fly.logs({ appName: "acme-crm" })).map((l) => [l.level, l.text])).toEqual([["info", "GET /"], ["error", "Error: no visitor"]]);
+  expect(requests[0].headers.authorization).toBe("Bearer fly-token-123456");
+  await expect(fly.logs({ appName: "../other" })).rejects.toThrow();
+});

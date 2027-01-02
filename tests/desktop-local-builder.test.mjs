@@ -344,3 +344,26 @@ test("on a model of Mates the same tools run here, the chat goes along both ways
   await s.b.remove("one");
   expect(fs.existsSync(path.join(root, "chats/one"))).toBe(false);
 });
+
+test("its owner's message publishes it once the version is saved; one a mate sent on its own does not", async () => {
+  const did = [], online = { status: async () => ({ is: "live", whoCanOpen: "public" }), logs: async () => "error: no visitor", run: async (_id, on) => { did.push(["run", on]); }, who: async (_id, to) => { did.push(["who", to]); }, publish: async () => { did.push(["publish", s.commits.length]); return "Publishing. It takes a few minutes."; } }, refused = [];
+  const acts = async ({ tool }) => { for (const [name, args] of [["publish_app", {}], ["set_app_running", { running: false }], ["set_app_visibility", { visibility: "private" }]]) await tool(name, args).catch((e) => refused.push(e.message)); };
+  const s = setUp([async (o) => {
+    expect((await o.tool("app_status", {}))[0].text).toContain("public");
+    expect((await o.tool("app_logs", {}))[0].text).toBe("error: no visitor");
+    await o.tool("write_file", { path: "a.txt", text: "a" });
+    s.dirty.files = ["a.txt"];
+    await acts(o);
+  }, acts, async ({ tool }) => { await tool("publish_app", {}); throw new Error("It broke"); }], { deps: { online } });
+  s.b.send("one", "Fix it, publish it, pause it and make it private");
+  await until(() => !s.b.busy("one"));
+  expect(did).toEqual([["run", false], ["who", "private"], ["publish", 1]]);
+  expect(s.texts(s.b)).toContain("note: Publishing. It takes a few minutes.");
+  s.b.send("one", "Publish it", { unprompted: true });
+  await until(() => !s.b.busy("one"));
+  expect([did.length, refused.length]).toEqual([3, 3]);
+  expect(refused[0]).toContain("needs the owner's own message");
+  s.b.send("one", "Publish it");
+  await until(() => !s.b.busy("one"));
+  expect(did.length).toBe(3); // a turn that failed puts nothing live
+});

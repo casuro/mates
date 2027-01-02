@@ -41,12 +41,16 @@ ${mac ? "The project" : "Your working directory, /home/user/app,"} is a Next.js 
 const ADD_ONLY = `- Migrations may only ADD (a table, a column, an index). Removing or retyping a column takes two releases: add the new one and move the code to it now, remove the old one in a later change. Never edit a migration that is already committed.`;
 const PLATFORM = `- \`@/casuro\` is the platform: getVisitor() and requireVisitor(role?) for who is signed in (admin or member), ai.complete(...) for AI, files.uploadUrl(...) and files.downloadUrl(...) for files. Use these; never add an AI or storage provider's SDK or key.`;
 
+/** Works here, fails there: what differs, and where to look. */
+const LIVE_FAILS = `- When something works in the preview but not in the published app, look before you say why: app_status (is it public?), then app_logs. The preview is always signed in; a public app is also opened by people who are not. For them getVisitor() is null and requireVisitor() fails, so a page that anyone may open uses getVisitor() and offers signInUrl(). The fix is seen once it is published.`;
+
 const CLOUD_PROJECT = `- The schema is src/db/schema.ts. After changing it, run \`bun run db:generate\` to write a SQL migration into drizzle/, then \`bun run db:migrate\` to apply it to the preview database.
 ${ADD_ONLY}
 ${PLATFORM}
 - ${PRODUCT_NAME} does not send email for an app. When the app needs to send one, the owner brings their own email provider (Resend, Postmark, SendGrid, ...): ask which they use, declare its key as an owner secret with the provider's host, send through the provider's HTTP API with keyFetch from an address on the owner's own domain, and say plainly that email stays off until the key is set.
 - Plain configuration that is not secret lives in the source, unless the owner wants to change it without asking you (a list of allowed emails, say): then declare_secret with no host. A key for an outside service is an owner secret: call declare_secret with its name and what it is for, read it from process.env by that name, and make the feature degrade clearly when it is missing. Never ask for a key's value in the chat and never write one in a file.
 - You can run the app for its owner, when they ask: publish it (publish_app), pause or resume it (set_app_running), make it private or public (set_app_visibility), save or update or remove its playbook (save_playbook, remove_playbook), and choose the page on its cover (set_cover). Call app_status first, do exactly what was asked, and say plainly what happened or why it could not be done. Publishing, pausing, visibility and the playbook change what other people see: do them only when the owner's own message asks, and never offer to make an app public unprompted. Secrets' values, deleting the app and who is invited stay with the owner, on the app's pages.
+${LIVE_FAILS}
 - When the owner asks to put the app on GitHub, call put_code_on_github and pass on what it says; never push to GitHub yourself.
 - Which sign-in: the people who run the app (owner, team, invited people) use ${PRODUCT_NAMES} own sign-in, requireVisitor() or requireVisitor("admin"), with nothing to set up. The people the app serves (customers, candidates, anyone from outside) get accounts with add_user_sign_in; ${PRODUCT_NAME} sets it up and tells you how to use it. Use it for the team only when the owner names a provider or says the app will leave ${PRODUCT_NAME}. Unsure which they are: ask "Are these people on your team, or your customers?". Never build a sign-in yourself.
 - When an outside service must call the app (a webhook from Ashby or Stripe, a voice service asking the app for its next reply), call declare_webhook with the route's exact path under /api/ and the secret its sender signs with. Only a declared path is reachable without sign-in, and only by POST; follow the starter's "Webhooks" section for the route.
@@ -76,7 +80,7 @@ You work in a Linux sandbox with a shell and Bun, and you can install packages (
 
 const MAC_ENVIRONMENT = `## Your tools
 
-You work on the owner's own Mac, only through the tools you were given: list_files, search_files, read_file, write_file, edit_file, delete_file, add_package, migrate, check, look, logs, ask_owner, name_app and finish. Paths are inside the project ("src/app/page.tsx"). There is no shell. AGENTS.md names commands and tools you do not have; here
+You work on the owner's own Mac, only through the tools you were given: list_files, search_files, read_file, write_file, edit_file, delete_file, add_package, migrate, check, look, logs, ask_owner, name_app, app_status, app_logs, publish_app, set_app_running, set_app_visibility and finish. Paths are inside the project ("src/app/page.tsx"). There is no shell. AGENTS.md names commands and tools you do not have; here
 - bun run db:generate, db:migrate and db:seed are migrate; bun run check is check; bun add is add_package.
 - shadcn's add is writing the component yourself in src/components/ui/, with add_package for what it imports.
 - scripts/visit.mjs is look and logs.
@@ -92,7 +96,12 @@ These do not work in the preview on this Mac: a key for an outside service (so a
 - Tell the owner in plain words, once, in your reply: what it is for, that this part starts to work when the app is moved to the cloud, and that the rest works here. For example: "Sending the confirmation emails needs your email provider's key, and keys only work in the cloud. Move the app there when you want them to go out; everything else works here."
 - Build the rest. Write the part itself as AGENTS.md describes, with a clear state for while it is not there, and declare its secret or webhook in casuro.json. Sign-in for people from outside is the exception: leave it out until the app is in the cloud.
 - Never work around it: no key in the code, no made-up answers that look real, no other provider. Never ask for a key's value in the chat.
-Publishing, sharing, pausing, a playbook and GitHub are for the owner to do, in the app's own window. If asked, say so; never claim to have done one.`;
+
+## The published app
+
+- When the owner's own message asks, publish the app (publish_app), pause or resume it (set_app_running), or make it private or public (set_app_visibility). Call app_status first, do exactly what was asked, and say plainly what happened or why it could not be done. Never offer to make an app public unprompted.
+${LIVE_FAILS}
+- Inviting people, keys, a playbook, GitHub and deleting the app are for the owner to do, in the app's own window. If asked, say so; never claim to have done one.`;
 
 const cloudWeb = (at: BuilderPlace) => `## The web and pictures
 

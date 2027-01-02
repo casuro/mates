@@ -39,7 +39,7 @@ const NOT_REACHED = [
   "mates/greeting:forHome", "mates/index:createFromPlaybook", "mates/links:add", "mates/links:prepare", "mates/links:publish", "mates/mac:openBuilder", "mates/phoneActions:approve", "mates/phoneActions:request", "mates/phoneActions:search",
   "mates/pluginConnections:completeOAuth", "mates/pluginConnections:setMate", "mates/plugins:add", "mates/quickStart:route", "mates/requests:answerAsOwner",
   "mates/voice:open", "mates/voice:openForApp", "mates/voice:openForMac",
-  "microApps/access:issueHandoff", "microApps/apps:resume", "microApps/github:accounts", "microApps/github:connect", "microApps/jobs:runNow", "microApps/localWork:save",
+  "microApps/access:issueHandoff", "microApps/apps:resume", "microApps/github:accounts", "microApps/github:connect", "microApps/jobs:runNow", "microApps/liveLogs:forManager", "microApps/localWork:save",
   "microApps/playbooks:save", "microApps/playbooks:start", "microApps/releases:release", "microApps/releases:rollback", "microApps/secrets:allowSecret", "microApps/secrets:revealSecret", "microApps/secrets:setSecret",
   "skills:createSkill", "skills:setSkillEnabled", "skills:updateSkill",
 ];
