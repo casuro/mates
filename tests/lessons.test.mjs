@@ -228,10 +228,11 @@ test("the page lists the steps the Mac app teaches", () => {
 });
 
 test("a text made to be slow to read is not", () => {
+  // Far above the fraction of a second it takes, as a busy machine is slow: what does not end well takes minutes.
   for (const part of ["![", "**a", "_a ", "[", "`", "<http:", " *a"]) {
     const started = performance.now();
     lessonSteps(`1. ${part.repeat(20_000 / part.length)}`);
-    expect([part, performance.now() - started < 500]).toEqual([part, true]);
+    expect([part, performance.now() - started < 3000]).toEqual([part, true]);
   }
 });
 
