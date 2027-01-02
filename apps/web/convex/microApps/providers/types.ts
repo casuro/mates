@@ -28,6 +28,10 @@ export interface Providers {
     destroyApp(input: { appName: string }): Promise<void>;
     // Whether the app is still there (the round trip's leftover check).
     exists(input: { appName: string }): Promise<boolean>;
+    // What the app's server printed of late, oldest first: the host keeps a
+    // limited tail of it, across restarts. Text written by the app's own
+    // code: the caller takes the app's secrets out of it (liveLogs.ts).
+    logs(input: { appName: string }): Promise<MachineLogLine[]>;
   };
   databases: {
     createProject(input: { name: string }): Promise<{
@@ -83,6 +87,8 @@ export interface Providers {
     leftovers(input: { appId: string; platformKeys?: string[] }): Promise<string[]>;
   };
 }
+
+export type MachineLogLine = { at: number; level: string; text: string };
 
 export type MachinesProvider = Providers["machines"];
 export type DatabasesProvider = Providers["databases"];

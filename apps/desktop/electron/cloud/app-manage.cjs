@@ -289,7 +289,26 @@ function createAppManage({ api, rules, ask, watch, line, openLink, signedInFirst
     return { changes: c.page.slice(0, 10).map((x) => ({ at: new Date(x.at).toISOString(), what: line(x.message.split("\n")[0], 200) })), needs: all.map((x) => x.name), has: all.filter((x) => x.preview).map((x) => x.name) };
   }
 
-  return { calls: { ...calls, brief }, leave };
+  /** How the published app stands, for the builder and the mates of this Mac: asked now, without following it. */
+  async function status(id) {
+    signedInFirst();
+    const { app, launch } = asks(id), [a, l] = await Promise.all([app, launch].map(([fn, args]) => ask("query", fn, args, UNREAD)));
+    if (!a || !l) throw new Error("This app is gone.");
+    const { releases, url } = a, live = releases.find((r) => r._id === a.app.liveReleaseId), last = [...releases].sort((x, y) => y.number - x.number)[0], who = whoOf(l);
+    return {
+      address: live ? url : null, is: !live ? "not published" : a.app.status === "paused" ? "paused" : "live", version: live?.number ?? null, commit: live?.commit ?? null,
+      whoCanOpen: who.is, ...(who.note ? { publicCheck: who.note } : {}), ...(who.reasons.length ? { reasons: who.reasons } : {}),
+      publishing: last && rules().releaseInProgress(last.status) ? last.number : null, ...(last?.status === "failed" ? { lastPublishFailed: `Version ${last.number}: ${line(last.error, 1000) || "it could not be put live"}` } : {}),
+    };
+  }
+  /** The last lines the published app's server printed. */
+  async function logs(id) {
+    signedInFirst();
+    doc(id);
+    return (await ask("action", api().microApps.liveLogs.forManager, { appId: id }, "The live log could not be read. Try again in a moment.").catch((e) => { throw e.unknown ? new Error(naming("Mates Cloud cannot show live logs yet.")) : e; })).log;
+  }
+
+  return { calls: { ...calls, brief, status, logs }, leave };
 }
 
 module.exports = { createAppManage, WORDS };

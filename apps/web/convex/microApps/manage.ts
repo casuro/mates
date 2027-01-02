@@ -29,7 +29,7 @@ import { startRelease } from "./releases";
 
 type Ctx = Pick<QueryCtx, "db">;
 
-async function forOwner(ctx: QueryCtx | MutationCtx, secret: string, sessionId: Id<"microAppSessions">) {
+export async function forOwner(ctx: QueryCtx | MutationCtx, secret: string, sessionId: Id<"microAppSessions">) {
   requireServerSecret(secret);
   const session = await ctx.db.get(sessionId);
   if (!session) throw new ConvexError("Session not found");

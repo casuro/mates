@@ -26,7 +26,7 @@ test("the starter is written whole, dotfiles too, and only into an empty folder"
 test("the prompt on a Mac says what needs the cloud, offers nothing only the cloud has, and names no service of ours", () => {
   const { prompt, review } = shared();
   expect(prompt).toContain("What only works in the cloud");
-  for (const tool of ["publish_app", "app_status", "set_cover", "save_data_model", "restart_preview", "web_fetch", "/home/user"]) expect(prompt).not.toContain(tool);
+  for (const tool of ["save_playbook", "put_code_on_github", "set_cover", "save_data_model", "restart_preview", "web_fetch", "/home/user"]) expect(prompt).not.toContain(tool);
   expect(`${prompt}${review}`).not.toMatch(/e2b|convex|flue|openrouter|tigris|neon|fly\.io|railway|undefined|\u2014/i);
 });
 

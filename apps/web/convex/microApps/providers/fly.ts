@@ -5,9 +5,13 @@
 // data, so replacing it is always safe.
 
 import { httpRequest, providerError, type HttpOptions } from "./http";
-import { ProviderError, type MachineSize, type MachinesProvider } from "./types";
+import { ProviderError, type MachineLogLine, type MachineSize, type MachinesProvider } from "./types";
 
 export const FLY_API_BASE = "https://api.machines.dev/v1";
+
+// Logs are not part of the Machines API: this is what `fly logs --no-tail`
+// reads (superfly/fly-go, resource_logs.go).
+export const FLY_LOGS_BASE = "https://api.fly.io/api/v1";
 
 // The port the starter's server listens on.
 export const APP_PORT = 3000;
@@ -24,9 +28,15 @@ const SIZES: Record<MachineSize, { cpu_kind: "shared"; cpus: number; memory_mb: 
 // Fly app names: lowercase letters, digits and dashes; resourceName's are.
 const APP_NAME = /^[a-z0-9][a-z0-9-]{0,62}$/;
 
+// In a log: a terminal's colours, which would also split a word in two, and
+// the lines of the virtual machine itself, which say nothing of the app.
+const COLOURS = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "g");
+const OF_THE_MACHINE = /\[[0-9A-Z]{26}:(?:main|fc_\w+)\] /;
+
 export type FlyConfig = { apiToken: string; orgSlug: string; region: string };
 
 type FlyMachine = { id: string; name?: string; state?: string };
+type FlyLog = { attributes?: { timestamp?: string; message?: string; level?: string } };
 type FlyIp = { ip?: string; shared?: boolean; egress?: boolean };
 
 // How long a machine call waits for a just-pushed image to be listed: up to
@@ -280,6 +290,27 @@ export class FlyMachines implements MachinesProvider {
     this.checkName(op, appName);
     const res = await this.call(op, "GET", `/apps/${encodeURIComponent(appName)}`, undefined, [404]);
     return res.status === 200;
+  }
+
+  async logs({ appName }: { appName: string }): Promise<MachineLogLine[]> {
+    const op = "logs";
+    this.checkName(op, appName);
+    const res = await httpRequest(
+      {
+        provider: "fly",
+        operation: op,
+        method: "GET",
+        url: `${FLY_LOGS_BASE}/apps/${encodeURIComponent(appName)}/logs?next_token=`,
+        headers: { Authorization: this.auth() },
+        secrets: [this.config.apiToken],
+      },
+      this.http,
+    );
+    const rows = (res.json as { data?: FlyLog[] } | null)?.data ?? [];
+    return rows
+      .map(({ attributes: a }) => ({ at: Date.parse(a?.timestamp ?? "") || 0, level: a?.level ?? "info", text: (a?.message ?? "").replace(COLOURS, "") }))
+      .filter((line) => line.text && !OF_THE_MACHINE.test(line.text))
+      .sort((a, b) => a.at - b.at);
   }
 
   // Removes the app, its machines, addresses, secrets and image; an app

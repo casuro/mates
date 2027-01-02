@@ -425,3 +425,27 @@ it("its preview: stopped by the person it stays so, until they start it", async 
   expect((await m.api.get(id)).preview).toBe("ready");
   await expect(view.stop("other")).rejects.toThrow("not on this Mac");
 });
+
+it("its builder publishes it, says where it stands and reads what it prints there", async ({ s, w, m, plays, make }) => {
+  const { does } = s;
+  s.does = (name, args) => (name === "microApps/liveLogs:forManager" ? { log: `error: ${args.appId} has no visitor` } : does(name, args));
+  s.db["microApps/publicApps:launchState"] = () => ({ visibility: "public", launch: null, takenDown: null, published: true });
+  await m.signIn();
+  const id = await make(), seen = {}, ask = async (words, play) => { plays.push(play); await m.api.send(id, words); await m.still(id); };
+  await ask("Say where it stands", async ({ tool }) => { seen.before = JSON.parse((await tool("app_status", {}))[0].text); seen.none = await tool("app_logs", {}).catch((e) => e.message); });
+  expect(seen.before).toMatchObject({ is: "not published", version: null });
+  expect(seen.none).toContain("not published yet");
+  await ask("Change it and publish it", async ({ tool }) => { await tool("write_file", { path: "page", text: "new\n" }); await tool("check", {}); await tool("publish_app", {}); await tool("finish", { done: "Changed." }); });
+  const [a] = w.apps.values();
+  expect(a.releases.map((r) => r.commit)).toEqual([await git.head(m.folder(id))]);
+  expect(await m.said(id)).toContain("note: Publishing. It takes a few minutes.");
+  await until(() => m.row(id).status === "live");
+  await ask("What is wrong?", async ({ tool }) => { seen.after = JSON.parse((await tool("app_status", {}))[0].text); seen.log = (await tool("app_logs", {}))[0].text; await tool("publish_app", {}); });
+  expect(seen.after).toMatchObject({ is: "live", version: 1, whoCanOpen: "public", unpublishedChanges: false });
+  expect(seen.log).toBe(`error: ${a.id} has no visitor`);
+  expect(await m.said(id)).toContain("note: The newest version is live already.");
+  expect(a.releases.length).toBe(1);
+  expect(await m.apps.forMates.logs(id)).toBe(seen.log);
+  await ask("Pause it", async ({ tool }) => { await tool("set_app_running", { running: false }); });
+  expect(a.status).toBe("paused");
+});

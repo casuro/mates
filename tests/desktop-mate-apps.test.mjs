@@ -27,7 +27,7 @@ function setUp() {
       async send(id, text, { unprompted } = {}) { did.push([id, text, ...(unprompted ? ["unprompted"] : [])]); is[id].busy = true; },
     },
     forMates: { here: () => apps.there, list: () => all, standing: (id) => is[id] ?? null, publish: async (id) => { if (apps.wrong) throw new Error(apps.wrong); did.push(["publish", id]); return "r1"; }, release: async () => apps.release,
-      run: async (id, on) => { did.push([on ? "start" : "stop", id]); }, details: async (id) => ({ id, missingKeys: ["STRIPE_KEY"] }) },
+      run: async (id, on) => { did.push([on ? "start" : "stop", id]); }, details: async (id) => ({ id, missingKeys: ["STRIPE_KEY"] }), logs: async (id) => `error: ${id} fell over` },
   };
   let mine = null;
   const engine = createEngine({ store, browser, agents: { claude: each, codex: each }, door: { open: async () => ({ server: {}, close() {} }) }, apps: () => mine });
@@ -95,9 +95,10 @@ test("what came of it starts no turn, and is told once with the next one", async
 test("it sees its owner's apps, names no key's value, and has no tools where there are no apps", async () => {
   expect((await s.call("list_apps")).apps).toMatchObject([{ name: "Team list", url: "https://team.test" }]);
   expect(await s.call("app_details", { app: "Team list" })).toEqual({ id: "old", missingKeys: ["STRIPE_KEY"] });
+  expect(await s.call("app_logs", { app: "Team list" })).toEqual({ log: "error: old fell over" });
   await expect(s.call("change_app", { app: "Nothing", message: "Do it" })).rejects.toThrow('They have: "Team list"');
   const names = () => s.tools.list().map((t) => t.name).filter((n) => /app/.test(n));
-  expect(names()).toEqual(["list_apps", "app_details", "build_app", "change_app", "publish_app", "stop_app", "start_app"]);
+  expect(names()).toEqual(["list_apps", "app_details", "app_logs", "build_app", "change_app", "publish_app", "stop_app", "start_app"]);
   s.apps.there = false;
   expect(names()).toEqual([]);
 });

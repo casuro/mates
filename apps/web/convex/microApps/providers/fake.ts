@@ -3,7 +3,7 @@
 // the same answers in any order and on any run, and creates are idempotent
 // exactly as the real ones promise. `calls` records what was asked.
 
-import { FILES_PREFIX, PLATFORM_PREFIX, PRESIGN_EXPIRES_SECONDS, ProviderError, appBucket, type MachineSize, type Providers } from "./types";
+import { type MachineLogLine, FILES_PREFIX, PLATFORM_PREFIX, PRESIGN_EXPIRES_SECONDS, ProviderError, appBucket, type MachineSize, type Providers } from "./types";
 
 export type FakeCall = { operation: string; input: unknown };
 
@@ -49,6 +49,9 @@ export class FakeProviders implements Providers {
     return this.projects.get(projectId) ?? this.fail(operation, `no project ${projectId}`);
   }
 
+  /** What `machines.logs` answers. */
+  logLines: MachineLogLine[] = [];
+
   machines: Providers["machines"] = {
     createApp: async ({ name }) => {
       this.record("machines.createApp", { name });
@@ -83,6 +86,10 @@ export class FakeProviders implements Providers {
       this.apps.delete(appName);
     },
     exists: async ({ appName }) => this.apps.has(appName),
+    logs: async ({ appName }) => {
+      this.record("machines.logs", { appName });
+      return this.logLines;
+    },
   };
 
   databases: Providers["databases"] = {

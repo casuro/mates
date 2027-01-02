@@ -89,6 +89,36 @@ function createLocalApps({ dir, kit, git, projects, makeBuilder, cloud, ready = 
   /** One that came from Casuro is seen by whoever it is of, and signed out. One made here is always seen. */
   const seen = (r) => { const who = side.who(); return r.born === "mac" || !who || (samePerson(r.by, who.by) && r.org === who.org); };
 
+  // ---- the published app, for its builder and for mates ----
+
+  const online = {
+    async status(id) {
+      const r = own(id);
+      if (r && !r.cloud) return { is: "not published", address: null, whoCanOpen: "private" };
+      if (!side.who()) throw new Error("The owner is not signed in to the cloud, where apps are published. They sign in first.");
+      const { commit, ...its } = await cloud.appSettings.status(r?.cloud ?? id);
+      return { ...its, ...(r?.where === "mac" ? { unpublishedChanges: commit !== r.base || Boolean(unsent.get(r.id)) } : {}) };
+    },
+    async logs(id) {
+      if ((await online.status(id)).is === "not published") throw new Error("This app is not published yet, so there is no live log.");
+      return cloud.appSettings.logs(own(id)?.cloud ?? id);
+    },
+    /** As a turn of the builder ends, which its owner asked for it in. In words: what came of it. */
+    async publish(id) {
+      const r = own(id);
+      if (r.cloud && side.who()) {
+        const { commit, publishing } = await cloud.appSettings.status(r.cloud);
+        if (publishing) throw new Error(`Version ${publishing} is being published already.`);
+        if (commit && commit === r.base && !(await sync.unsent(r))) return "The newest version is live already.";
+      }
+      try { await putLive(r); } catch (e) { throw e.code === "new-data" ? new Error("This update changes what the app keeps. Look at it and agree to it with Update.") : e; }
+      return "Publishing. It takes a few minutes.";
+    },
+    async run(id, on) { await cloud.apps[on ? "resume" : "pause"](published(id)); },
+    async who(id, to) { await cloud.appSettings.setWho(published(id), to); },
+  };
+  function published(id) { const r = own(id); if (!r?.cloud) throw new Error("This app is not published yet."); return r.cloud; }
+
   const builder = makeBuilder({
     naming: (text) => naming(text),
     async before(id) { const r = own(id); if (r) await sync.before(r); },
@@ -101,6 +131,7 @@ function createLocalApps({ dir, kit, git, projects, makeBuilder, cloud, ready = 
       save();
       await sync.after(r, { by: naming(LABEL[builder.row(id).agent]) });
     },
+    online,
     nameOf: (id) => own(id)?.name ?? null,
     person: () => side.person(),
     answerText: (...a) => side.words().answerText(...a),
@@ -208,7 +239,7 @@ function createLocalApps({ dir, kit, git, projects, makeBuilder, cloud, ready = 
       if (!projects.has(r.id)) await projects.create(r.id);
       if (!able(builder.row(r.id).agent)) { const other = ["claude", "codex"].find(ready); if (other) builder.setModel(r.id, { agent: other }); }
       const known = reply && builder.items(r.id).some((i) => i.id === reply.id);
-      builder.send(r.id, text, { ...(known ? { replyTo: reply.id } : {}), background: [background, r.given ? `The app has its name already: ${r.name}. Keep it.` : "", reply && !known ? `The message below answers this one: "${oneLine(reply.text, 500)}"` : ""].filter(Boolean).join("\n\n") });
+      builder.send(r.id, text, { ...(unprompted ? { unprompted } : {}), ...(known ? { replyTo: reply.id } : {}), background: [background, r.given ? `The app has its name already: ${r.name}. Keep it.` : "", reply && !known ? `The message below answers this one: "${oneLine(reply.text, 500)}"` : ""].filter(Boolean).join("\n\n") });
     }
     if (r.fresh === to || r.given) { delete r.fresh; delete r.given; save(); }
   }
@@ -405,6 +436,16 @@ function createLocalApps({ dir, kit, git, projects, makeBuilder, cloud, ready = 
   /** Hands a call to the cloud, by the id the app has there. */
   const through = (name) => async (id, ...args) => { const r = own(id); if (r && !r.cloud) throw new Error("This app is not in Mates Cloud yet."); return cloud.apps[name](r?.cloud ?? id, ...args); };
 
+  /** Sends what this Mac has and puts it live. */
+  async function putLive(r, agreed) {
+    if (r.cloud && side.who() && !sync.whyNot(r) && side.who().org !== r.org) throw new Error("This app belongs to another organization. Open that one first.");
+    // Only what was looked at here goes live.
+    if (sync.reaches(r) && (await sync.take(r))) { await facts(r); throw new Error("A newer version came from Mates Cloud. Look at it, then publish."); }
+    await onServer(r);
+    await look(r);
+    return cloud.apps.publish(r.cloud, agreed, r.base);
+  }
+
   const calls = {
     /** `name`, `mate` and `unprompted` (its owner did not start the turn that asks): from ../app-tools.cjs, for a mate on this Mac. */
     async create({ prompt, name, mate: by, unprompted, host = "dynamic", runs = { on: "claude" } } = {}) {
@@ -498,12 +539,7 @@ function createLocalApps({ dir, kit, git, projects, makeBuilder, cloud, ready = 
       const r = own(id);
       if (r?.where !== "mac") return through("publish")(id, agreed);
       if (builder.busy(id) || r.going) throw new Error("The builder is at work on this app. Publish it once that is done.");
-      if (r.cloud && side.who() && !sync.whyNot(r) && side.who().org !== r.org) throw new Error("This app belongs to another organization. Open that one first.");
-      // Only what was looked at here goes live.
-      if (sync.reaches(r) && (await sync.take(r))) { await facts(r); throw new Error("A newer version came from Mates Cloud. Look at it, then publish."); }
-      await onServer(r);
-      await look(r);
-      return cloud.apps.publish(r.cloud, agreed, r.base);
+      return putLive(r, agreed);
     },
     retry: through("retry"), pause: through("pause"), resume: through("resume"), openWeb: through("openWeb"),
     async rename(id, name) {
@@ -559,8 +595,9 @@ function createLocalApps({ dir, kit, git, projects, makeBuilder, cloud, ready = 
       if (here) try { needs = (JSON.parse(fs.readFileSync(path.join(projects.folder(id), "casuro.json"), "utf8")).secrets ?? []).map((s) => s.name); } catch { /* it asks for none */ }
       const changes = here ? (await git.log(projects.folder(id), { limit: 11 })).filter((c) => c.parents.length).slice(0, 10).map((c) => ({ at: new Date(c.at).toISOString(), what: c.message.split("\n")[0].slice(0, 200) })) : theirs?.changes ?? [];
       const { ask } = this.standing(id) ?? {};
-      return { ...row, live: !row.published ? "not published" : row.status === "paused" ? "paused" : "live", onThisMac: here ? HERE[projects.preview(id).is] : "not on this Mac", ...(ask?.questions ? { question: ask.questions } : {}), changes, missingKeys: needs.filter((n) => !theirs?.has.includes(n)) };
+      return { ...row, live: !row.published ? "not published" : row.status === "paused" ? "paused" : "live", onThisMac: here ? HERE[projects.preview(id).is] : "not on this Mac", ...(ask?.questions ? { question: ask.questions } : {}), changes, missingKeys: needs.filter((n) => !theirs?.has.includes(n)), ...(row.published ? { online: await online.status(id).catch((e) => ({ unknown: e.message })) } : {}) };
     },
+    logs: (id) => online.logs(id),
     /** What the Publish button does, less agreeing to a changed database. Gives the id of the release. */
     async publish(id) {
       const r = own(id), { name, busy } = this.standing(id) ?? {}, mac = r?.where === "mac";

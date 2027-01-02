@@ -409,3 +409,25 @@ test("the mate's host says whether the owner started the turn, whatever the mode
     expect(d.calls.map(([, args]) => args.ownerAsked)).toEqual([ownerAsked, ownerAsked, ownerAsked]);
   }
 });
+
+test("the live log: for the app's own builder, mate and manager, with no key in it", async () => {
+  const { logText, MAX_LOG_CHARS } = await import("../apps/web/convex/microApps/liveLogs.ts");
+  const at = Date.parse("2026-12-30T10:00:00Z"), line = (text) => ({ at, level: "error", text });
+  expect(logText([line("sent sk_live_12345 to eu"), line("fine")], ["sk_live_12345", "eu", "sk_live"])).toBe("2026-12-30T10:00:00.000Z error: sent [secret] to eu\n2026-12-30T10:00:00.000Z error: fine");
+  const long = logText(Array.from({ length: 900 }, (_, i) => line(`${i} ${"x".repeat(100)}`)), []);
+  expect(long.length).toBeLessThanOrEqual(MAX_LOG_CHARS);
+  expect(long).toStartWith("2026-12-30");
+  expect(long).toContain("899 x");
+
+  const b = world();
+  withApp(b, {}, { createdBy: "users:ada" });
+  const L = "microApps/liveLogs";
+  expect(await b.call(`${L}:built`, builder)).toMatchObject({ _id: "microApps:wait" });
+  expect(await b.call(`${L}:mates`, { ...caller, app: "waitlist" })).toMatchObject({ _id: "microApps:wait" });
+  await expect(b.call(`${L}:built`, { ...builder, secret: "no" })).rejects.toThrow();
+  await expect(b.call(`${L}:mates`, { secret: "server-secret", mateId: "mates:bobs", app: "waitlist" })).rejects.toThrow();
+  const as = (clerk) => { b.ctx.auth = { getUserIdentity: async () => (clerk ? { subject: clerk, email: "x@acme.test" } : null) }; };
+  as("clerk_ada");
+  expect(await b.call(`${L}:managed`, { appId: "microApps:wait" })).toMatchObject({ _id: "microApps:wait" });
+  for (const who of ["clerk_bob", null]) { as(who); await expect(b.call(`${L}:managed`, { appId: "microApps:wait" })).rejects.toThrow(); }
+});
