@@ -567,6 +567,8 @@ export default defineSchema({
     // Mac as they were when copied, or a line on what happened ("You said
     // yes: ..."). Absent is a message.
     kind: v.optional(v.union(v.literal("notes"), v.literal("event"))),
+    // The reply after which its copy to share was ready: the chat shows it there.
+    share: v.optional(v.literal(true)),
   })
     .index("by_mate_item", ["mateId", "itemId"])
     .index("by_mate_seq", ["mateId", "seq"])

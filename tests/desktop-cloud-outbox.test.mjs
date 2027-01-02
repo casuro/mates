@@ -291,6 +291,21 @@ test("words said here go up in batches, once, and those of other Macs come down 
   expect(s.called("mates/macItems:add").at(-1).deviceId).toBe(deviceId);
 });
 
+test("a copy to share is marked both ways, and only for a server that knows of it", async () => {
+  s.keepsMac();
+  await signIn();
+  await cloud.chat("m1");
+  const ready = (id) => [{ itemId: id, at: 1, role: "mate", text: "Ready.", share: true }];
+  await cloud.copyUp("m1", ready("a"));
+  expect(s.called("mates/macItems:add").at(-1).items[0]).toMatchObject({ itemId: "a", share: true });
+  s.saidOnMac("m1", "Laptop", "mate", "Ready there.", { share: true });
+  await until(() => cloud.fromMacs("m1").length);
+  expect(cloud.fromMacs("m1")[0]).toMatchObject({ share: true });
+  s.macShare = false; s.keepsMac(); await until(() => cloud.state().link === "ready"); await new Promise((r) => setTimeout(r, 50));
+  await cloud.copyUp("m1", ready("b"));
+  expect(s.called("mates/macItems:add").at(-1).items[0]).not.toHaveProperty("share");
+});
+
 test("copying rejects when the line is lost under it, and a server without the table is known by its list", async () => {
   cloud = make({ lostAfter: 50 });
   await signIn();

@@ -205,7 +205,7 @@ export function standIn() {
       return { items: all.slice(-limit).map(({ seq, known, ...i }) => i), more: all.length > limit };
     },
   };
-  const rowsOf = (list) => { const by = Object.fromEntries(Object.entries(s.clientIds).map(([c, id]) => [id, c])); return list.map((m) => ({ ...m, keepsMacChat: true, ...(by[m._id] ? { clientId: by[m._id] } : {}) })); };
+  const rowsOf = (list) => { const by = Object.fromEntries(Object.entries(s.clientIds).map(([c, id]) => [id, c])); return list.map((m) => ({ ...m, keepsMacChat: true, ...(s.macShare === false ? {} : { keepsMacShare: true }), ...(by[m._id] ? { clientId: by[m._id] } : {}) })); };
   // ---- the person's lessons (lessons/lessons.ts and shared.ts): a Map by their keys, or null for a server that has none ----
   s.lessons = null;
   s.othersLessons = []; // shared by somebody else: { token, title, description, body }

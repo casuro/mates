@@ -56,6 +56,13 @@ test("the same items sent again are stored once, and the order of arrival goes o
   expect(w.rows("mateMacItems").map((r) => [r.itemId, r.seq, r.text])).toEqual([["i1", 1, "words 1"], ["i2", 2, "words 2"], ["i3", 3, "words 3"]]);
 });
 
+test("a reply that came with a copy to share is known by it, and the list says so", async () => {
+  const w = world();
+  await send(w, [item(1), item(2, { share: true })]);
+  expect((await w.call(list, { mateId: w.mateId })).items.map((i) => i.share)).toEqual([undefined, true]);
+  expect((await w.call(listMates, { organizationId: w.org._id }))[0]).toMatchObject({ keepsMacShare: true });
+});
+
 test("only the owner copies up and reads; a removed mate answers gone", async () => {
   const w = world();
   await send(w, [item(1)]);

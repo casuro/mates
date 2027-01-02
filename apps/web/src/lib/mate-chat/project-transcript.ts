@@ -68,6 +68,8 @@ export interface MacMessageData {
   opensRun: boolean;
   /** It cannot be edited or tried again. */
   fixed: true;
+  /** The mate had prepared its copy to share. */
+  share?: true;
 }
 
 /** What a `data-run` part carries: the tool calls of one reply, by who made them. */
@@ -201,7 +203,7 @@ export function projectAgentTranscript(
     const mac = macOf(message);
     if (mac !== null) {
       const before = out[out.length - 1]?.metadata?.custom as Partial<MacMessageData> | undefined;
-      const custom: MacMessageData = { mac, opensRun: before?.mac !== mac, fixed: true };
+      const custom: MacMessageData = { mac, opensRun: before?.mac !== mac, fixed: true, ...(message.metadata?.share === true ? { share: true } : {}) };
       const content = userContent(message);
       if (content.length === 0) continue;
       out.push(

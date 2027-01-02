@@ -753,7 +753,7 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
     if (!device) { device = crypto.randomUUID(); writeSafely(file("device"), device); }
     return device;
   }
-  const macItem = (i) => ({ id: i.itemId, at: i.at, kind: i.role, text: i.text, on: i.deviceName });
+  const macItem = (i) => ({ id: i.itemId, at: i.at, kind: i.role, text: i.text, on: i.deviceName, ...(i.share ? { share: true } : {}) });
   /** The newest of them live, and once, older ones as far back as MAC_PAGES. */
   function followMacs(id) {
     const key = `macs:${id}`;
@@ -782,7 +782,9 @@ function createCloud({ dir, secrets, openLink, front, pickImage, notify = () => 
   /** Copies items up, in the order given: { ok } once all are stored, or { gone } when the mate was removed. */
   async function copyUp(id, items) {
     doc(id);
-    const all = items.map((i) => ({ itemId: i.itemId ?? i.id, at: i.at, role: i.role ?? i.kind, ...(i.role && i.kind ? { kind: i.kind } : {}), text: String(i.text).slice(0, LONGEST + 1), ...(i.agent ? { agent: i.agent } : {}), ...(i.known ? { known: true } : {}) }));
+    // A server from before takes no `share`, and would refuse all that came with it.
+    const shares = data.mates.find((m) => m._id === id)?.keepsMacShare === true;
+    const all = items.map((i) => ({ itemId: i.itemId ?? i.id, at: i.at, role: i.role ?? i.kind, ...(i.role && i.kind ? { kind: i.kind } : {}), text: String(i.text).slice(0, LONGEST + 1), ...(i.agent ? { agent: i.agent } : {}), ...(i.known ? { known: true } : {}), ...(shares && i.share ? { share: true } : {}) }));
     while (all.length) {
       let n = 0;
       for (let bytes = 0; n < all.length && n < BATCH; n++) { bytes += Buffer.byteLength(all[n].text); if (n && bytes > HEAVY) break; }
