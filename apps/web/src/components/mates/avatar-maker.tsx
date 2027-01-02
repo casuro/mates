@@ -29,10 +29,10 @@ import {
 // everything here follows its row live. What is made and not used is
 // dropped by the window.
 
-const STATE_LABELS: Record<AvatarState, string> = { standing: "Standing", laptop: "Working", phone: "On a call" };
+export const STATE_LABELS: Record<AvatarState, string> = { standing: "Standing", laptop: "Working", phone: "On a call" };
 
-const DARK_BUTTON = "rounded-full bg-casuro-dark px-5 text-casuro-dark-foreground hover:bg-casuro-dark/90";
-const TILE = "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-[28%] bg-casuro-muted";
+export const DARK_BUTTON = "rounded-full bg-casuro-dark px-5 text-casuro-dark-foreground hover:bg-casuro-dark/90";
+export const TILE = "relative flex aspect-square w-full items-center justify-center overflow-hidden rounded-[28%] bg-casuro-muted";
 
 type Reference = { file: File; storageId?: Id<"_storage"> };
 
@@ -278,7 +278,7 @@ function Tile({ url, making, label }: { url?: string | null; making: boolean; la
   );
 }
 
-function Problem({ text, billing }: Refusal) {
+export function Problem({ text, billing }: Refusal) {
   return (
     <div
       role="alert"

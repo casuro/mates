@@ -141,7 +141,7 @@ export const onTop = (el: HTMLElement | null) => { if (el && !el.matches(":popov
 
 /** A button and the list it opens, placed on the window so that no scrolling box cuts it. */
 export function Menu({ trigger, label, items, align = "left", covering = true, find, dots, as, foot, begun, width, className }: {
-  trigger: ReactNode; label: string; items: MenuItem[]; align?: "left" | "right" | "beside"; /** False for one that can never lie over a live page. */ covering?: boolean; /** Puts a search field over a long list, with these words. */ find?: string; /** Wide, with a dot before the chosen one in place of a tick after it. */ dots?: boolean; /** "field": as wide as its button, for one of a form. "tiles": the icons alone, four in a row. */ as?: "field" | "tiles"; /** Opens by itself, as soon as it is there. */ begun?: boolean; /** Of the list, where its own is too narrow. */ width?: number; /** One more thing to do, under the tiles. */ foot?: { label: string; icon: ReactNode; onPick: () => void }; className?: string;
+  trigger: ReactNode; label: string; items: MenuItem[]; align?: "left" | "right" | "beside"; /** False for one that can never lie over a live page. */ covering?: boolean; /** Puts a search field over a long list, with these words. */ find?: string; /** Wide, with a dot before the chosen one in place of a tick after it. */ dots?: boolean; /** "field": as wide as its button, for one of a form. "tiles": the icons alone, four in a row. */ as?: "field" | "tiles"; /** Opens by itself, as soon as it is there. */ begun?: boolean; /** Of the list, where its own is too narrow. */ width?: number; /** One more thing to do, under the tiles. */ foot?: { label: string; icon: ReactNode; onPick: () => void }[]; className?: string;
 }) {
   const [at, setAt] = useState<CSSProperties | null>(null), open = at !== null, [sought, setSought] = useState("");
   const words = sought.trim().toLowerCase(), shown = words ? items.filter((i) => typeof i === "object" && "label" in i && i.label.toLowerCase().includes(words)) : items;
@@ -207,8 +207,8 @@ export function Menu({ trigger, label, items, align = "left", covering = true, f
             </div>
           ))}
           {foot && (
-            <div className="col-span-4 -mx-[6px] mt-1 border-t border-line px-[6px] pt-[6px]">
-              <button type="button" role="menuitem" tabIndex={-1} onClick={() => shut(foot.onPick)} className="plain-focus flex h-7 w-full items-center justify-center gap-1.5 rounded-md text-[13px] font-medium hover:bg-tint/10 focus:bg-tint/10 dark:hover:bg-tint/14 dark:focus:bg-tint/14">{foot.icon}{foot.label}</button>
+            <div className="col-span-4 -mx-[6px] mt-1 flex gap-1 border-t border-line px-[6px] pt-[6px]">
+              {foot.map((f) => <button key={f.label} type="button" role="menuitem" tabIndex={-1} onClick={() => shut(f.onPick)} className="plain-focus flex h-7 min-w-0 flex-1 items-center justify-center gap-1.5 rounded-md text-[13px] font-medium hover:bg-tint/10 focus:bg-tint/10 dark:hover:bg-tint/14 dark:focus:bg-tint/14">{f.icon}{f.label}</button>)}
             </div>
           )}
         </div>

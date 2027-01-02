@@ -116,7 +116,7 @@ function createBackends({ mac, cloud, avatars, apps, preview, send, changed, pai
     ...Object.fromEntries(["stop", "start", "usage"].map((n) => [`apps.preview.${n}`, async (id) => await apps.view[n](id)])),
     /** As last read, at once. A first reading that takes longer comes as news. */
     "usage.get": async () => { await ask("get", PATIENCE); return usage(); },
-    ...(avatars ? Object.fromEntries(["makers", "start", "redraft", "choose", "again", "drop"].map((n) => [`avatars.${n}`, async (...args) => await avatars[n](...args)])) : {}),
+    ...(avatars ? Object.fromEntries(["makers", "start", "own", "redraft", "choose", "again", "drop"].map((n) => [`avatars.${n}`, async (...args) => await avatars[n](...args)])) : {}),
     "usage.refresh": async () => { await ask("refresh", LIMIT); return usage(); },
     "activity.get": async (cursor) => await activity.get(cursor),
   };

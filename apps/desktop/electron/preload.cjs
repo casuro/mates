@@ -57,7 +57,7 @@ contextBridge.exposeInMainWorld("api", {
   screen: { get: call("screen.get"), connect: call("screen.connect"), write: call("screen.write"), close: call("screen.close"), onScreen: listen("on:screen"), onData: listen("on:screenData") },
   mac: { state: call("mac.state"), toggle: call("mac.toggle"), stop: call("mac.stop"), choose: call("mac.choose"), setAutopilot: call("mac.setAutopilot"), setText: call("mac.setText"), onState: listen("on:mac"),
     lessons: { ...Object.fromEntries(["list", "save", "remove", "file", "read", "start", "shared", "share", "stopSharing", "look", "add"].map((n) => [n, call(`mac.lessons.${n}`)])), onLessons: listen("on:lessons"), onUnsent: listen("on:lessonUnsent") } },
-  avatars: { ...Object.fromEntries(["makers", "start", "redraft", "choose", "again", "drop"].map((n) => [n, call(`avatars.${n}`)])), on: listen("on:avatar") },
+  avatars: { ...Object.fromEntries(["makers", "start", "own", "redraft", "choose", "again", "drop"].map((n) => [n, call(`avatars.${n}`)])), on: listen("on:avatar") },
   textSize: { get: call("textSize.get"), set: call("textSize.set"), onSize: listen("on:textSize") },
   loginStart: { get: call("loginStart.get"), set: call("loginStart.set") },
   wallpaper: call("wallpaper"),

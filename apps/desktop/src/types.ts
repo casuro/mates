@@ -66,6 +66,8 @@ export type AvatarsApi = {
   makers(): Promise<AvatarMaker[]>;
   /** Resolves with its id at once; the rest comes through `on`. */
   start(ask: { words: string; references: AvatarReference[]; by: AvatarMaker }): Promise<string>;
+  /** Pictures the person chose, square PNGs, as the avatar: one at least, which the others then are too. Nothing is made. */
+  own(pictures: Partial<Record<AvatarState, Uint8Array>>): Promise<MateAvatar>;
   /** New drafts in the place of the old, by the same maker. */
   redraft(id: string, ask: { words: string; references: AvatarReference[] }): Promise<void>;
   /** `pick`: its place in `drafts`. Another may be chosen after it. */

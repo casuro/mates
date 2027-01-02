@@ -45,13 +45,14 @@ import { Brain, Cube, Info, Lightning, SlidersHorizontal } from "@phosphor-icons
 import type { OwnAvatar } from "@/lib/own-avatar";
 import { unkept, wearable } from "./avatar-draft";
 import { AvatarMaker } from "./avatar-maker";
+import { AvatarUpload } from "./avatar-upload";
 import { MascotLookPicker } from "@/components/ui/mascot-look-picker";
 import { MateSharing } from "./mate-sharing";
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { AutoHeight } from "@/components/ui/auto-height";
 
-// Create or edit a mate: its face (a look, or an avatar made for it in
-// ./avatar-maker, which takes the window over meanwhile), name, brief, and whether it
+// Create or edit a mate: its face (a look, or an avatar of its own from
+// ./avatar-maker or ./avatar-upload, which takes the window over meanwhile), name, brief, and whether it
 // runs on Auto-mate or on one model at one reasoning level. The brief is
 // the whole personality; everything else is a default the owner can leave
 // alone.
@@ -168,6 +169,8 @@ function MateForm({
   const fresh = useQuery(api.mates.avatars.get, madeHere ? { avatarId } : "skip");
   const avatar = madeHere ? wearable(fresh) : avatarId ? (mate?.avatar ?? null) : null;
   const { keep, begun } = useMadeAvatars(making, avatarId);
+  const [uploads, setUploads] = useState(false);
+  const Making = uploads ? AvatarUpload : AvatarMaker;
   // Off unless chosen: the chat shows the mate's answers, not its working.
   const [showReasoning, setShowReasoning] = useState(mate?.showReasoning ?? false);
   const [saving, setSaving] = useState(false);
@@ -286,7 +289,7 @@ function MateForm({
           {/* Switching tabs grows or shrinks the dialog smoothly. */}
           <AutoHeight className="grid gap-4">
           {making ? (
-            <AvatarMaker
+            <Making
               organizationId={organizationId}
               onMade={begun}
               onUse={(id) => {
@@ -307,7 +310,14 @@ function MateForm({
                 label={name || "Mate"}
                 size={48}
                 avatar={avatar}
-                onGenerate={() => onMaking(true)}
+                onGenerate={() => {
+                  setUploads(false);
+                  onMaking(true);
+                }}
+                onUpload={() => {
+                  setUploads(true);
+                  onMaking(true);
+                }}
                 onBuiltIn={() => setAvatarId(null)}
                 onChange={setShape}
               />

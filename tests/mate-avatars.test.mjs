@@ -355,6 +355,16 @@ test("an avatar made on a Mac is kept as sent, and a state can follow; it costs 
   expect([asked.length, w.ledger().length]).toEqual([0, 0]);
 });
 
+test("one picture of the person's own is every state, costs nothing, and goes with its avatar", async () => {
+  const w = world(), asked = maker(), picture = w.put(await png());
+  const id = await w.call("adopt", { organizationId: w.org, words: "", standing: picture, laptop: picture, phone: picture });
+  const url = `https://files.test/${picture}`;
+  expect(await w.call("get", { avatarId: id })).toMatchObject({ status: "ready", states: { standing: { url }, laptop: { url }, phone: { url } } });
+  await w.call("drop", { avatarId: id });
+  expect(w.files.has(picture)).toBe(false);
+  expect([asked.length, w.ledger().length]).toEqual([0, 0]);
+});
+
 test("the words name our own portrait only when it goes along", () => {
   expect(draftPrompt("a fox", 1)).toContain("The first picture shows only the style");
   expect(draftPrompt("a fox", 1, false)).not.toContain("only the style");

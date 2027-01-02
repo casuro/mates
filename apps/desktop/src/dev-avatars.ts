@@ -41,6 +41,11 @@ export function createAvatars(state: State, changed: (avatar: MateAvatar) => voi
       await wait(200); if (how === "credits") throw new Error("Out of credits. Credits are managed under Settings > Billing.");
       const id = `v${++n}`; all.set(id, { avatarId: id, status: "drafting", drafts: [], states: blank(), pick: 0 }); void draft(id); return id;
     },
+    async own(given) {
+      const id = `v${++n}`, one = (bytes: Uint8Array) => ({ status: "ready" as const, url: URL.createObjectURL(new Blob([new Uint8Array(bytes)], { type: "image/png" })) });
+      const first = one((given.standing ?? given.laptop ?? given.phone)!), { laptop, phone } = given;
+      all.set(id, { avatarId: id, status: "ready", drafts: [], states: { standing: first, laptop: laptop ? one(laptop) : first, phone: phone ? one(phone) : first }, pick: 0 }); return now(id);
+    },
     async redraft(id) { void draft(id); },
     async choose(id, pick) { await wait(200); const a = of(id); Object.assign(a, { pick, status: "making", states: { ...blank(), standing: { status: "ready", url: a.drafts[pick]! } } }); say(id); void make(id, "laptop"); void make(id, "phone"); },
     async again(id, at) { void make(id, at); },

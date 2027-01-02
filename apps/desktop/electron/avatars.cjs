@@ -1,6 +1,6 @@
 // The mates' own avatars on this Mac (docs/mates-desktop.md, "Own avatars"). Each has a folder, avatars/<id>/, with its pictures and avatar.json.
-// One made here is drawn by the person's ChatGPT through Codex: four drafts, and from the picked one the laptop and the phone. One made by
-// Mates Cloud has the server's id, and here only copies: the window loads nothing from the web. What the window gets are addresses of the
+// One made here is drawn by the person's ChatGPT through Codex: four drafts, and from the picked one the laptop and the phone. One may be a picture the
+// person chose, as it is. One made by Mates Cloud has the server's id, and here only copies: the window loads nothing from the web. What the window gets are addresses of the
 // scheme below, which reaches these pictures and nothing else.
 //
 //   dir        the folder of them all
@@ -26,6 +26,7 @@ const STATES = ["standing", "laptop", "phone"], MADE = ["laptop", "phone"]; // `
 const ID = /^[\w-]{1,64}$/, FILE = /^[\w-]{1,64}\.(png|jpg|webp)$/, TYPES = { png: "image/png", jpg: "image/jpeg", webp: "image/webp" };
 const NOT_FINISHED = "It was not finished. Try again.", NOT_MADE = "The picture could not be made. Try again.", NOT_LOADED = "The picture could not be loaded.";
 const MOST = 20_000_000; // bytes of a picture from the server
+const OWN = 3 * 1024 * 1024; // of one the person chose, as much as the server takes
 const GRACE = 5 * 60_000, SITTING = 30 * 60_000, LOOK = 60_000, KNOWN_FOR = 10 * 60_000, AGAIN = 60_000, SETTLE = 10_000;
 const TRIES = [0, 2000, 10_000];
 const gone = () => new Error("This avatar is not there any more.");
@@ -186,6 +187,23 @@ function createAvatars({ dir, portraits, codex, ready, full = () => false, norma
     setImmediate(() => { if (lives(r)) on.making?.(shape(r)); }); // the window has its id by then
     return r.id;
   }
+  /** Pictures of the person's own, as the window squared them. A state without one is the first there is, and nothing is made. */
+  function own(given) {
+    const pictures = STATES.flatMap((s) => {
+      const bytes = given?.[s];
+      if (bytes === undefined) return [];
+      const data = ArrayBuffer.isView(bytes) ? Buffer.from(bytes.buffer, bytes.byteOffset, bytes.byteLength) : null;
+      if (!data || kindOf(data) !== "png" || data.length > OWN) throw new Error("This picture could not be read.");
+      return [[s, data]];
+    });
+    if (!pictures.length) throw new Error("Choose a picture first.");
+    const r = blank(`mac-${newId()}`, "own", { status: "ready" }), files = Object.fromEntries(pictures.map(([s, data]) => [s, keep(r, data, "png")])), first = files[pictures[0][0]];
+    Object.assign(r, { master: files.standing ?? first, states: Object.fromEntries(STATES.map((s) => [s, { status: "ready", file: files[s] ?? first }])) });
+    records.set(r.id, r);
+    opened.set(r.id, now());
+    save(r);
+    return { id: r.id, ...Object.fromEntries(STATES.map((s) => [s, url(r.id, r.states[s].file)])) };
+  }
   async function redraft(id, ask) {
     const r = known(id), { words, references } = asked(ask);
     opened.set(id, now());
@@ -336,8 +354,8 @@ function createAvatars({ dir, portraits, codex, ready, full = () => false, norma
       if (!file("standing")) throw new Error("Choose one of the drafts first.");
       if (!had) {
         if (!adopt) return null;
-        const has = Object.fromEntries(STATES.flatMap((s) => (file(s) ? [[s, file(s)]] : []))), given = {};
-        for (const [s, f] of Object.entries(has)) given[s] = await c.upload(fs.readFileSync(at(r.id, f)));
+        const has = Object.fromEntries(STATES.flatMap((s) => (file(s) ? [[s, file(s)]] : []))), given = {}, sent = {};
+        for (const [s, f] of Object.entries(has)) given[s] = sent[f] ??= await c.upload(fs.readFileSync(at(r.id, f)));
         const id = await c.adopt({ words: r.words, ...given });
         r.cloud = { ...r.cloud, [org]: { id, has, urls: null, sent: now() } };
         save(r);
@@ -418,7 +436,7 @@ function createAvatars({ dir, portraits, codex, ready, full = () => false, norma
   open();
 
   return {
-    makers, start, redraft, choose, again, drop, fromCloud, toCloud, sweep,
+    makers, start, own, redraft, choose, again, drop, fromCloud, toCloud, sweep,
     /** What the window draws for an id: `MateAvatar` of src/types.ts, or null, and the mate shows its animal. */
     of(id) {
       const r = records.get(id), standing = r?.states.standing.file;

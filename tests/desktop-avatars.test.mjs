@@ -326,3 +326,29 @@ test("stopping it ends Codex at once", async () => {
   expect(said).toEqual({ why: "Stopped.", quick: true });
   expect(() => process.kill(calls[0].draws, 0)).toThrow();
 });
+
+test("a picture of the person's own is every state at once, goes to the cloud as one file, and is there after a restart", async () => {
+  const sent = [], adopted = [], cloud = { ready: () => true, reached: () => true, org: () => "o1", has: async () => true, upload: async (bytes) => { sent.push(bytes); return `f${sent.length}`; }, adopt: async (made) => { adopted.push(made); return "cloud1"; } };
+  const s = setUp({ cloud: () => cloud }), made = s.avatars.own({ laptop: new Uint8Array(PNG) });
+  expect(made.standing).toMatch(/^mates-avatar:\/\/pictures\/mac-/);
+  expect([made.laptop, made.phone]).toEqual([made.standing, made.standing]);
+  expect(s.avatars.of(made.id)).toEqual(made);
+  expect(s.asked.length).toBe(0);
+  expect(await s.avatars.toCloud(made.id)).toBe("cloud1");
+  expect([sent.length, adopted]).toEqual([1, [{ words: "", standing: "f1", laptop: "f1", phone: "f1" }]]);
+  expect(s.again().of(made.id)).toEqual(made);
+  for (const bad of [new Uint8Array(WEBP), new Uint8Array(4 * 1024 * 1024), "png", null]) expect(() => s.avatars.own({ standing: bad })).toThrow("could not be read");
+  expect(() => s.avatars.own({})).toThrow("Choose a picture");
+  await s.avatars.drop(made.id);
+  expect(s.avatars.of(made.id)).toBeNull();
+  const three = s.avatars.own({ standing: png(1), laptop: png(2), phone: png(3) });
+  expect(new Set([three.standing, three.laptop, three.phone]).size).toBe(3);
+  await s.avatars.toCloud(three.id);
+  expect(adopted[1]).toEqual({ words: "", standing: "f2", laptop: "f3", phone: "f4" });
+});
+
+test("a picture fills the square from its middle, and a cut out one goes in whole", async () => {
+  const { squared } = await import("../apps/web/src/lib/square-picture.ts");
+  expect(squared(1000, 500, false, 100)).toEqual({ x: -50, y: 0, width: 200, height: 100 });
+  expect(squared(1000, 500, true, 100)).toEqual({ x: 0, y: 25, width: 100, height: 50 });
+});
