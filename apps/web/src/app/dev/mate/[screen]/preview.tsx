@@ -24,6 +24,12 @@ export function MatePreview({ screen: asked }: { screen: Screen }) {
   const [sharing, setSharing] = useState(screen === "share" || screen === "share-first");
   const [paused, setPaused] = useState(true);
   const [draft, setDraft] = useState<MateDraft>({ text: FILE, prepared: screen === "prepared", now: screen === "prepared" ? FILE.slice(0, FILE.indexOf("## Lessons")) : FILE, avatar, shared: screen === "share" ? { token: "stand-in", text: FILE } : null });
+  const publish = async (text: string) => {
+    await wait();
+    readMateFile(text); // refuses what the server does
+    setDraft((was) => ({ ...was, text: was.now, prepared: false, shared: { token: "stand-in", text } }));
+    return "https://mates.acme.com/mate/stand-in";
+  };
   if (screen === "add" || screen === "changed") return <AddMateView shape="koala" picture={avatar?.standing ?? null} token="stand-in" name="Nova" state={screen === "add" ? "asking" : "changed"} error="" onAdd={() => {}} />;
   if (screen === "routines")
     return (
@@ -55,8 +61,8 @@ export function MatePreview({ screen: asked }: { screen: Screen }) {
           onAllow={async () => (await wait(), setLocked(false))} />}
       {screen === "prepared" && (
         <div className="mx-auto w-full max-w-2xl px-4 pt-8 text-[14px] leading-6 text-casuro-dark">
-          <p>Your copy is ready: the statistics lesson and the booking page are in it, and Anna is not. Read it, then press Copy link.</p>
-          <ShareCardFace onShare={() => setSharing(true)} />
+          <p>Your copy is ready: the statistics lesson and the booking page are in it, and Anna is not. Look it over, then press Copy link.</p>
+          <ShareCardFace draft={draft} onCopy={publish} onShare={() => setSharing(true)} />
         </div>
       )}
       <ShareMateDialog
@@ -64,12 +70,9 @@ export function MatePreview({ screen: asked }: { screen: Screen }) {
         onOpenChange={setSharing}
         name="Nova"
         draft={draft}
-        onPublish={async (text) => {
-          await wait();
-          readMateFile(text); // refuses what the server does
-          setDraft((was) => ({ ...was, text: was.now, prepared: false, shared: { token: "stand-in", text } }));
-          return "https://mates.acme.com/mate/stand-in";
-        }}
+        onPublish={publish}
+        onPrepare={async (text) => (await wait(), setDraft((was) => ({ ...was, text, prepared: true })))}
+        onAsk={() => {}}
         onStop={async () => (await wait(), setDraft((was) => ({ ...was, shared: null })))}
       />
     </div>

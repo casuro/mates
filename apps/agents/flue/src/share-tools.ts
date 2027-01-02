@@ -8,7 +8,7 @@ import * as v from "valibot";
 import { answered, type BoardBinding } from "./board-tools";
 import { CONVEX_TIMEOUT_MS } from "./mate-channel";
 
-const FORMAT = `The top, between the two lines "---", has type: mate, name, and if you like description, face, color and voice: keep them as they are. The line picture: own sends your own picture along; take it out only if your owner wants that. Under it stands the job in plain words, addressed to the mate. Then these sections, each only if there is something in it:
+const FORMAT = `The top, between the two lines "---", has type: mate, name, and if you like description, face and voice: keep them as they are. The line picture: own sends your own picture along; take it out only if your owner wants that. Under it stands the job in plain words, addressed to the mate. Then these sections, each only if there is something in it:
 ## What it knows
 - One fact on each line
 ## Routines
@@ -47,7 +47,7 @@ export function shareTools(b: BoardBinding): ToolDefinition[] {
           return JSON.stringify({
             prepared: true,
             ...(cut ? { cut: "Something that looked private (an email address, a number, a key, or an app's address with one in it) was taken out." } : {}),
-            where: "Under the Share button in your chat in the app. It is not shared: your owner reads it there and presses Copy link.",
+            where: "On a card under your reply in the app. It is not shared: your owner looks at it there, may change it, and presses Copy link.",
           });
         });
       },

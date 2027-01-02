@@ -14,8 +14,10 @@ export function SharedMatePage({ mate, picture, seen, token }: { mate: MateFile;
   return (
     <main className="min-h-[100dvh] w-full bg-casuro-muted px-5 py-12 text-foreground">
       <div className="mx-auto flex w-full max-w-[480px] flex-col items-center">
-        <MateAvatar name={name} label="" shape={face} avatar={avatarOfPicture(picture)} size={72} />
-        <h1 className="mt-3 max-w-full text-center font-[family-name:var(--font-schibsted)] text-[19px] leading-6 font-medium tracking-[-0.01em] break-words text-balance">{name}</h1>
+        <span className="block size-[104px] overflow-hidden rounded-[28%] bg-background">
+          <MateAvatar name={name} label="" shape={face} avatar={avatarOfPicture(picture)} size={104} className="block" />
+        </span>
+        <h1 className="mt-3 max-w-full text-center font-[family-name:var(--font-schibsted)] text-[24px] leading-7 font-medium tracking-[-0.02em] break-words text-balance">{name}</h1>
         {description && <p className="mt-1.5 max-w-full text-center text-[14px] leading-5 break-words text-pretty text-casuro-dark/60">{description}</p>}
         <div className="mt-4 mb-6 w-full max-w-[260px]">
           <AddLink token={token} seen={seen} />

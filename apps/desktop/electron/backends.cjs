@@ -98,6 +98,7 @@ function createBackends({ mac, cloud, avatars, apps, preview, send, changed, pai
     "mateShare.get": async (id) => await cloud.mateShare.get(shareable(id)),
     /** Gives the link, which main.cjs puts on the clipboard. */
     "mateShare.copy": async (id, text) => await cloud.mateShare.publish(shareable(id), String(text ?? "")),
+    "mateShare.prepare": async (id, text) => void (await cloud.mateShare.prepare(shareable(id), String(text ?? ""))),
     "mateShare.stop": async (id) => await cloud.mateShare.stop(shareable(id)),
     standIn: async (id) => pairs.standIn(id),
     drafting: async (id, has) => { if (typeof id === "string") pairs.drafting(id, has); },

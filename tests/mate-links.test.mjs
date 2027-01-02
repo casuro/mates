@@ -148,7 +148,6 @@ type: mate
 name: Nova
 description: Statistics, by [email]
 face: koala
-color: violet
 voice: gleam
 ---
 
@@ -529,7 +528,7 @@ test("a mate prepares a copy, which the Share dialog starts with and only its ow
   expect(wrote).not.toContain('"cut"');
   expect(b.tables.mateLinks ?? []).toEqual([]);
   expect(await noor(links.draft, { mateId })).toEqual({ text: b.tables.mateCopies[0].text, prepared: true, now, avatar: null, shared: null });
-  expect(readMateFile(b.tables.mateCopies[0].text)).toEqual(readMateFile(FILE));
+  expect(readMateFile(b.tables.mateCopies[0].text)).toEqual({ ...readMateFile(FILE), color: "" });
   expect(JSON.parse(await use("share_copy_read"))).toMatchObject({ text: b.tables.mateCopies[0].text, prepared: true });
 
   // Written again it is the same one; shared, it has done its work.

@@ -101,6 +101,7 @@ import { mateVoice } from "@/lib/mate-chat/voice-call";
 import { chatDigest, latestReply } from "@/lib/mate-chat/voice-chat";
 import AIComposer, { ComposerNote, type ComposerTrigger } from "@/components/kokonutui/ai-composer";
 import { AppChatCard, withAppCards } from "./app-chat-card";
+import { onFill } from "@/lib/mate-chat/fill";
 import { ShareChatCard, withShareCard } from "./share-chat-card";
 import { OutsideChatCard, withOutsideCards } from "./outside-chat-card";
 import { MateRunUI, RunStepsContext } from "./mate-run";
@@ -261,6 +262,7 @@ export function MateChatPanel({
   onBusyChange?: (busy: boolean) => void;
 }) {
   const billingPath = BILLING_PATH;
+  const filling = useCallback((take: (words: string) => void) => onFill(mate._id, take), [mate._id]);
   const url = mateConversationUrl(mate._id);
   // Server-sent updates over one long-lived connection through the proxy,
   // and the history a page at a time: a mate's whole history outgrows what
@@ -983,6 +985,7 @@ export function MateChatPanel({
                 />
               )
             }
+            onFill={filling}
             label={`Message ${mate.name}`}
             placeholder={`Message ${mate.name}`}
             onSubmit={async ({ text, files }) => {

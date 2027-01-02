@@ -1,15 +1,18 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { makeAssistantDataUI, type ThreadMessageLike } from "@assistant-ui/react";
-import { ShareNetwork } from "@phosphor-icons/react/ssr";
+import { toast } from "sonner";
 import type { Id } from "../../../convex/_generated/dataModel";
+import { errorMessage } from "@/components/apps/logic";
+import { copyComing } from "@/components/lessons/writing";
 import { Button } from "@/components/ui/button";
 import { preparedCopyAt } from "@/lib/mate-chat/app-cards";
-import { ShareMateLive } from "./share-mate";
+import { draftOf } from "@/lib/mate-draft";
+import { BUTTON, CopyWords, QUIET, ShareFace, ShareMateLive, startOf, useCopied, useSharing, type MateDraft } from "./share-mate";
 
-// The copy a mate prepared to be shared, in its chat: the way to the Share
-// dialog, where its owner reads it and shares it. Drawn whether or not the
+// The copy a mate prepared to be shared, in its chat: a card with its
+// link, and the way to the Share dialog. Drawn whether or not the
 // mate's working is shown: it is for the owner.
 
 interface ShareCardData {
@@ -17,14 +20,36 @@ interface ShareCardData {
   name: string;
 }
 
-export function ShareCardFace({ onShare }: { onShare: () => void }) {
+export function ShareCardFace({ draft: given, onCopy, onShare }: { draft: MateDraft; onCopy: (text: string) => Promise<string>; onShare: () => void }) {
+  const text = startOf(given);
+  const draft = useMemo(() => draftOf(text), [text]);
+  const [busy, setBusy] = useState(false);
+  const [copied, tell] = useCopied();
+  const copy = async () => {
+    setBusy(true);
+    try {
+      await copyComing(onCopy(text));
+      tell();
+    } catch (error) {
+      toast.error(errorMessage(error, "That did not work. Try again."));
+    }
+    setBusy(false);
+  };
   return (
-    <div className="mt-3 mb-2 flex w-fit max-w-full items-center gap-2 rounded-xl bg-casuro-muted py-1.5 pr-1.5 pl-3">
-      <ShareNetwork className="size-4 shrink-0 text-casuro-dark/60" />
-      <span className="min-w-0 truncate text-[13px] leading-5 text-casuro-dark">Prepared a copy to share</span>
-      <Button size="sm" variant="casuroDark" onClick={onShare} className="ml-2 h-7 rounded-full px-3 text-[12px]">
-        Share
-      </Button>
+    <div className="mt-3 mb-2 w-full max-w-[340px] rounded-[20px] bg-casuro-muted p-3.5 text-casuro-dark">
+      <div className="flex items-center gap-3">
+        <ShareFace draft={draft} avatar={given.avatar} size={68} className="bg-background" />
+        <div className="min-w-0 flex-1">
+          <p className="truncate text-[15px] leading-5 font-medium">{draft.name}</p>
+          <p className="mt-px line-clamp-2 text-[13px] leading-[18px] break-words text-casuro-dark/60">{draft.description || draft.job}</p>
+        </div>
+      </div>
+      <div className="mt-3.5 flex gap-2">
+        <Button variant="casuroDark" disabled={busy} onClick={() => void copy()} className={BUTTON}>
+          <CopyWords copied={copied} />
+        </Button>
+        <Button onClick={onShare} className={`${BUTTON} ${QUIET}`}>View details</Button>
+      </div>
     </div>
   );
 }
@@ -33,9 +58,10 @@ export const ShareChatCard = makeAssistantDataUI<ShareCardData>({
   name: "share-copy",
   render: function ShareCardPart({ data }) {
     const [open, setOpen] = useState(false);
+    const { draft, publish } = useSharing(data.mateId, true);
     return (
       <>
-        <ShareCardFace onShare={() => setOpen(true)} />
+        {draft && <ShareCardFace draft={draft} onCopy={publish} onShare={() => setOpen(true)} />}
         <ShareMateLive mateId={data.mateId} name={data.name} open={open} onOpenChange={setOpen} />
       </>
     );

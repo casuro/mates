@@ -21,7 +21,7 @@ contextBridge.exposeInMainWorld("api", {
   checkAgents: call("checkAgents"), templates: call("templates"), installUpdate: call("installUpdate"), onSettings: listen("on:settingsPage"),
   create: call("create"), update: call("update"), remove: call("remove"),
   send: call("send"), stop: call("stop"), seen: call("seen"), clearChat: call("clearChat"),
-  mateShare: { get: call("mateShare.get"), copy: call("mateShare.copy"), stop: call("mateShare.stop") },
+  mateShare: { get: call("mateShare.get"), copy: call("mateShare.copy"), prepare: call("mateShare.prepare"), stop: call("mateShare.stop") },
   standIn: call("standIn"), drafting: call("drafting"),
   answer: call("answer"), known: call("known"), forget: call("forget"),
   notes: call("notes"), saveNotes: call("saveNotes"), onNotes: listen("on:notes"),

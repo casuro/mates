@@ -1032,7 +1032,7 @@ export type Api = {
   onItem(cb: (mateId: string, item: Item) => void): Off;
   onCleared(cb: (mateId: string) => void): Off;
   /** A notification was clicked: show this mate, this app, or this card. Its row is in the state by then. */
-  /** Shares a mate by link. `copy` shares exactly this text and puts the link on the clipboard. */ mateShare: { get(mateId: string): Promise<MateCopy>; copy(mateId: string, text: string): Promise<void>; stop(mateId: string): Promise<void> };
+  /** Shares a mate by link. `copy` shares exactly this text and puts the link on the clipboard. */ mateShare: { get(mateId: string): Promise<MateCopy>; copy(mateId: string, text: string): Promise<void>; /** Keeps this text as the copy to share, for the mate to go on from. */ prepare(mateId: string, text: string): Promise<void>; stop(mateId: string): Promise<void> };
   onOpen(cb: (to: string | { projectId: string; cardId: string } | { /** Of a lesson somebody shared, to be looked at first. */ lessonLink: string } | { lessonId: string } | { /** What was to be opened is not there, in words. */ trouble: string }) => void): Off;
   /** The mates whose chats are on the screen now, all of them each time. */
   inView(ids: string[]): Promise<void>;

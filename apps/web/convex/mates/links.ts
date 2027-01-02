@@ -132,7 +132,7 @@ async function fileOf(ctx: QueryCtx, mate: Doc<"mates">): Promise<string> {
     name: named(mate.name, NAME_MAX),
     description: named(mate.description ?? "", DESCRIPTION_MAX),
     face: shapeOf(mate),
-    color: mate.color ?? "",
+    color: "", // a matter of its chat here, not of the mate
     voice: mate.voice ?? "",
     ...((await picturesOf(ctx, mate)) ? { picture: true } : {}),
     job: withoutPrivate(job),
@@ -153,7 +153,7 @@ const copyOf = (ctx: QueryCtx | MutationCtx, mateId: Id<"mates">): Promise<Doc<"
 
 /** Keeps this text for the Share dialog: read as a shared one is, and without what is private. Makes no link and changes none. */
 async function keepCopy(ctx: MutationCtx, mateId: Id<"mates">, given: string): Promise<{ text: string; cut: boolean }> {
-  const file = fileFrom(given);
+  const file = { ...fileFrom(given), color: "" };
   const text = writeMateFile({
     ...file,
     name: named(file.name, NAME_MAX),
