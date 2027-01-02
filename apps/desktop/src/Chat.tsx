@@ -104,7 +104,7 @@ function turnsOf(items: Item[]): Turn[] {
     if (item.share) turn.share = true;
     if (item.kind === "user") turn.asked = item;
     else if (item.kind === "job") turn.jobs.push(item);
-    else if (item.share) { /* under the reply, with its button */ }
+    else if (item.share && item.kind === "step") { /* under the reply, with its button */ }
     else if (item.kind !== "step") turn.parts.push(item);
     else if (Array.isArray(last)) last.push(item);
     else turn.parts.push([item]);

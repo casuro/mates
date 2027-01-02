@@ -382,9 +382,10 @@ export const list = query({
       .collect();
     // Most recently talked to first; never-used mates after, newest first.
     // The mode and the voice are always said, so a client can tell a server
-    // that has them; so is keepsMacChat, for what is said on a Mac (./macItems.ts).
+    // that has them; so are keepsMacChat, for what is said on a Mac, and
+    // keepsMacShare, for its `share` (./macItems.ts).
     const listed = await Promise.all(
-      mates.filter((mate) => withLocked || !isLocked(mate)).map(async (mate) => ({ ...mate, locked: isLocked(mate), ...modelOf(mate), shape: shapeOf(mate), avatar: await avatarOf(ctx, mate), approval: mate.approval ?? DEFAULT_APPROVAL, voice: voiceOf(mate.voice), keepsMacChat: true })),
+      mates.filter((mate) => withLocked || !isLocked(mate)).map(async (mate) => ({ ...mate, locked: isLocked(mate), ...modelOf(mate), shape: shapeOf(mate), avatar: await avatarOf(ctx, mate), approval: mate.approval ?? DEFAULT_APPROVAL, voice: voiceOf(mate.voice), keepsMacChat: true, keepsMacShare: true })),
     );
     return listed.sort((a, b) => (b.lastMessageAt ?? b._creationTime) - (a.lastMessageAt ?? a._creationTime));
   },

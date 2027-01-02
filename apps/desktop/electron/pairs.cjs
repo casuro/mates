@@ -264,9 +264,20 @@ function createPairs({ mac, cloud, inCloud, keep, send, changed = () => {}, now 
    */
   /** The last of these a message to Casuro told it: what goes up from there and before is `known`, and not told again. */
   const toldTo = ({ told: { cloud: to } }, all) => (typeof to === "number" ? all.findLastIndex((i) => i.at <= to) : all.findIndex((i) => i.id === to));
+  /** The mate's first words after it made its copy to share ready, which its steps, never copied, say. */
+  function sharesIn(all) {
+    const found = new Set();
+    let ready = false;
+    for (const i of all) {
+      if (i.kind === "step" && i.share) ready = true;
+      else if (i.kind === "user") ready = false;
+      else if (i.kind === "mate" && ready && !i.event && String(i.text).trim()) { found.add(i); ready = false; }
+    }
+    return found;
+  }
   function uncopied(r) {
-    const all = macPart(r).filter((i) => !i.queued), { to } = r.copied ?? { to: null }, mine = isOwners(r), last = toldTo(r, all);
-    const items = all.flatMap((i, n) => (((isWords(i) && !i.event) || (i.kind === "note" && ALLOWED.test(i.text))) && String(i.text).trim() && mine(i) ? [{ n, itemId: i.id, at: i.at, ...(i.kind === "note" ? { role: "user", kind: "event" } : { role: i.kind }), text: i.routine ? `Routine "${flat(i.routine)}": ${i.text}` : i.text, ...(n <= last ? { known: true } : {}) }] : []));
+    const all = macPart(r).filter((i) => !i.queued), { to } = r.copied ?? { to: null }, mine = isOwners(r), last = toldTo(r, all), ready = sharesIn(all);
+    const items = all.flatMap((i, n) => (((isWords(i) && !i.event) || (i.kind === "note" && ALLOWED.test(i.text))) && String(i.text).trim() && mine(i) ? [{ n, itemId: i.id, at: i.at, ...(i.kind === "note" ? { role: "user", kind: "event" } : { role: i.kind }), text: i.routine ? `Routine "${flat(i.routine)}": ${i.text}` : i.text, ...(n <= last ? { known: true } : {}), ...(ready.has(i) ? { share: true } : {}) }] : []));
     const from = all.findIndex((i) => i.id === to);
     return { items: items.filter((i) => i.n > from).map(({ n, ...i }) => i), to: all.at(-1)?.id ?? null };
   }

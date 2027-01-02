@@ -54,15 +54,30 @@ export function appCardPlaces(messages: readonly { role: string; content: string
   return places;
 }
 
-/** The last message in which the mate prepared a copy of itself to share, or -1. A refusal prepared none. */
-export function preparedCopyAt(messages: readonly { role: string; content: string | readonly Part[] }[]): number {
-  return messages.findLastIndex(({ role, content }) =>
-    role === "assistant" && typeof content !== "string" && content.some((part) => {
+interface Said {
+  role: string;
+  content: string | readonly Part[];
+  metadata?: { custom?: Record<string, unknown> };
+}
+
+/**
+ * The last message in which the mate prepared a copy of itself to share, or
+ * -1. A refusal prepared none. On a Mac it says so with its next words, and
+ * the card goes under the last of that reply.
+ */
+export function preparedCopyAt(messages: readonly Said[]): number {
+  const at = messages.findLastIndex(({ role, content, metadata }) =>
+    role === "assistant" && (metadata?.custom?.share === true || (typeof content !== "string" && content.some((part) => {
       if (part.type !== "tool-call" || part.toolName !== "share_copy_write") return false;
       const outer = record(part.result);
       return (outer && "output" in outer ? record(outer.output) : outer)?.prepared === true;
-    }),
+    }))),
   );
+  if (at < 0 || messages[at].metadata?.custom?.share !== true) return at;
+  const { mac } = messages[at].metadata.custom;
+  let last = at;
+  while (messages[last + 1]?.role === "assistant" && messages[last + 1].metadata?.custom?.mac === mac) last++;
+  return last;
 }
 
 /** Whether the mate was asked to connect GitHub in this message: the button to press is then on the card. */

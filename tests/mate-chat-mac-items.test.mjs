@@ -1,4 +1,5 @@
 import { expect, test } from "bun:test";
+import { preparedCopyAt } from "../apps/web/src/lib/mate-chat/app-cards.ts";
 import { loadedSince, macOf, withMacItems } from "../apps/web/src/lib/mate-chat/mac-items.ts";
 import { projectAgentTranscript } from "../apps/web/src/lib/mate-chat/project-transcript.ts";
 import { applyEdits, editTurn } from "../apps/web/src/lib/mate-chat/transcript.ts";
@@ -87,6 +88,14 @@ test("the first of a run names its Mac", () => {
     null,
     said("Studio", true),
   ]);
+});
+
+test("a copy to share prepared on the Mac has its card under that reply, after its last words", () => {
+  const ready = (id, at) => ({ ...item(id, at, "mate"), share: true });
+  const at = (items) => { const list = project(merge([user("u1", 0), mate("a1", 1), user("u9", 30), mate("a9", 31)], items)); return list[preparedCopyAt(list)]?.content.at(-1).text; };
+  expect(at([item("m1", 5), ready("m2", 6), item("m3", 7, "mate"), item("m4", 8), item("m5", 9, "mate")])).toBe("m3");
+  expect(at([item("m1", 5), ready("m2", 6)])).toBe("m2");
+  expect(at([item("m1", 5), item("m2", 6, "mate")])).toBeUndefined();
 });
 
 test("a reply from the Mac is never the one being worked on", () => {

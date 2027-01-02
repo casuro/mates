@@ -1059,6 +1059,16 @@ test("what is said here is copied after each turn, once, and before a message le
   runs.at(-1).say("long work is done"); await runs.at(-1).end(); await look(); expect(copies().slice(-2)).toEqual(["long work", "long work is done"]);
 });
 
+test("the words after its copy to share was made ready say so, and no others", async () => {
+  const id = await kept(), c = side(), marked = () => cloud.copies[c].filter((i) => i.share).map((i) => i.text);
+  await h.update(id, { home: "mac", agent: "claude" });
+  await h.send(id, "share yourself"); await settle(); runs.at(-1).began("s1"); runs.at(-1).say("I make it.");
+  engine.step(id, { text: "Prepared a copy to share", share: true });
+  runs.at(-1).say("It is ready."); await runs.at(-1).end(); await look();
+  await macTurn(id, "thanks", "You are welcome."); await look();
+  expect(copies()).toContain("I make it."); expect(copies()).not.toContain("Prepared a copy to share"); expect(marked()).toEqual(["It is ready."]);
+});
+
 test("out of reach it waits, and a message does not leave before it", async () => quietly(async () => {
   const id = await kept(); cloud.link = "offline"; await macTurn(id, "alone", "ok"); await look(); expect(copies()).not.toContain("alone");
   cloud.fail = { copy: true }; cloud.link = "ready"; b.state(); await expect(h.send(id, "three")).rejects.toThrow("out of reach"); expect(sent().length).toBe(1);

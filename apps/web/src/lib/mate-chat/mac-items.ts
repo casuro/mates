@@ -17,6 +17,8 @@ export interface MacItem {
   at: number;
   role: "user" | "mate";
   text: string;
+  /** The mate had prepared its copy to share. */
+  share?: true;
 }
 
 /** The Mac a message was said on, or null for one of the conversation's own. Such a message takes no edit and no retry. */
@@ -48,7 +50,7 @@ function asMessage(item: MacItem): FlueConversationMessage {
     display: "visible",
     timestamp: new Date(item.at).toISOString(),
     parts: [{ type: "text", text: item.text, state: "done" }],
-    metadata: { mac: item.deviceName },
+    metadata: { mac: item.deviceName, ...(item.share ? { share: true } : {}) },
   };
 }
 

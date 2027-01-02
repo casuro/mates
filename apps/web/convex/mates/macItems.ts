@@ -63,6 +63,8 @@ export const add = mutation({
         known: v.optional(v.boolean()),
         /** For the mate only, not the chat: its notes on that Mac as they are now, or a line on what happened. */
         kind: v.optional(v.union(v.literal("notes"), v.literal("event"))),
+        /** The mate prepared its copy to share (./links.ts) before it said this. */
+        share: v.optional(v.literal(true)),
       }),
     ),
   },
@@ -83,7 +85,7 @@ export const add = mutation({
       .order("desc")
       .first();
     let seq = newest?.seq ?? 0;
-    for (const { itemId, at, role, text, agent, known, kind } of items) {
+    for (const { itemId, at, role, text, agent, known, kind, share } of items) {
       const have = await ctx.db
         .query("mateMacItems")
         .withIndex("by_mate_item", (q) => q.eq("mateId", mateId).eq("itemId", itemId))
@@ -101,6 +103,7 @@ export const add = mutation({
         text: cut(text, MAX_TEXT),
         ...(agent ? { agent } : {}),
         ...(kind ? { kind } : {}),
+        ...(share ? { share } : {}),
       });
     }
     return { ok: true };
@@ -147,7 +150,7 @@ export const list = query({
     if (!(await ownedMate(ctx, mateId))) return { items: [], more: false };
     const { rows, next } = await pageBefore(ctx, mateId, before, pageSize(limit, 200), (row) => !row.kind);
     return {
-      items: rows.reverse().map(({ itemId, deviceId, deviceName, at, role, text, agent }) => ({
+      items: rows.reverse().map(({ itemId, deviceId, deviceName, at, role, text, agent, share }) => ({
         itemId,
         deviceId,
         deviceName,
@@ -155,6 +158,7 @@ export const list = query({
         role,
         text,
         ...(agent ? { agent } : {}),
+        ...(share ? { share } : {}),
       })),
       more: next !== null,
     };

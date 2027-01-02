@@ -160,7 +160,7 @@ export type Item = {
   job?: OutsideJob;
   /** On a "step": the app it was about, by its id here or in Mates Cloud. It may be deleted since. */
   app?: string;
-  /** On a "step": the mate made its copy to share ready. */
+  /** On a "step": the mate made its copy to share ready. On words of another Mac: it had done so there. */
   share?: true;
   /** On a "user" item: nobody wrote it. News that started this turn, such as an outside agent's result, for the mate alone. The turn is shown, this is not. */
   event?: true;
