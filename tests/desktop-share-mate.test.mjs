@@ -7,6 +7,7 @@ import { createCloud } from "../apps/desktop/electron/cloud/index.cjs";
 import { toItems } from "../apps/desktop/electron/cloud/transcript.cjs";
 import * as rules from "../apps/desktop/scripts/cloud-clients.mjs";
 import { systemPrompt } from "../apps/desktop/electron/prompt.cjs";
+import { createLessonTools } from "../apps/desktop/electron/lesson-tools.cjs";
 import { createShareTools } from "../apps/desktop/electron/share-tools.cjs";
 import { createTools } from "../apps/desktop/electron/tools.cjs";
 import { SERVER, standIn, until } from "./desktop-cloud-server.mjs";
@@ -70,6 +71,13 @@ test("a mate makes its copy ready in its owner's own turn, and shares nothing", 
   turn = false; steps = [];
   for (const name of ["share_copy_read", "share_copy_write"]) await expect(use(name, { text: "---\nname: X" })).rejects.toThrow("your owner's own message");
   expect([steps, s.mateLinks.get(there).prepared]).toEqual([[], now]);
+});
+
+test("it is told to put a lesson in with all that lesson_read gives of it", () => {
+  // A real one gave only the steps and left their notes out, without which Wingmate cannot teach them.
+  const { about, steps } = createLessonTools({ engine: {}, here: () => true }).tools.lesson_write.inputSchema.properties;
+  const said = createShareTools({ engine: {} }).tools.share_copy_write.description.split("\n").find((l) => l.startsWith('- "## Lessons"'));
+  for (const part of ["lesson_read", ...Object.keys({ about, ...steps.items.properties })]) expect(said).toMatch(new RegExp(`\\b${part}\\b`));
 });
 
 test("it is told of its copy only where it has one", () => {

@@ -18,7 +18,7 @@ const FORMAT = `The top, between the two lines "---", has type: mate, name, and 
 ### The title of a lesson
 > What one can do afterwards, in one line.
 
-1. Its text, exactly as lesson_read gives it
+1. Its whole text, with the notes under each step, exactly as lesson_read gives it
 ## Apps
 - [Its name](https://its-public-address)
 The job with what it knows and the apps has room for 4,000 characters.`;

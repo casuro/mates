@@ -3,7 +3,7 @@
   "productName": "Mates Community",
   "private": true,
   "license": "Apache-2.0",
-  "version": "0.0.2",
+  "version": "0.0.3",
   "description": "Mates on your own computer, on the AI subscription you already have.",
   "main": "electron/main.cjs",
   "source": "",

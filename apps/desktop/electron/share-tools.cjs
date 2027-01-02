@@ -25,7 +25,7 @@ function createShareTools({ engine, share, cloudOf, signedIn }) {
 Whoever has the link can read all of it, so put in only what your owner asked for, and nothing private: no names, contacts or details of other people, no passwords.
 - "## What it knows": "- " and one fact on each line.
 - "## Routines": "- Weekly plan: every Monday at 08:00", and what to do on the lines below, two spaces in.
-- "## Lessons": "### " and the title, "> " and the description, then the numbered steps. Take them from lesson_list and lesson_read.
+- "## Lessons": "### " and the title, "> " and the description, then the whole lesson as lesson_read gives it: its about, and every step as "1. " and its do, with all of its notes in a paragraph below, three spaces in. Without the notes nobody can be taught it.
 - "## Apps": "- [Name](https://address)", only for an app that is live.`,
       inputSchema: { type: "object", properties: { text: { type: "string", maxLength: LONGEST, description: "The whole file." } }, required: ["text"], additionalProperties: false },
       async run(id, a, signal) {
