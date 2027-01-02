@@ -50,6 +50,7 @@ const IMAGE = `mates-app:${createHash("sha256").update(FILE).digest("hex").slice
 const BOX = ["--rm", "--init", "--label", "mates", "--user", `${process.getuid?.() ?? 1000}:${process.getgid?.() ?? 1000}`, "--cap-drop", "ALL", "--security-opt", "no-new-privileges", "--pids-limit", "1024"];
 const PLACES = ["/opt/homebrew/bin", "/usr/local/bin"];
 const LOG = 200_000;
+const HANGS = 45_000;
 
 // An app may reach the internet, which its packages and fonts need, but not this Mac, nor anything on the person's own network. Its database
 // is told by the bridge Docker made for the app, not by an address: an office network may have the same ones.
@@ -62,10 +63,12 @@ for net in 10.0.0.0/8 100.64.0.0/10 169.254.0.0/16 172.16.0.0/12 192.168.0.0/16;
 iptables -C DOCKER-USER -j MATES 2>/dev/null || iptables -I DOCKER-USER -j MATES
 `;
 const quote = (s) => `'${String(s).replaceAll("'", "'\\''")}'`;
-/** Colima does not mount a folder with a space in its path (its line in fstab is cut there), and ours has one: it is mounted by hand. 9: this computer was made for another folder. */
-const folder = (dir) => `tag=$(grep -F ${quote(`${dir}\tvirtiofs`)} /etc/fstab | cut -f1)
+/** Colima does not mount a folder with a space in its path (its line in fstab is cut there), and ours has one: it is mounted by hand.
+ *  The cut line must not be there when this computer next starts: its system then goes into its emergency mode, and about every second time it never answers. So it is left as a comment. 9: this computer was made for another folder. */
+const folder = (dir) => `tag=$(grep -F ${quote(`${dir}\tvirtiofs`)} /etc/fstab | cut -f1 | tr -d '#')
 [ -n "$tag" ] || exit 9
-mountpoint -q ${quote(dir)} || { mkdir -p ${quote(dir)}; mount -t virtiofs "$tag" ${quote(dir)}; }`;
+mountpoint -q ${quote(dir)} || { mkdir -p ${quote(dir)}; mount -t virtiofs "$tag" ${quote(dir)}; }
+sed -i '/ .*\\tvirtiofs\\t/s/^[^#]/#&/' /etc/fstab && sync`;
 
 /** Runs one to its end: { ok, code, log, out }. `log` is all it said, the last of it; `out` what it answered. */
 function call(command, args, { input, stop, timeout = 120_000, env }) {
@@ -114,7 +117,16 @@ function createKit({ dir, apps, idleMs = 15 * 60_000, able = process.platform ==
     fs.mkdirSync(apps, { recursive: true });
     fs.mkdirSync(env.DOCKER_CONFIG, { recursive: true });
     const more = { stop: signal, timeout: 10 * 60_000 };
-    const begin = () => colima(["start", PROFILE, "--activate=false", "--ssh-config=false", "--template=false", "--runtime", "docker", "--vm-type", "vz", "--mount-type", "virtiofs", "--cpus", String(CPUS), "--memory", String(MEMORY), "--disk", String(DISK), "--mount", `${apps}:w`], more);
+    const start = (timeout) => colima(["start", PROFILE, "--activate=false", "--ssh-config=false", "--template=false", "--runtime", "docker", "--vm-type", "vz", "--mount-type", "virtiofs", "--cpus", String(CPUS), "--memory", String(MEMORY), "--disk", String(DISK), "--mount", `${apps}:w`], { ...more, timeout });
+    // One that is there starts in seconds. An earlier Mates left the cut line in it (see folder()), with which a start may hang: then again, and the first that works takes the line out.
+    const begin = async () => {
+      for (let n = fs.existsSync(path.join(base, "_lima", `colima-${PROFILE}`, "disk")) ? 4 : 0; n; n--) {
+        const r = await start(HANGS);
+        if (r.ok || signal?.aborted) return r;
+        await colima(["stop", PROFILE, "-f"], more);
+      }
+      return start(more.timeout);
+    };
     started = true;
     if (!(await raw(["version"], { stop: signal, timeout: 5000 })).ok) broken(await begin(), "Colima did not start");
     const ready = () => colima(["ssh", "-p", PROFILE, "--", "sudo", "sh", "-s"], { ...more, input: `set -e\n${folder(apps)}\n${WALL}` });

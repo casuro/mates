@@ -51,6 +51,21 @@ test("the apps' folder is mounted by hand, as its path has a space", async () =>
   expect(apps).toContain(" ");
   expect(script).toContain(`grep -F '${apps}\tvirtiofs' /etc/fstab`);
   expect(script).toContain(`mount -t virtiofs "$tag" '${apps}'`);
+  expect(script).toContain("sed -i '/ .*\\tvirtiofs\\t/s/^[^#]/#&/' /etc/fstab"); // or the next start hangs
+});
+
+test("one that hangs at its start is ended and started again", async () => {
+  const home = path.join(dir, "home"), homedir = os.homedir;
+  fs.mkdirSync(path.join(home, ".colima/_lima/colima-mates"), { recursive: true });
+  fs.writeFileSync(path.join(home, ".colima/_lima/colima-mates/disk"), "");
+  os.homedir = () => home;
+  try {
+    let first = true;
+    answer = (_c, a) => (a[0] === "start" && first ? ((first = false), no("It took too long and was ended.")) : null);
+    await make().get();
+    const steps = said.filter((s) => /^colima (start|stop)/.test(s)).map((s) => s.replace(/ --activate.*--mount /, " "));
+    expect(steps).toEqual([`colima start mates ${apps}:w`, "colima stop mates -f", `colima start mates ${apps}:w`]);
+  } finally { os.homedir = homedir; }
 });
 
 test("every image is named by its hash, and nothing runs as root", () => {
